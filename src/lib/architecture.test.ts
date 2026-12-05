@@ -226,4 +226,47 @@ describe('Kontrak arsitektur repo', () => {
     expect(content).toContain("schema: './src/lib/schema/*.ts'")
     expect(content).toContain("schemaFilter: ['public']")
   })
+
+  it('setiap route dengan loader menyediakan pendingComponent', () => {
+    // Ditambahkan dari temuan berulang eval ablasi: route dengan loader tanpa
+    // pendingComponent membuat layar kosong di HP kader saat koneksi lambat.
+    const legacyAllowlist = new Set(['src/routes/kunjungan-rumah_.$id.tsx'])
+    const offenders = routeFiles
+      .map(rel)
+      .filter((f) => !legacyAllowlist.has(f))
+      .filter((f) => {
+        const content = fs.readFileSync(path.join(ROOT, f), 'utf8')
+        return (
+          /^\s+loader\s*:/m.test(content) &&
+          !content.includes('pendingComponent')
+        )
+      })
+
+    expect(offenders).toEqual([])
+  })
+
+  it('tidak ada duplikasi pass-through mentah listKunjunganRumahRecords() di server-fns.ts', () => {
+    // Ditambahkan dari temuan berulang eval ablasi (4/9 replika): endpoint baru
+    // tidak boleh menduplikasi listKunjunganRumah dengan mengirim record mentah
+    // tanpa sanitasi/ringkasan ke client HP.
+    const content = fs.readFileSync(
+      path.join(ROOT, 'src/lib/api/server-fns.ts'),
+      'utf8',
+    )
+    const matches = [
+      ...content.matchAll(
+        /export const (\w+)\s*=\s*createServerFn\(([\s\S]*?)(?=\nexport |\n\/\/ ----|$)/g,
+      ),
+    ]
+    const rawPassThroughs = matches
+      .filter(([, name, body]) => {
+        if (!name || !body || name === 'listKunjunganRumah') return false
+        return /handler\(\s*async\s*\(\)\s*=>\s*(?:await\s+)?listKunjunganRumahRecords\(\)\s*\)/.test(
+          body,
+        )
+      })
+      .map(([, name]) => name)
+
+    expect(rawPassThroughs).toEqual([])
+  })
 })

@@ -2,14 +2,6 @@
 
 Dipakai petugas untuk mencatat kunjungan rumah dan kegiatan Posyandu, dan mencetak laporan.
 
-## Stack
-
-- **TanStack Start**
-- **TanStack Router**
-- **Drizzle ORM**
-- **Tailwind CSS v4**
-- **Vitest**
-
 ## Progressive Web App
 
 Dashboard dapat dipasang ke layar utama melalui browser yang mendukung PWA.
@@ -24,18 +16,6 @@ pnpm install
 cp .env.example .env
 pnpm dev
 ```
-
-## Perintah
-
-| Perintah               | Fungsi                                                              |
-| ---------------------- | ------------------------------------------------------------------- |
-| `pnpm dev`             | Server dev di port 3000                                             |
-| `pnpm build`           | Build produksi                                                      |
-| `pnpm test`            | Jalankan unit test                                                  |
-| `pnpm lint`            | ESLint                                                              |
-| `pnpm format`          | `prettier --write .` + `eslint --fix`                               |
-| `pnpm check`           | `tsc --noEmit` + `prettier --check .` — **jalankan sebelum commit** |
-| `pnpm generate-routes` | Regenerate `src/routeTree.gen.ts` setelah menambah/mengubah route   |
 
 ## Environment variables
 
