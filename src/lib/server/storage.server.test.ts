@@ -43,13 +43,10 @@ afterEach(() => {
 })
 
 describe('deteksiMime', () => {
-  it('mengenali magic bytes JPEG/PNG/WebP', () => {
+  it('mengenali magic bytes JPEG/PNG/WebP dan menolak SVG atau data acak', () => {
     expect(deteksiMime(JPEG)).toBe('image/jpeg')
     expect(deteksiMime(PNG)).toBe('image/png')
     expect(deteksiMime(WEBP)).toBe('image/webp')
-  })
-
-  it('menolak SVG dan data acak', () => {
     expect(deteksiMime(SVG)).toBeNull()
     expect(deteksiMime(new Uint8Array([0x00, 0x01, 0x02]))).toBeNull()
   })
@@ -62,7 +59,7 @@ describe('pathFotoValid', () => {
     expect(pathFotoValid('form/abc-123.webp')).toBe(true)
   })
 
-  it('menolak traversal, prefix lain, dan ekstensi aneh', () => {
+  it('menolak traversal, prefix lain, subdirektori, dan ekstensi tak diizinkan', () => {
     expect(pathFotoValid('../kunjungan-rumah/a.jpg')).toBe(false)
     expect(pathFotoValid('kunjungan-rumah/a.svg')).toBe(false)
     expect(pathFotoValid('lain/a.jpg')).toBe(false)
@@ -71,7 +68,7 @@ describe('pathFotoValid', () => {
 })
 
 describe('pathDariFileUrl', () => {
-  it('mengambil object path dari URL publik lama', () => {
+  it('mengambil object path dari URL publik bucket foto', () => {
     expect(
       pathDariFileUrl(
         'https://proj.supabase.co/storage/v1/object/public/foto/kunjungan-rumah/a.jpg',
@@ -79,19 +76,24 @@ describe('pathDariFileUrl', () => {
     ).toBe('kunjungan-rumah/a.jpg')
   })
 
-  it('null untuk host/path lain dan traversal', () => {
+  it('menolak path di luar bucket, traversal (termasuk encoded), dan URL tak valid', () => {
     expect(pathDariFileUrl('https://evil.test/foto/a.jpg')).toBeNull()
     expect(
       pathDariFileUrl(
         'https://proj.supabase.co/storage/v1/object/public/foto/../a.jpg',
       ),
     ).toBeNull()
+    expect(
+      pathDariFileUrl(
+        'https://proj.supabase.co/storage/v1/object/public/foto/%2e%2e%2fa.jpg',
+      ),
+    ).toBeNull()
     expect(pathDariFileUrl('bukan url')).toBeNull()
   })
 })
 
-describe('unggahFoto (mocked fetch)', () => {
-  it('upload JPEG lalu mengembalikan path, memakai service role', async () => {
+describe('unggahFoto', () => {
+  it('mengunggah foto valid dengan header service role dan x-upsert false', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({}))
     vi.stubGlobal('fetch', fetchMock)
 
@@ -99,9 +101,10 @@ describe('unggahFoto (mocked fetch)', () => {
       dataUrl('image/jpeg', JPEG),
       'kunjungan-rumah',
     )
+    const hasilForm = await unggahFoto(dataUrl('image/jpeg', JPEG), 'form')
 
     expect(hasil.path).toMatch(/^kunjungan-rumah\/[\w-]+\.jpg$/)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(hasilForm.path).toMatch(/^form\/[\w-]+\.jpg$/)
     const [url, init] = fetchMock.mock.calls[0] as unknown as [
       string,
       RequestInit,
@@ -115,28 +118,15 @@ describe('unggahFoto (mocked fetch)', () => {
     expect(headers['x-upsert']).toBe('false')
   })
 
-  it('upload field image memakai prefix form', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({}))
-    vi.stubGlobal('fetch', fetchMock)
-
-    const hasil = await unggahFoto(dataUrl('image/jpeg', JPEG), 'form')
-
-    expect(hasil.path).toMatch(/^form\/[\w-]+\.jpg$/)
-  })
-
-  it('menolak prefix di luar daftar izin', async () => {
+  it('menolak prefix tak diizinkan, SVG yang menyamar JPEG, dan file di atas 2 MB', async () => {
     await expect(
       unggahFoto(dataUrl('image/jpeg', JPEG), 'lain'),
     ).rejects.toThrow('Prefix foto tidak diizinkan')
-  })
 
-  it('menolak SVG walau client mengaku image/jpeg', async () => {
     await expect(
       unggahFoto(dataUrl('image/jpeg', SVG), 'kunjungan-rumah'),
     ).rejects.toThrow('Tipe foto tidak didukung')
-  })
 
-  it('menolak file di atas 2 MB', async () => {
     const besar = new Uint8Array(MAX_BYTES + 1)
     besar.set(JPEG)
     await expect(
@@ -144,7 +134,7 @@ describe('unggahFoto (mocked fetch)', () => {
     ).rejects.toThrow('Ukuran foto melebihi 2 MB')
   })
 
-  it('melempar pesan galat saat Storage menolak', async () => {
+  it('melempar galat saat Storage menolak upload', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => jsonResponse({ message: 'nope' }, false, 403)),
@@ -155,8 +145,8 @@ describe('unggahFoto (mocked fetch)', () => {
   })
 })
 
-describe('signedUrls (mocked fetch)', () => {
-  it('menggabungkan signedURL relatif jadi absolut', async () => {
+describe('signedUrls', () => {
+  it('menyaring path tak valid, mendeduplikasi, dan melengkapi signedURL relatif', async () => {
     const fetchMock = vi.fn(async () =>
       jsonResponse([
         {
@@ -170,7 +160,7 @@ describe('signedUrls (mocked fetch)', () => {
     const hasil = await signedUrls([
       'kunjungan-rumah/a.jpg',
       'kunjungan-rumah/a.jpg',
-      'tidak-valid',
+      '../rahasia.jpg',
     ])
 
     expect(hasil).toEqual({
@@ -184,7 +174,7 @@ describe('signedUrls (mocked fetch)', () => {
     expect(body).toEqual({ expiresIn: 3600, paths: ['kunjungan-rumah/a.jpg'] })
   })
 
-  it('mengembalikan objek kosong saat Storage gagal (tidak melempar)', async () => {
+  it('mengembalikan objek kosong tanpa melempar saat Storage gagal', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => jsonResponse({ message: 'err' }, false, 500)),

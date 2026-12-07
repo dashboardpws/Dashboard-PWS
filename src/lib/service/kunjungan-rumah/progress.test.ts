@@ -1,166 +1,60 @@
 import { describe, expect, it } from 'vitest'
-import { createDefaultKunjunganRumahTemplates } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-templates'
+import { validInput } from './kunjungan-rumah.fixture'
 import {
   computeBahaCount,
   computeFillPercent,
   computeStepState,
 } from './progress'
-import type {
-  AnggotaKeluarga,
-  KeluargaInfo,
-  KunjunganRumahFoto,
-  MasalahTindak,
-  PenilaianForm,
-} from '@/lib/kunjungan-rumah/models'
 
-const templates = createDefaultKunjunganRumahTemplates()
-
-const emptyInfo = {
-  tglPengumpulan: '',
-  alamat: '',
-  kelurahan: '',
-  kecamatan: '',
-  kabKota: '',
-  provinsi: '',
-  hpKK: '',
-  puskesmas: '',
-  pustu: '',
-  posyandu: '',
-  namaKK: '',
-  nik: '',
-  petugasId: '',
-  petugasNama: '',
-} satisfies KeluargaInfo
-
-const anggota: AnggotaKeluarga = {
-  id: 'a1',
-  nama: 'Budi Setiawan',
-  nik: '3579015202800001',
-  tglLahir: '1980-02-15',
-  jk: 'L',
-  hubKK: 'Anak',
-  statusKawin: 'Kawin',
-  pendidikan: 'SMA',
-  pekerjaan: 'Buruh',
-}
-
-const foto: KunjunganRumahFoto = {
-  id: 'f1',
-  name: 'kunjungan.jpg',
-  dataUrl: 'data:image/jpeg;base64,AAA',
-  caption: '',
-  takenAt: '2026-02-14T08:00:00.000Z',
+function emptyInput() {
+  const input = validInput()
+  return {
+    ...input,
+    info: Object.fromEntries(
+      Object.keys(input.info).map((k) => [k, '']),
+    ) as typeof input.info,
+    anggota: [],
+    penilaian: [],
+    masalah: [],
+    hasil: '',
+    ttd: '',
+    fotos: [],
+  }
 }
 
 describe('computeFillPercent', () => {
-  it('0% saat form kosong', () => {
-    const pct = computeFillPercent({
-      info: { ...emptyInfo },
-      anggota: [],
-      penilaian: [],
-      masalah: [],
-      hasil: '',
-      ttd: '',
-      fotos: [],
-      templates,
-    })
-    expect(pct).toBe(0)
+  it('0% saat kosong dan parsial saat sebagian terisi', () => {
+    const kosong = emptyInput()
+    expect(computeFillPercent(kosong)).toBe(0)
+
+    kosong.info.tglPengumpulan = '2026-02-14'
+    const parsial = computeFillPercent(kosong)
+    expect(parsial).toBeGreaterThan(0)
+    expect(parsial).toBeLessThan(100)
   })
 
-  it('100% saat semua wajib terisi', () => {
-    const pct = computeFillPercent({
-      info: {
-        ...emptyInfo,
-        tglPengumpulan: '2026-02-14',
-        posyandu: 'Mawar 2',
-        nik: '3579015202800001',
-      },
-      anggota: [anggota],
-      penilaian: [
-        {
-          id: 'p1',
-          anggotaId: 'a1',
-          sasaran: 'dewasa',
-          values: {},
-          checks: {},
-          prioritas: [],
-        },
-      ],
-      masalah: [],
-      hasil: templates.hasilOpsi[0] ?? '',
-      ttd: 'Siti Aminah',
-      fotos: [foto],
-      templates,
-    })
-    expect(pct).toBe(100)
-  })
-
-  it('parsial di antara 0 dan 100', () => {
-    const pct = computeFillPercent({
-      info: { ...emptyInfo, tglPengumpulan: '2026-02-14' },
-      anggota: [],
-      penilaian: [],
-      masalah: [],
-      hasil: '',
-      ttd: '',
-      fotos: [],
-      templates,
-    })
-    expect(pct).toBeGreaterThan(0)
-    expect(pct).toBeLessThan(100)
-  })
-
-  it('dokumentasi dihitung sebagai 1 butir wajib', () => {
-    const penilaian: PenilaianForm[] = [
-      {
-        id: 'p1',
-        anggotaId: 'a1',
-        sasaran: 'dewasa',
-        values: {},
-        checks: {},
-        prioritas: [],
-      },
-    ]
-    const base = {
-      info: {
-        ...emptyInfo,
-        tglPengumpulan: '2026-02-14',
-        posyandu: 'Mawar 2',
-        nik: '3579015202800001',
-      },
-      anggota: [anggota],
-      penilaian,
-      masalah: [] as MasalahTindak[],
-      hasil: templates.hasilOpsi[0] ?? '',
-      ttd: 'Siti Aminah',
-      templates,
-    }
-    const tanpa = computeFillPercent({ ...base, fotos: [] })
-    const dengan = computeFillPercent({ ...base, fotos: [foto] })
-    expect(tanpa).toBeLessThan(100)
-    expect(dengan).toBe(100)
+  it('100% saat semua wajib terisi dan dokumentasi dihitung sebagai 1 butir wajib', () => {
+    const penuh = validInput()
+    expect(computeFillPercent(penuh)).toBe(100)
+    expect(computeFillPercent({ ...penuh, fotos: [] })).toBeLessThan(100)
   })
 })
 
 describe('computeBahaCount', () => {
-  it('hitung centang tanda bahaya sesuai definisi sasaran', () => {
-    // ibu-hamil punya baha "demam"; dewasa/remaja/lansia memang tidak punya
-    const n = computeBahaCount([
-      {
-        id: 'p1',
-        anggotaId: 'a1',
-        sasaran: 'ibu-hamil',
-        values: {},
-        checks: { demam: true, bukuKia: true },
-        prioritas: [],
-      },
-    ])
-    expect(n).toBe(1)
+  it('hanya menghitung centang tanda bahaya yang ada di definisi sasaran', () => {
     expect(computeBahaCount([])).toBe(0)
     expect(
       computeBahaCount([
         {
           id: 'p1',
+          anggotaId: 'a1',
+          sasaran: 'ibu-hamil',
+          values: {},
+          checks: { demam: true, bukuKia: true },
+          prioritas: [],
+        },
+        {
+          id: 'p2',
           anggotaId: 'a1',
           sasaran: 'dewasa',
           values: {},
@@ -168,51 +62,32 @@ describe('computeBahaCount', () => {
           prioritas: [],
         },
       ]),
-    ).toBe(0)
+    ).toBe(1)
   })
 })
 
 describe('computeStepState', () => {
-  it('alur now/done per progres', () => {
+  it('mengikuti urutan langkah anggota -> penilaian -> ttd', () => {
+    const { anggota, penilaian } = validInput()
     expect(computeStepState({ anggota: [], penilaian: [], ttd: '' })).toEqual([
       'now',
       'todo',
       'todo',
     ])
-    expect(
-      computeStepState({ anggota: [anggota], penilaian: [], ttd: '' }),
-    ).toEqual(['done', 'now', 'todo'])
-    expect(
-      computeStepState({
-        anggota: [anggota],
-        penilaian: [
-          {
-            id: 'p1',
-            anggotaId: 'a1',
-            sasaran: 'dewasa',
-            values: {},
-            checks: {},
-            prioritas: [],
-          },
-        ],
-        ttd: '',
-      }),
-    ).toEqual(['done', 'done', 'now'])
-    expect(
-      computeStepState({
-        anggota: [anggota],
-        penilaian: [
-          {
-            id: 'p1',
-            anggotaId: 'a1',
-            sasaran: 'dewasa',
-            values: {},
-            checks: {},
-            prioritas: [],
-          },
-        ],
-        ttd: 'Siti',
-      }),
-    ).toEqual(['done', 'done', 'done'])
+    expect(computeStepState({ anggota, penilaian: [], ttd: '' })).toEqual([
+      'done',
+      'now',
+      'todo',
+    ])
+    expect(computeStepState({ anggota, penilaian, ttd: '' })).toEqual([
+      'done',
+      'done',
+      'now',
+    ])
+    expect(computeStepState({ anggota, penilaian, ttd: 'Siti' })).toEqual([
+      'done',
+      'done',
+      'done',
+    ])
   })
 })

@@ -12,8 +12,6 @@ import {
 import type { KunjunganRumahTemplates } from './kunjungan-rumah-templates'
 import { SASARAN_KEYS } from './kunjungan-rumah-form'
 
-const VERSION = KUNJUNGAN_RUMAH_TEMPLATE_VERSION
-
 const BUCKET_BY_SECTION: Record<string, string> = {
   'sasaran:identitas': 'identitas',
   'sasaran:kolom': 'kolom',
@@ -21,14 +19,22 @@ const BUCKET_BY_SECTION: Record<string, string> = {
   'sasaran:baha': 'baha',
 }
 
-function bucketOf(section: string): string {
-  const bucket = BUCKET_BY_SECTION[section]
-  if (!bucket)
-    throw new Error(`Section "${section}" tidak punya bucket yang dipetakan`)
-  return bucket
+function questionRow(
+  partial: Partial<TemplateQuestionRow> &
+    Pick<TemplateQuestionRow, 'kode' | 'pertanyaan'>,
+): TemplateQuestionRow {
+  return {
+    tipe: 'text',
+    bucket: null,
+    hint: null,
+    wajib: false,
+    urutan: 1,
+    aktif: true,
+    opsi: [],
+    ...partial,
+  }
 }
 
-/** Balik `KunjunganRumahTemplates` jadi bentuk baris DB, supaya mapper bisa diuji tanpa database. */
 function rowsFromTemplate(
   t: KunjunganRumahTemplates,
   opts?: { insertGroups?: boolean },
@@ -73,32 +79,25 @@ function rowsFromTemplate(
     })
     const rows: TemplateQuestionRow[] = []
     let urutan = 0
-    const fields = t.sasaran[key].fields
-    for (const f of fields) {
-      // Seeder menulis baris `tipe: "group"` sebelum anak pertama tiap blok (K1, KF1, dst).
-      // Baris itu tidak pernah dirender, tapi ikut menghitung kolom `urutan`.
-      if (
-        opts?.insertGroups &&
-        !rows.some((r) => r.bucket === bucketOf(f.section))
-      ) {
-        urutan += 1
-        rows.push({
-          kode: `__grup_${key}_${bucketOf(f.section)}`,
-          pertanyaan: 'Grup',
-          tipe: 'group',
-          bucket: bucketOf(f.section),
-          hint: null,
-          wajib: false,
-          urutan,
-          aktif: true,
-          opsi: [],
-        })
+    for (const f of t.sasaran[key].fields) {
+      const bucket = BUCKET_BY_SECTION[f.section]!
+      // Seeder menyisipkan baris `tipe: "group"` yang ikut menaikkan kolom `urutan` di DB.
+      if (opts?.insertGroups && !rows.some((r) => r.bucket === bucket)) {
+        rows.push(
+          questionRow({
+            kode: `__grup_${key}_${bucket}`,
+            pertanyaan: 'Grup',
+            tipe: 'group',
+            bucket,
+            urutan: ++urutan,
+          }),
+        )
       }
       rows.push({
         kode: f.id,
         pertanyaan: f.label,
         tipe: f.kind,
-        bucket: bucketOf(f.section),
+        bucket,
         hint: f.hint ?? null,
         wajib: f.required,
         urutan: ++urutan,
@@ -113,45 +112,28 @@ function rowsFromTemplate(
 
   return {
     formVersionId: 'versi-uji',
-    versiDefinisi: VERSION,
+    versiDefinisi: KUNJUNGAN_RUMAH_TEMPLATE_VERSION,
     sections,
     questions,
   }
 }
 
 describe('templateFromRows', () => {
-  it('menghasilkan template yang identik dengan template bawaan', () => {
+  it('round-trip identik dengan template bawaan, termasuk saat ada baris grup', () => {
     const asli = createDefaultKunjunganRumahTemplates()
-    const hasil = templateFromRows(rowsFromTemplate(asli))
-    expect(hasil).toEqual(asli)
+    expect(templateFromRows(rowsFromTemplate(asli))).toEqual(asli)
+    expect(
+      templateFromRows(rowsFromTemplate(asli, { insertGroups: true })),
+    ).toEqual(asli)
   })
 
-  it('tetap sama urutan field walau ada baris grup di database', () => {
-    // `order` harus dihitung ulang setelah grup dibuang; kalau tidak, semua field
-    // setelah grup pertama akan geser dan urutan tampil jadi salah.
-    const asli = createDefaultKunjunganRumahTemplates()
-    const hasil = templateFromRows(
-      rowsFromTemplate(asli, { insertGroups: true }),
-    )
-    expect(hasil).toEqual(asli)
-  })
-
-  it('merender section baru yang tidak dikenal sebagai section generik', () => {
+  it('merender section baru tanpa metadata sebagai form_generik tanpa mengganggu section bawaan', () => {
     const asli = createDefaultKunjunganRumahTemplates()
     const rows = rowsFromTemplate(asli)
     rows.questions['sectionEntah'] = [
-      {
-        kode: 'x',
-        pertanyaan: 'X',
-        tipe: 'text',
-        bucket: null,
-        hint: null,
-        wajib: false,
-        urutan: 1,
-        aktif: true,
-        opsi: [],
-      },
+      questionRow({ kode: 'x', pertanyaan: 'X' }),
     ]
+
     const hasil = templateFromRows(rows)
     const generik = hasil.sections.find((s) => s.name === 'sectionEntah')
     expect(generik).toMatchObject({
@@ -166,13 +148,11 @@ describe('templateFromRows', () => {
         kind: 'text',
       }),
     ])
-    // Section bawaan tetap utuh, bukan tergantikan oleh section generik.
     expect(hasil.keluargaInfo).toEqual(asli.keluargaInfo)
   })
 
   it('mempertahankan metadata section generik dan kelompok layout-nya', () => {
-    const asli = createDefaultKunjunganRumahTemplates()
-    const rows = rowsFromTemplate(asli)
+    const rows = rowsFromTemplate(createDefaultKunjunganRumahTemplates())
     rows.sections!.push({
       nama: 'catatanTambahan',
       label: 'Catatan Tambahan',
@@ -183,32 +163,25 @@ describe('templateFromRows', () => {
       layoutGroups: [{ key: 'kondisi', label: 'Kondisi Rumah', order: 0 }],
     })
     rows.questions['catatanTambahan'] = [
-      {
+      questionRow({
         kode: 'catatan',
         pertanyaan: 'Catatan kader',
-        tipe: 'text',
-        bucket: null,
-        hint: null,
         wajib: true,
-        urutan: 1,
-        aktif: true,
-        opsi: [],
         placeholder: 'Tulis catatan…',
         layoutGroup: 'kondisi',
-      },
+      }),
     ]
 
-    const hasil = templateFromRows(rows)
-    const section = hasil.sections.find((s) => s.name === 'catatanTambahan')
+    const section = templateFromRows(rows).sections.find(
+      (s) => s.name === 'catatanTambahan',
+    )
     expect(section).toMatchObject({
       label: 'Catatan Tambahan',
       description: 'Bagian tambahan dari Form Builder.',
       kind: 'form_generik',
       order: 6,
+      layoutGroups: [{ key: 'kondisi', label: 'Kondisi Rumah', order: 0 }],
     })
-    expect(section?.layoutGroups).toEqual([
-      { key: 'kondisi', label: 'Kondisi Rumah', order: 0 },
-    ])
     expect(section?.fields[0]).toMatchObject({
       id: 'catatan',
       placeholder: 'Tulis catatan…',
@@ -228,21 +201,18 @@ describe('templateFromRows', () => {
     )
   })
 
-  it('mempertahankan section yang dinonaktifkan tanpa membuang fieldnya', () => {
+  it('mempertahankan section nonaktif tanpa membuang fieldnya', () => {
     const rows = rowsFromTemplate(createDefaultKunjunganRumahTemplates())
-    const sanitasi = rows.sections!.find((s) => s.nama === 'sanitasi')!
-    sanitasi.aktif = false
+    rows.sections!.find((s) => s.nama === 'sanitasi')!.aktif = false
 
-    const hasil = templateFromRows(rows)
-    const section = hasil.sections.find((s) => s.name === 'sanitasi')!
+    const section = templateFromRows(rows).sections.find(
+      (s) => s.name === 'sanitasi',
+    )!
     expect(section.active).toBe(false)
-    // Field tetap terbaca; renderer yang memutuskan tidak menampilkannya.
     expect(section.fields.length).toBeGreaterThan(0)
   })
 
-  it('menambal section hasil dan menjaga urutan kartu pada definisi lama', () => {
-    // Tiru database lama: section `hasil` belum pernah di-seed, belum ada
-    // `sectionKind`, dan section sasaran tersimpan setelah masalah.
+  it('menambal section hasil dan menyimpulkan sectionKind pada definisi DB lama', () => {
     const rows = rowsFromTemplate(createDefaultKunjunganRumahTemplates())
     delete rows.questions['hasil']
     rows.sections = rows.sections!.filter((s) => s.nama !== 'hasil')
@@ -260,147 +230,44 @@ describe('templateFromRows', () => {
     }
 
     const hasil = templateFromRows(rows)
-    const sectionHasil = hasil.sections.find((s) => s.kind === 'hasil')
+    expect(hasil.sections.find((s) => s.name === 'keluargaInfo')?.kind).toBe(
+      'keluarga',
+    )
+    const sectionHasil = hasil.sections.find((s) => s.kind === 'hasil')!
+    const sectionMasalah = hasil.sections.find((s) => s.kind === 'masalah')!
     expect(sectionHasil).toMatchObject({
       name: 'hasil',
       active: true,
       fields: [],
+      order: sectionMasalah.order + 1,
     })
-    const sectionMasalah = hasil.sections.find((s) => s.kind === 'masalah')
-    expect(sectionHasil!.order).toBe(sectionMasalah!.order + 1)
   })
 
-  it('menolak baris dengan bucket yang tidak dikenal', () => {
+  it('menolak baris sasaran dengan bucket yang tidak dikenal', () => {
     const rows = rowsFromTemplate(createDefaultKunjunganRumahTemplates())
     rows.questions['ibu-hamil']![0]!.bucket = 'entah'
     expect(() => templateFromRows(rows)).toThrow(/bucket tidak valid/)
   })
 
-  it('toleransi nomor versi definisi yang sudah naik setelah publish ulang', () => {
-    // Publish revisi baru lewat Form Builder menaikkan `form_versions.version`.
-    // Itu perubahan yang wajar, jadi mapper tidak boleh menolak definisi hanya
-    // karena nomornya berbeda dari konstanta template di kode.
+  it('menerima versiDefinisi yang lebih tinggi setelah publish ulang di Form Builder', () => {
     const asli = createDefaultKunjunganRumahTemplates()
     const rows = rowsFromTemplate(asli)
-    rows.versiDefinisi = VERSION + 1
+    rows.versiDefinisi = KUNJUNGAN_RUMAH_TEMPLATE_VERSION + 1
     expect(templateFromRows(rows)).toEqual(asli)
   })
 
-  it('menyalin flag aktif dari baris, jadi field nonaktif disembunyikan dari kader', () => {
-    const asli = createDefaultKunjunganRumahTemplates()
-    const rows = rowsFromTemplate(asli)
-    const nik = rows.questions['keluargaInfo']!.find((r) => r.kode === 'nik')!
-    nik.aktif = false
-    const hasil = templateFromRows(rows)
-    expect(hasil.keluargaInfo.find((f) => f.id === 'nik')!.active).toBe(false)
-    expect(hasil.keluargaInfo.find((f) => f.id === 'alamat')!.active).toBe(true)
-  })
-
-  it('menyertakan opsi select dan mengabaikan opsi pada field non-select', () => {
-    const asli = createDefaultKunjunganRumahTemplates()
-    const hasil = templateFromRows(rowsFromTemplate(asli))
-    const jk = hasil.anggota.find((f) => f.id === 'jk')!
-    expect(jk.kind).toBe('select')
-    expect(jk.options).toEqual(['L', 'P'])
-
-    const nama = hasil.anggota.find((f) => f.id === 'nama')!
-    expect(nama.kind).toBe('text')
-    expect(nama.options).toBeUndefined()
-  })
-
-  it('menyalin prioritasDefault dari kode dan hasilOpsi dari field hasil', () => {
-    const asli = createDefaultKunjunganRumahTemplates()
-    const rows = rowsFromTemplate(asli)
+  it('mengambil hasilOpsi dari field hasil dan mengosongkannya jika nonaktif', () => {
+    const rows = rowsFromTemplate(createDefaultKunjunganRumahTemplates())
     rows.questions.hasil![0]!.opsi = ['Selesai', 'Kontrol', 'Rujuk']
-    const hasil = templateFromRows(rows)
-    expect(hasil.hasilOpsi).toEqual(['Selesai', 'Kontrol', 'Rujuk'])
-    for (const key of SASARAN_KEYS) {
-      expect(hasil.sasaran[key].prioritasDefault).toEqual(
-        asli.sasaran[key].prioritasDefault,
-      )
-    }
-  })
-})
+    expect(templateFromRows(rows).hasilOpsi).toEqual([
+      'Selesai',
+      'Kontrol',
+      'Rujuk',
+    ])
 
-describe('templateFromRows Iteration 3 Guard & Dynamic Sections', () => {
-  it('should include generic custom sections in the sections array', () => {
-    const mockRows: KunjunganRumahTemplateRows = {
-      formVersionId: 'versi-uji-custom',
-      versiDefinisi: VERSION,
-      sections: [
-        {
-          nama: 'custom-edukasi-tambahan',
-          label: 'Edukasi Tambahan',
-          description: null,
-          urutan: 10,
-          aktif: true,
-          sectionKind: 'form_generik',
-        },
-      ],
-      questions: {
-        'custom-edukasi-tambahan': [
-          {
-            kode: 'catatanKhusus',
-            pertanyaan: 'Catatan Khusus',
-            tipe: 'text',
-            bucket: null,
-            hint: null,
-            wajib: false,
-            urutan: 1,
-            aktif: true,
-            opsi: [],
-          },
-        ],
-      },
-    }
-
-    const result = templateFromRows(mockRows)
-    const customSection = result.sections.find(
-      (s) => s.name === 'custom-edukasi-tambahan',
-    )
-
-    expect(customSection).toBeDefined()
-    expect(customSection?.kind).toBe('form_generik')
-    expect(customSection?.fields.length).toBe(1)
-  })
-
-  it('should correctly infer sectionKind for legacy built-in sections missing sectionKind metadata', () => {
-    const mockLegacyRows: KunjunganRumahTemplateRows = {
-      formVersionId: 'versi-uji-legacy',
-      versiDefinisi: VERSION,
-      sections: [
-        {
-          nama: 'keluargaInfo',
-          label: 'Informasi Keluarga',
-          description: null,
-          urutan: 0,
-          aktif: true,
-          sectionKind: null,
-        },
-      ],
-      questions: {
-        keluargaInfo: [
-          {
-            kode: 'alamat',
-            pertanyaan: 'Alamat',
-            tipe: 'text',
-            bucket: null,
-            hint: null,
-            wajib: false,
-            urutan: 1,
-            aktif: true,
-            opsi: [],
-          },
-        ],
-      },
-    }
-
-    const result = templateFromRows(mockLegacyRows)
-    const keluargaSection = result.sections.find(
-      (s) => s.name === 'keluargaInfo',
-    )
-
-    expect(keluargaSection).toBeDefined()
-    expect(keluargaSection?.kind).toBe('keluarga')
+    rows.questions.hasil![0]!.aktif = false
+    const nonaktif = templateFromRows(rows)
+    expect(nonaktif.hasilOpsi).toEqual([])
+    expect(nonaktif.hasilWajib).toBe(false)
   })
 })

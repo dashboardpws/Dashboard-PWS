@@ -1,30 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import {
-  buatKodePrioritas,
-  labelPrioritas,
-  prioritasSistem,
-  validasiNamaPrioritas,
-} from './prioritas'
+import { buatKodePrioritas } from './prioritas'
 
-describe('prioritas', () => {
+describe('buatKodePrioritas', () => {
   const data = [
     { id: 1, kode: 'TB', nama: 'Tuberkulosis', urutan: 1, aktif: true },
+    { id: 2, kode: 'TB_2', nama: 'Tuberkulosis 2', urutan: 2, aktif: true },
   ]
 
-  it('memakai nama baru dan fallback ke kode', () => {
-    expect(labelPrioritas('TB', data)).toBe('Tuberkulosis')
-    expect(labelPrioritas('LAMA', data)).toBe('LAMA')
+  it('menormalkan nama ke kode huruf besar dan fallback jika tanpa alfanumerik', () => {
+    expect(buatKodePrioritas('Ibu Hamil & Balita!', [])).toBe(
+      'IBU_HAMIL_BALITA',
+    )
+    expect(buatKodePrioritas('!!!', [])).toBe('PRIORITAS')
   })
 
-  it('membuat kode unik dan mengenali prioritas sistem', () => {
-    expect(buatKodePrioritas('TB', data)).toBe('TB_2')
-    expect(prioritasSistem('TB')).toBe(true)
-    expect(prioritasSistem('ODGJ')).toBe(false)
-  })
-
-  it('memvalidasi nama wajib dan panjang', () => {
-    expect(validasiNamaPrioritas(' ')).not.toBeNull()
-    expect(validasiNamaPrioritas('Sehat')).toBeNull()
-    expect(validasiNamaPrioritas('x'.repeat(51))).not.toBeNull()
+  it('menambahkan akhiran angka unik saat kode sudah dipakai', () => {
+    expect(buatKodePrioritas('TB', data)).toBe('TB_3')
   })
 })

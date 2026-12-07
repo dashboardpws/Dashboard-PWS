@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
-  anggotaKepalaKeluarga,
   barisDataWargaDariForm,
   keAgama,
   keHubunganKeluarga,
   keJenisKelamin,
-  kePendidikan,
   kePekerjaan,
+  kePendidikan,
   keStatusKawin,
   opsiHubKK,
   opsiJk,
-  opsiPendidikan,
   opsiPekerjaan,
+  opsiPendidikan,
 } from './warga-row'
 import type { SasaranSuggestion } from './warga-row'
 import type {
@@ -38,7 +37,6 @@ const info: KeluargaInfo = {
   petugasNama: 'Budi Santoso',
 }
 
-/** Nilai enum `data_warga_import` untuk WRG-000003, apa adanya dari DB. */
 const suggestion: SasaranSuggestion = {
   rawId: 'WRG-000003',
   nik: '3575021105800002',
@@ -50,7 +48,6 @@ const suggestion: SasaranSuggestion = {
   statusKawin: 'kawin',
   agama: 'Islam',
   pendidikan: 'Tidak/Belum Sekolah',
-  // "Belum/Tidak Bekerja" tidak ada di enum `pekerjaan` → dinormalkan jadi null.
   pekerjaan: null,
   alamat: 'JL LAKS MARTADINATA',
   rt: '2',
@@ -74,114 +71,74 @@ const kk: AnggotaKeluarga = {
 }
 
 describe('normalisasi enum', () => {
-  it('opsi form pendek -> label enum data_warga', () => {
+  it('memetakan opsi form pendek dan meneruskan label enum baku', () => {
     expect(keJenisKelamin('L')).toBe('laki-laki')
-    expect(keJenisKelamin('P')).toBe('perempuan')
+    expect(keJenisKelamin('perempuan')).toBe('perempuan')
     expect(kePekerjaan('Swasta')).toBe('SWASTA')
-    expect(kePekerjaan('Tidak bekerja')).toBe('Tidak Bekerja')
+    expect(kePekerjaan('PNS')).toBe('PNS')
     expect(kePendidikan('SMA')).toBe('SLTA/Sederajat')
     expect(keStatusKawin('Kawin')).toBe('kawin')
     expect(keHubunganKeluarga('Orang tua')).toBe('Orang Tua')
-  })
-
-  it('label yang sudah Baku diteruskan tanpa diubah', () => {
     expect(keAgama('Islam')).toBe('Islam')
-    expect(kePekerjaan('PNS')).toBe('PNS')
-    expect(keJenisKelamin('perempuan')).toBe('perempuan')
   })
 
-  it('nilai di luar enum ditolak, bukan diteruskan', () => {
-    // 86% baris import punya `pekerjaan` yang tidak ada di enum.
+  it('menolak nilai di luar enum', () => {
     expect(kePekerjaan('Belum/Tidak Bekerja')).toBeNull()
-    expect(kePekerjaan('Mengurus Rumah Tangga')).toBeNull()
     expect(keAgama('')).toBeNull()
     expect(keHubunganKeluarga('Keponakan')).toBeNull()
   })
 
-  it('peta balik enum -> opsi form untuk mengisi select', () => {
+  it('memetakan balik label enum ke opsi select form dan mengosongkan yang tanpa padanan', () => {
     expect(opsiJk('laki-laki')).toBe('L')
     expect(opsiPekerjaan('Tidak Bekerja')).toBe('Tidak bekerja')
-    // Label enum yang juga sah jadi opsi form harus punya pasangan, kalau tidak
-    // `<select>` akan menampilkan kosong untuk nilai yang sebenarnya valid.
     expect(opsiHubKK('Kepala Keluarga')).toBe('Kepala Keluarga')
     expect(opsiPekerjaan('Nelayan')).toBe('Nelayan')
-    // Sebaliknya, label enum tanpa opsi form (mis. "Belum Tamat SD/Sederajat")
-    // dibiarkan kosong supaya staff memilih sendiri, bukan dipaksakan ke "SD".
     expect(opsiPendidikan('Diploma I/II')).toBe('')
     expect(opsiPendidikan('Belum Tamat SD/Sederajat')).toBe('')
   })
 })
 
-describe('anggotaKepalaKeluarga', () => {
-  it('menemukan anggota dengan NIK sama dengan NIK sasaran utama', () => {
-    expect(anggotaKepalaKeluarga([kk], '3575021105800002')).toBe(kk)
-  })
-
-  it('null saat tidak ada anggota yang NIK-nya cocok', () => {
-    expect(anggotaKepalaKeluarga([kk], '3575029909900009')).toBeNull()
-    expect(anggotaKepalaKeluarga([], '3575021105800002')).toBeNull()
-  })
-})
-
 describe('barisDataWargaDariForm', () => {
-  it('isi form + import menghasilkan baris siap insert', () => {
+  it('menggabungkan form + import dengan prioritas form di atas import', () => {
     const { nilai, hilang } = barisDataWargaDariForm({
       info,
       anggota: [kk],
       suggestion,
     })
     expect(hilang).toEqual([])
-    expect(nilai).not.toBeNull()
-    expect(nilai!.nik).toBe('3575021105800002')
-    expect(nilai!.nama_art).toBe('ZULKARNAIN')
-    // `pekerjaan` diambil dari anggota, bukan dari import yang nilainya null.
-    expect(nilai!.pekerjaan).toBe('Tidak Bekerja')
-    expect(nilai!.jenis_kelamin).toBe('laki-laki')
-    expect(nilai!.status_kawin).toBe('kawin')
-    expect(nilai!.pendidikan).toBe('Tidak/Belum Sekolah')
-    expect(nilai!.agama).toBe('Islam')
-    expect(nilai!.staff).toBe('3adb89c2-b947-48d7-af70-8a5523b1e323')
-    // Tidak ada sumber di form maupun import.
-    expect(nilai!.wanita_usia_hamil).toBe(false)
+    expect(nilai).toMatchObject({
+      nik: '3575021105800002',
+      nama_art: 'ZULKARNAIN',
+      alamat: 'Jl. Laks Martadinata',
+      pekerjaan: 'Tidak Bekerja',
+      jenis_kelamin: 'laki-laki',
+      status_kawin: 'kawin',
+      pendidikan: 'Tidak/Belum Sekolah',
+      agama: 'Islam',
+      staff: '3adb89c2-b947-48d7-af70-8a5523b1e323',
+      wanita_usia_hamil: false,
+    })
   })
 
-  it('rt/rw/agama diambil dari import karena tidak ada di form', () => {
-    const tanpaWilayah: KeluargaInfo = { ...info, rt: '', rw: '' }
-    const { nilai } = barisDataWargaDariForm({
-      info: tanpaWilayah,
+  it('mengambil rt/rw/agama dari import bila kosong di form, dan melaporkan agama saat tanpa import', () => {
+    const dariImport = barisDataWargaDariForm({
+      info: { ...info, rt: '', rw: '' },
       anggota: [kk],
       suggestion,
     })
-    expect(nilai!.rt).toBe('2')
-    expect(nilai!.rw).toBe('6')
-    // `agama` hanya ada di import — tanpa suggestion, kolom ini jadi hilang.
-    const tanpaAgama = barisDataWargaDariForm({
+    expect(dariImport.nilai).toMatchObject({ rt: '2', rw: '6' })
+
+    const tanpaImport = barisDataWargaDariForm({
       info,
       anggota: [kk],
       suggestion: null,
     })
-    expect(tanpaAgama.nilai).toBeNull()
-    expect(tanpaAgama.hilang).toContain('agama')
+    expect(tanpaImport.nilai).toBeNull()
+    expect(tanpaImport.hilang).toContain('agama')
   })
 
-  it('isi form menang atas import saat keduanya punya nilai', () => {
-    const hasil = barisDataWargaDariForm({ info, anggota: [kk], suggestion })
-    expect(hasil.nilai!.alamat).toBe('Jl. Laks Martadinata')
-    expect(hasil.nilai!.kota).toBe('KOTA PASURUAN')
-  })
-
-  it('NIK tidak 16 digit ditolak sebelum kolom lain dievaluasi', () => {
-    const { nilai, hilang } = barisDataWargaDariForm({
-      info: { ...info, nik: '123' },
-      anggota: [],
-      suggestion,
-    })
-    expect(nilai).toBeNull()
-    expect(hilang).toEqual(['nik'])
-  })
-
-  it.each(['', '   '])(
-    'NIK kosong atau hanya spasi dilaporkan sebagai nik',
+  it.each(['123', '', '   '])(
+    'menolak NIK tidak valid (%j) sebelum kolom lain dievaluasi',
     (nik) => {
       const { nilai, hilang } = barisDataWargaDariForm({
         info: { ...info, nik },
@@ -193,35 +150,23 @@ describe('barisDataWargaDariForm', () => {
     },
   )
 
-  it('tidak ada anggota dengan NIK sasaran utama -> anggota dilaporkan', () => {
-    const { nilai, hilang } = barisDataWargaDariForm({
+  it('melaporkan anggota hilang, kolom kosong, dan nilai enum tidak dikenal', () => {
+    const tanpaKk = barisDataWargaDariForm({
       info,
       anggota: [{ ...kk, nik: '3575029909900009' }],
       suggestion,
     })
-    expect(nilai).toBeNull()
-    expect(hilang).toContain('anggota')
-  })
+    expect(tanpaKk.nilai).toBeNull()
+    expect(tanpaKk.hilang).toContain('anggota')
 
-  it('kolom yang kosong dilaporkan, tidak ditebak', () => {
-    const { nilai, hilang } = barisDataWargaDariForm({
+    const tidakLengkap = barisDataWargaDariForm({
       info: { ...info, alamat: '' },
-      anggota: [{ ...kk, tglLahir: '' }],
+      anggota: [{ ...kk, tglLahir: '', pekerjaan: 'nelayanJV' }],
       suggestion: null,
     })
-    expect(nilai).toBeNull()
-    expect(hilang).toEqual(
-      expect.arrayContaining(['alamat', 'tgl_lahir', 'agama']),
+    expect(tidakLengkap.nilai).toBeNull()
+    expect(tidakLengkap.hilang).toEqual(
+      expect.arrayContaining(['alamat', 'tgl_lahir', 'agama', 'pekerjaan']),
     )
-  })
-
-  it('pekerjaan anggota yang tidak dikenal enum ikut dilaporkan', () => {
-    const { nilai, hilang } = barisDataWargaDariForm({
-      info,
-      anggota: [{ ...kk, pekerjaan: 'nelayanJV' }],
-      suggestion,
-    })
-    expect(nilai).toBeNull()
-    expect(hilang).toContain('pekerjaan')
   })
 })

@@ -10,107 +10,55 @@ const sections: DraftSection[] = [
   { id: 's2', clientId: 's2', nama: 'S2', deskripsi: null, aktif: true },
 ]
 
-function buatField(
-  partial: Partial<DraftField> &
-    Pick<DraftField, 'clientId' | 'sectionClientId'>,
-): DraftField {
-  return {
-    id: partial.clientId,
-    nama: partial.clientId,
-    label: partial.clientId,
-    tipe: 'text',
-    wajib: false,
-    aktif: true,
-    placeholder: null,
-    deskripsi: null,
-    jumlahKolom: null,
-    optionSourceType: null,
-    optionSourceKey: null,
-    opsi: [],
-    ...partial,
-  }
+function buatField(clientId: string, sectionClientId: string): DraftField {
+  return { clientId, sectionClientId } as unknown as DraftField
 }
 
 describe('susunUlangFieldSetelahDrag', () => {
-  it('reorder field dalam section yang sama', () => {
+  it('menyusun ulang dalam section dan memindahkan lintas section beserta sectionClientId', () => {
     const fields = [
-      buatField({ clientId: 'f1', sectionClientId: 's1' }),
-      buatField({ clientId: 'f2', sectionClientId: 's1' }),
+      buatField('f1', 's1'),
+      buatField('f2', 's1'),
+      buatField('f3', 's2'),
     ]
-    const moved = { s1: ['f2', 'f1'], s2: [] }
-    const hasil = susunUlangFieldSetelahDrag(sections, fields, moved)
-    expect(hasil.map((f) => f.clientId)).toEqual(['f2', 'f1'])
-    expect(hasil.map((f) => f.sectionClientId)).toEqual(['s1', 's1'])
+    const hasil = susunUlangFieldSetelahDrag(sections, fields, {
+      s1: ['f2'],
+      s2: ['f3', 'f1'],
+    })
+
+    expect(hasil.map((f) => [f.clientId, f.sectionClientId])).toEqual([
+      ['f2', 's1'],
+      ['f3', 's2'],
+      ['f1', 's2'],
+    ])
   })
 
-  it('memindahkan field dari section A ke section B dan memperbarui sectionClientId', () => {
+  it('mempertahankan field yang terlewat dan yatim di akhir tanpa duplikasi', () => {
     const fields = [
-      buatField({ clientId: 'f1', sectionClientId: 's1' }),
-      buatField({ clientId: 'f2', sectionClientId: 's2' }),
+      buatField('fy', 's-hilang'),
+      buatField('f1', 's1'),
+      buatField('f2', 's1'),
     ]
-    const moved = { s1: [], s2: ['f2', 'f1'] }
-    const hasil = susunUlangFieldSetelahDrag(sections, fields, moved)
-    expect(hasil.map((f) => f.clientId)).toEqual(['f2', 'f1'])
-    expect(hasil[1]?.sectionClientId).toBe('s2')
-  })
+    const hasil = susunUlangFieldSetelahDrag(sections, fields, {
+      s1: ['f1', 'f1', 'tidak-ada'],
+      s2: [],
+    })
 
-  it('mempertahankan field yang tidak tercakup dalam hasil move di akhir', () => {
-    const fields = [
-      buatField({ clientId: 'f1', sectionClientId: 's1' }),
-      buatField({ clientId: 'f2', sectionClientId: 's1' }),
-    ]
-    const moved = { s1: ['f1'], s2: [] } // f2 tidak tercakup
-    const hasil = susunUlangFieldSetelahDrag(sections, fields, moved)
-    expect(hasil.map((f) => f.clientId)).toEqual(['f1', 'f2'])
-  })
-
-  it('mempertahankan field yatim sesuai perilaku lama', () => {
-    const fields = [
-      buatField({ clientId: 'fy', sectionClientId: 's-hilang' }),
-      buatField({ clientId: 'f1', sectionClientId: 's1' }),
-    ]
-    const moved = { s1: ['f1'], s2: [] }
-    const hasil = susunUlangFieldSetelahDrag(sections, fields, moved)
-    expect(hasil.some((f) => f.clientId === 'fy')).toBe(true)
-    expect(hasil.some((f) => f.clientId === 'f1')).toBe(true)
-  })
-
-  it('tidak ada field yang hilang atau terduplikasi', () => {
-    const fields = [
-      buatField({ clientId: 'f1', sectionClientId: 's1' }),
-      buatField({ clientId: 'f2', sectionClientId: 's1' }),
-      buatField({ clientId: 'f3', sectionClientId: 's2' }),
-    ]
-    const moved = { s1: ['f2'], s2: ['f3'] } // f1 tidak tercakup
-    const hasil = susunUlangFieldSetelahDrag(sections, fields, moved)
-    expect(hasil.map((f) => f.clientId)).toEqual(['f2', 'f3', 'f1'])
-    expect(new Set(hasil.map((f) => f.clientId)).size).toBe(3)
-  })
-
-  it('menangani hasil move kosong atau tidak lengkap', () => {
-    const fields = [buatField({ clientId: 'f1', sectionClientId: 's1' })]
-    const moved = { s1: [], s2: [] }
-    const hasil = susunUlangFieldSetelahDrag(sections, fields, moved)
-    expect(hasil.map((f) => f.clientId)).toEqual(['f1'])
+    expect(hasil.map((f) => [f.clientId, f.sectionClientId])).toEqual([
+      ['f1', 's1'],
+      ['fy', 's-hilang'],
+      ['f2', 's1'],
+    ])
   })
 })
 
 describe('susunUlangSectionSetelahDrag', () => {
-  it('reorder section', () => {
-    const moved = ['s2', 's1']
-    const hasil = susunUlangSectionSetelahDrag(sections, moved)
+  it('menyusun ulang section, mengabaikan duplikat/tak dikenal, dan menempelkan sisa di akhir', () => {
+    const hasil = susunUlangSectionSetelahDrag(sections, [
+      's2',
+      's2',
+      'tidak-ada',
+    ])
     expect(hasil.map((s) => s.clientId)).toEqual(['s2', 's1'])
-  })
-
-  it('mempertahankan section yang tidak tercakup di hasil move di akhir', () => {
-    const moved = ['s2']
-    const hasil = susunUlangSectionSetelahDrag(sections, moved)
-    expect(hasil.map((s) => s.clientId)).toEqual(['s2', 's1'])
-  })
-
-  it('menangani hasil move tidak lengkap/empty', () => {
-    const moved: string[] = []
-    const hasil = susunUlangSectionSetelahDrag(sections, moved)
-    expect(hasil.map((s) => s.clientId)).toEqual(['s1', 's2'])
   })
 })

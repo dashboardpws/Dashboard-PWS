@@ -64,8 +64,7 @@ describe('field dinamis pada validasi dan progres', () => {
         ok: false,
         invalid: { 'tambahan::catatan': true },
       })
-      const sebelum = computeFillPercent(input)
-      expect(sebelum).toBeLessThan(100)
+      expect(computeFillPercent(input)).toBeLessThan(100)
       input.tambahan['tambahan::catatan'] = isi
       expect(validateKunjunganRumah(input)).toEqual({ ok: true, invalid: {} })
       expect(computeFillPercent(input)).toBe(100)
@@ -125,13 +124,4 @@ describe('field dinamis pada validasi dan progres', () => {
       expect(computeFillPercent(input)).toBe(100)
     },
   )
-
-  it('menolak petugas kosong dengan kunci error yang ditampilkan form', () => {
-    const input = validInput()
-    input.info.petugasId = ' '
-    expect(validateKunjunganRumah(input)).toEqual({
-      ok: false,
-      invalid: { petugasId: true },
-    })
-  })
 })

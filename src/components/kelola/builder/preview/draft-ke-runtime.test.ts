@@ -47,7 +47,7 @@ function documentOf(
 }
 
 describe('draftKeRuntime', () => {
-  it('section dan field nonaktif dibuang', () => {
+  it('membuang section/field nonaktif dan memisahkan field yatim aktif', () => {
     const hasil = draftKeRuntime(
       documentOf(
         [
@@ -57,168 +57,60 @@ describe('draftKeRuntime', () => {
         [
           field({ clientId: 'f1', sectionClientId: 's1' }),
           field({ clientId: 'f2', sectionClientId: 's1', aktif: false }),
+          // Field milik section nonaktif harus terbuang, bukan dianggap yatim.
           field({ clientId: 'f3', sectionClientId: 's2' }),
+          field({ clientId: 'f9', sectionClientId: 's-hilang' }),
         ],
       ),
     )
 
     expect(hasil.sections).toHaveLength(1)
-    expect(hasil.sections[0]!.fields.map((f) => f.id)).toEqual(['f1'])
-    expect(hasil.fieldYatim).toHaveLength(0)
-  })
-
-  it('field tanpa section dipisah ke daftar sendiri', () => {
-    const hasil = draftKeRuntime(
-      documentOf(
-        [section({ clientId: 's1' })],
-        [
-          field({ clientId: 'f1', sectionClientId: 's1' }),
-          field({ clientId: 'f9', sectionClientId: 's9' }),
-        ],
-      ),
-    )
-
-    expect(hasil.sections).toHaveLength(1)
+    expect(hasil.sections[0]!.fields.map((f) => [f.id, f.urutan])).toEqual([
+      ['f1', 0],
+    ])
     expect(hasil.fieldYatim.map((f) => f.id)).toEqual(['f9'])
   })
 
-  it('section diurutkan sesuai urutan di draft', () => {
-    const hasil = draftKeRuntime(
-      documentOf(
-        [
-          section({ clientId: 's1', nama: 'Pertama' }),
-          section({ clientId: 's2', nama: 'Kedua' }),
-        ],
-        [
-          field({ clientId: 'f1', sectionClientId: 's1' }),
-          field({ clientId: 'f2', sectionClientId: 's2' }),
-        ],
-      ),
-    )
-
-    expect(hasil.sections.map((s) => s.nama)).toEqual(['Pertama', 'Kedua'])
-  })
-
-  it('id field memakai clientId dan urutannya indeks', () => {
-    const hasil = draftKeRuntime(
-      documentOf(
-        [section({ clientId: 's1' })],
-        [
-          field({ clientId: 'f1', sectionClientId: 's1' }),
-          field({ clientId: 'f2', sectionClientId: 's1' }),
-        ],
-      ),
-    )
-
-    expect(hasil.sections[0]!.fields.map((f) => [f.id, f.urutan])).toEqual([
-      ['f1', 0],
-      ['f2', 1],
-    ])
-  })
-
-  it('opsi diurutkan indeks dan label jatuh ke value', () => {
-    const hasil = draftKeRuntime(
-      documentOf(
-        [section({ clientId: 's1' })],
-        [
-          field({
-            clientId: 'f1',
-            sectionClientId: 's1',
-            tipe: 'select',
-            opsi: [
-              { clientId: 'o1', value: ' a ', label: '', aktif: true },
-              { clientId: 'o2', value: 'b', label: ' B ', aktif: false },
-            ],
-          }),
-        ],
-      ),
-    )
-
-    expect(hasil.sections[0]!.fields[0]!.opsi).toEqual([
-      { value: 'a', label: 'a', urutan: 0, aktif: true },
-      { value: 'b', label: 'B', urutan: 1, aktif: false },
-    ])
-  })
-
-  it('opsiDinamis null dan sumber tidak dikenali false', () => {
-    const hasil = draftKeRuntime(
-      documentOf(
-        [section({ clientId: 's1' })],
-        [field({ clientId: 'f1', sectionClientId: 's1' })],
-      ),
-    )
-
-    const f = hasil.sections[0]!.fields[0]!
-    expect(f.opsiDinamis).toBeNull()
-    expect(f.sumberOpsiTidakDikenali).toBe(false)
-  })
-
-  it('nama kosong tidak jadi undefined dan label punya teks pengganti', () => {
+  it('menormalisasi fallback label dan urutan opsi', () => {
     const hasil = draftKeRuntime(
       documentOf(
         [section({ clientId: 's1', nama: '  ' })],
         [
           field({
             clientId: 'f1',
-            sectionClientId: 's1',
-            nama: ' ',
-            label: '',
-          }),
-        ],
-      ),
-    )
-
-    expect(hasil.sections[0]!.nama).toBe('(section tanpa nama)')
-    expect(hasil.sections[0]!.fields[0]!.nama).toBe('')
-    expect(hasil.sections[0]!.fields[0]!.label).toBe('(tanpa label)')
-  })
-
-  it('label kosong jatuh ke nama teknis sebelum teks pengganti', () => {
-    const hasil = draftKeRuntime(
-      documentOf(
-        [section({ clientId: 's1' })],
-        [
-          field({
-            clientId: 'f1',
-            sectionClientId: 's1',
             nama: 'nama_fallback',
             label: ' ',
+            tipe: 'select',
+            opsi: [
+              { clientId: 'o1', value: ' a ', label: '', aktif: true },
+              { clientId: 'o2', value: 'b', label: ' B ', aktif: false },
+            ],
           }),
+          field({ clientId: 'f2', nama: ' ', label: '' }),
         ],
       ),
     )
 
-    expect(hasil.sections[0]!.fields[0]!.label).toBe('nama_fallback')
-  })
-
-  it('jumlah kolom group diteruskan', () => {
-    const hasil = draftKeRuntime(
-      documentOf(
-        [section({ clientId: 's1' })],
-        [
-          field({
-            clientId: 'f1',
-            sectionClientId: 's1',
-            tipe: 'group',
-            jumlahKolom: 3,
-          }),
-        ],
-      ),
-    )
-
-    expect(hasil.sections[0]!.fields[0]!.jumlahKolom).toBe(3)
+    const [f1, f2] = hasil.sections[0]!.fields
+    expect(hasil.sections[0]!.nama.length).toBeGreaterThan(0)
+    expect(f1!.label).toBe('nama_fallback')
+    expect(f1!.opsi).toEqual([
+      { value: 'a', label: 'a', urutan: 0, aktif: true },
+      { value: 'b', label: 'B', urutan: 1, aktif: false },
+    ])
+    expect(f2!.nama).toBe('')
+    expect(f2!.label.length).toBeGreaterThan(0)
   })
 })
 
 describe('draftKeRuntime: sumber opsi', () => {
-  it('sumber enum di-resolve di klien tanpa query', () => {
+  it('me-resolve enum di klien sambil mempertahankan opsi statis', () => {
     const hasil = draftKeRuntime(
       documentOf(
         [section({ clientId: 's1' })],
         [
           field({
             clientId: 'f1',
-            sectionClientId: 's1',
             tipe: 'select',
             optionSourceType: 'enum',
             optionSourceKey: 'agama',
@@ -230,20 +122,18 @@ describe('draftKeRuntime: sumber opsi', () => {
 
     const f = hasil.sections[0]!.fields[0]!
     expect(f.opsiDinamis?.map((o) => o.value)).toContain('Islam')
-    expect(f.opsiDinamis?.map((o) => o.value)).toContain('Kristen')
-    expect(f.sumberOpsiLabel).toBe('Agama')
-    // Adapter mempertahankan opsi statis; renderer yang memilih sumber aktif.
+    expect(f.sumberOpsiTidakDikenali).toBe(false)
+    expect(f.sumberOpsiLabel).not.toBeNull()
     expect(f.opsi.map((o) => o.value)).toEqual(['Lokal'])
   })
 
-  it('sumber yang butuh database tidak dikarang di pratinjau', () => {
+  it('sumber butuh server membiarkan opsiDinamis null tanpa ditandai tak dikenal', () => {
     const hasil = draftKeRuntime(
       documentOf(
         [section({ clientId: 's1' })],
         [
           field({
             clientId: 'f1',
-            sectionClientId: 's1',
             tipe: 'select',
             optionSourceType: 'users',
             optionSourceKey: 'petugas',
@@ -254,41 +144,17 @@ describe('draftKeRuntime: sumber opsi', () => {
 
     const f = hasil.sections[0]!.fields[0]!
     expect(f.opsiDinamis).toBeNull()
-    // Bukan salah konfigurasi, jadi tidak ditandai "tidak dikenali".
     expect(f.sumberOpsiTidakDikenali).toBe(false)
-    expect(f.sumberOpsiLabel).toContain('petugas')
+    expect(f.sumberOpsiLabel).not.toBeNull()
   })
 
-  it('sumber data warga tanpa key memakai sumber pertama tanpa mengarang opsi', () => {
+  it('sumber suggest mengisi saran dan opsiDinamis', () => {
     const hasil = draftKeRuntime(
       documentOf(
         [section({ clientId: 's1' })],
         [
           field({
             clientId: 'f1',
-            sectionClientId: 's1',
-            tipe: 'select',
-            optionSourceType: 'warga',
-            optionSourceKey: null,
-          }),
-        ],
-      ),
-    )
-
-    const f = hasil.sections[0]!.fields[0]!
-    expect(f.opsiDinamis).toBeNull()
-    expect(f.sumberOpsiLabel).toContain('Kelurahan')
-  })
-
-  it('daftar saran mengisi saran dan opsiDinamis', () => {
-    const hasil = draftKeRuntime(
-      documentOf(
-        [section({ clientId: 's1' })],
-        [
-          field({
-            clientId: 'f1',
-            sectionClientId: 's1',
-            tipe: 'text',
             optionSourceType: 'suggest',
             opsi: [
               { clientId: 'o1', value: 'Budi Santoso', label: '', aktif: true },
@@ -312,28 +178,33 @@ describe('draftKeRuntime: sumber opsi', () => {
     ])
   })
 
-  it('field tanpa sumber tetap tanpa opsiDinamis', () => {
-    const hasil = draftKeRuntime(
-      documentOf(
-        [section({ clientId: 's1' })],
-        [field({ clientId: 'f1', sectionClientId: 's1' })],
-      ),
-    )
-
-    const f = hasil.sections[0]!.fields[0]!
-    expect(f.opsiDinamis).toBeNull()
-    expect(f.sumberOpsiLabel).toBeNull()
-    expect(f.saran).toEqual([])
-  })
-
-  it('sumber tak dikenal ditandai tanpa mengarang label', () => {
+  it('sumber cari_warga meneruskan kolom pencarian', () => {
     const hasil = draftKeRuntime(
       documentOf(
         [section({ clientId: 's1' })],
         [
           field({
             clientId: 'f1',
-            sectionClientId: 's1',
+            optionSourceType: 'cari_warga',
+            optionSourceKey: 'nik',
+          }),
+        ],
+      ),
+    )
+
+    const f = hasil.sections[0]!.fields[0]!
+    expect(f.cariWarga).toBe('nik')
+    expect(f.opsiDinamis).toBeNull()
+    expect(f.sumberOpsiTidakDikenali).toBe(false)
+  })
+
+  it('sumber tak dikenal ditandai tanpa mengisi opsiDinamis atau label', () => {
+    const hasil = draftKeRuntime(
+      documentOf(
+        [section({ clientId: 's1' })],
+        [
+          field({
+            clientId: 'f1',
             tipe: 'select',
             optionSourceType: 'entah',
             optionSourceKey: 'x',
@@ -346,28 +217,5 @@ describe('draftKeRuntime: sumber opsi', () => {
     expect(f.opsiDinamis).toBeNull()
     expect(f.sumberOpsiTidakDikenali).toBe(true)
     expect(f.sumberOpsiLabel).toBeNull()
-  })
-
-  it('sumber cari warga diteruskan ke pencarian interaktif', () => {
-    const hasil = draftKeRuntime(
-      documentOf(
-        [section({ clientId: 's1' })],
-        [
-          field({
-            clientId: 'f1',
-            sectionClientId: 's1',
-            tipe: 'text',
-            optionSourceType: 'cari_warga',
-            optionSourceKey: 'nik',
-          }),
-        ],
-      ),
-    )
-
-    const f = hasil.sections[0]!.fields[0]!
-    expect(f.cariWarga).toBe('nik')
-    expect(f.opsiDinamis).toBeNull()
-    expect(f.sumberOpsiTidakDikenali).toBe(false)
-    expect(f.sumberOpsiLabel).toContain('NIK')
   })
 })

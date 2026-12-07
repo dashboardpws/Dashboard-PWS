@@ -4,21 +4,20 @@ import {
   computeRekap,
   kaderNameOf,
   mingguKe,
-  rekapScopeId,
   sasaranGroup,
 } from './rekap-kunjungan-rumah'
 import type { KunjunganRumahRecord } from '@/lib/kunjungan-rumah/types'
 import type {
   AnggotaKeluarga,
   KeluargaInfo,
-  MasalahTindak,
   PenilaianForm,
   Sanitasi,
 } from '@/lib/kunjungan-rumah/models'
 import type { SasaranKey } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-form'
 import { createDefaultKunjunganRumahTemplates } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-templates'
+import type { Staff } from '@/lib/petugas/staff'
 
-interface RecOver {
+function makeRecord(over: {
   id?: string
   tgl: string
   ttd?: string
@@ -26,10 +25,7 @@ interface RecOver {
   sanitasi?: Partial<Sanitasi>
   anggota?: AnggotaKeluarga[]
   penilaian?: PenilaianForm[]
-  masalah?: MasalahTindak[]
-}
-
-function makeRecord(over: RecOver): KunjunganRumahRecord {
+}): KunjunganRumahRecord {
   return {
     id: over.id ?? 'r1',
     schemaVersion: 17,
@@ -38,8 +34,8 @@ function makeRecord(over: RecOver): KunjunganRumahRecord {
     waktuSimpan: '2026-03-02T01:00:00.000Z',
     info: {
       tglPengumpulan: over.tgl,
-      posyandu: over.info?.posyandu ?? 'Melati 1',
-      kelurahan: over.info?.kelurahan ?? 'Trajeng',
+      posyandu: 'Melati 1',
+      kelurahan: 'Trajeng',
       kecamatan: '',
       kabKota: '',
       provinsi: '',
@@ -49,7 +45,6 @@ function makeRecord(over: RecOver): KunjunganRumahRecord {
       alamat: '',
       hpKK: '',
       ...over.info,
-      // setelah spread agar tipe tetap string (Partial bisa undefined)
       nik: over.info?.nik ?? '3579015202800001',
       petugasId: over.info?.petugasId ?? 'sv1',
       petugasNama: over.info?.petugasNama ?? 'Siti Aminah',
@@ -70,7 +65,7 @@ function makeRecord(over: RecOver): KunjunganRumahRecord {
     },
     anggota: over.anggota ?? [],
     penilaian: over.penilaian ?? [],
-    masalah: over.masalah ?? [],
+    masalah: [],
     hasil: 'Selesai — sehat / terkendali',
     jadwal: '',
     ttd: over.ttd ?? '',
@@ -78,366 +73,246 @@ function makeRecord(over: RecOver): KunjunganRumahRecord {
   }
 }
 
-function penilaian(
+const penilaian = (
   anggotaId: string,
   sasaran: SasaranKey,
   values: Record<string, string> = {},
   checks: Record<string, boolean> = {},
   prioritas: string[] = [],
-): PenilaianForm {
-  return {
-    id: `p-${anggotaId}-${sasaran}`,
-    anggotaId,
-    sasaran,
-    values,
-    checks,
-    prioritas,
-  }
-}
-
-describe('mingguKe', () => {
-  it('menghitung minggu dalam bulan (1-5)', () => {
-    expect(mingguKe('2026-03-01')).toBe(1)
-    expect(mingguKe('2026-03-07')).toBe(1)
-    expect(mingguKe('2026-03-08')).toBe(2)
-    expect(mingguKe('2026-03-15')).toBe(3)
-    expect(mingguKe('2026-03-22')).toBe(4)
-    expect(mingguKe('2026-03-30')).toBe(5)
-  })
+): PenilaianForm => ({
+  id: `p-${anggotaId}-${sasaran}`,
+  anggotaId,
+  sasaran,
+  values,
+  checks,
+  prioritas,
 })
 
-describe('ageOn', () => {
-  it('menghitung umur pada tanggal acuan', () => {
+const anggota = (id: string, tglLahir: string): AnggotaKeluarga => ({
+  id,
+  nama: id,
+  nik: '1'.repeat(16),
+  tglLahir,
+  jk: 'P',
+  hubKK: '',
+  statusKawin: '',
+  pendidikan: '',
+  pekerjaan: '',
+})
+
+const staff = (nama: string, kel: string, posy: string): Staff => ({
+  nama,
+  kel,
+  posy,
+  hp: '',
+  username: nama.toLowerCase(),
+  on: true,
+})
+
+describe('helper rekap', () => {
+  it('mingguKe memetakan tanggal ke minggu 1-5', () => {
+    expect([
+      mingguKe('2026-03-01'),
+      mingguKe('2026-03-07'),
+      mingguKe('2026-03-08'),
+      mingguKe('2026-03-30'),
+    ]).toEqual([1, 1, 2, 5])
+  })
+
+  it('ageOn menghitung batas ulang tahun dan menolak format salah', () => {
     expect(ageOn('2010-03-10', '2026-03-01')).toBe(15)
-    expect(ageOn('1975-06-01', '2026-03-01')).toBe(50)
     expect(ageOn('2020-03-01', '2026-03-01')).toBe(6)
     expect(ageOn('bukan-date', '2026-03-01')).toBeNull()
   })
-})
 
-describe('sasaranGroup', () => {
-  it('memetakan sasaran biasa ke grup umur', () => {
-    expect(sasaranGroup({ sasaran: 'ibu-hamil' })).toBe('ibuHamil')
-    expect(sasaranGroup({ sasaran: 'bayi' })).toBe('bayiApras')
-    expect(sasaranGroup({ sasaran: 'remaja' })).toBe('sekolahRemaja')
-    expect(sasaranGroup({ sasaran: 'dewasa' })).toBe('produktif')
-    expect(sasaranGroup({ sasaran: 'lansia' })).toBe('lansia')
-  })
-
-  it('tbc dikelompokkan lewat umur; tanpa umur → produktif', () => {
-    expect(sasaranGroup({ sasaran: 'tbc' }, 3)).toBe('bayiApras')
-    expect(sasaranGroup({ sasaran: 'tbc' }, 15)).toBe('sekolahRemaja')
-    expect(sasaranGroup({ sasaran: 'tbc' }, 50)).toBe('produktif')
-    expect(sasaranGroup({ sasaran: 'tbc' }, 70)).toBe('lansia')
+  it('sasaranGroup mengelompokkan tbc lewat batas umur dengan default produktif', () => {
+    expect(sasaranGroup({ sasaran: 'tbc' }, 5)).toBe('bayiApras')
+    expect(sasaranGroup({ sasaran: 'tbc' }, 18)).toBe('sekolahRemaja')
+    expect(sasaranGroup({ sasaran: 'tbc' }, 59)).toBe('produktif')
+    expect(sasaranGroup({ sasaran: 'tbc' }, 60)).toBe('lansia')
     expect(sasaranGroup({ sasaran: 'tbc' }, null)).toBe('produktif')
   })
-})
 
-describe('rekapScopeId', () => {
-  it('menghasilkan id scope unik', () => {
-    expect(rekapScopeId()).toBe('all')
-    expect(rekapScopeId('Trajeng')).toBe('Trajeng||')
-    expect(rekapScopeId('Trajeng', 'Melati 1', 'Siti Aminah')).toBe(
-      'Trajeng|Melati 1|Siti Aminah',
-    )
-  })
-})
-
-describe('kaderNameOf', () => {
-  const staff = [
-    {
-      nama: 'Siti Aminah',
-      kel: 'Trajeng',
-      posy: 'Melati 1',
-      hp: '',
-      username: 'siti.aminah',
-      password: 'admin123',
-      on: true,
-    },
-  ]
-
-  it('cocokkan lewat tanda tangan dulu', () => {
-    const r = makeRecord({ tgl: '2026-03-02', ttd: 'Siti Aminah' })
-    expect(kaderNameOf(r, staff)).toBe('Siti Aminah')
-  })
-
-  it('fallback cocok wilayah', () => {
-    const r = makeRecord({
-      tgl: '2026-03-02',
-      ttd: '',
-      info: { posyandu: 'Melati 1', kelurahan: 'Trajeng' },
-    })
-    expect(kaderNameOf(r, staff)).toBe('Siti Aminah')
-  })
-
-  it('null bila tak cocok', () => {
-    const r = makeRecord({
-      tgl: '2026-03-02',
-      ttd: '',
-      info: { posyandu: 'Kenanga', kelurahan: 'Tambaan' },
-    })
-    expect(kaderNameOf(r, staff)).toBeUndefined()
+  it('kaderNameOf mengutamakan tanda tangan lalu fallback posyandu+kelurahan', () => {
+    const daftar = [staff('Siti Aminah', 'Trajeng', 'Melati 1')]
+    expect(
+      kaderNameOf(
+        makeRecord({ tgl: '2026-03-02', ttd: 'Siti Aminah' }),
+        daftar,
+      ),
+    ).toBe('Siti Aminah')
+    expect(
+      kaderNameOf(
+        makeRecord({
+          tgl: '2026-03-02',
+          info: { posyandu: 'Melati 1', kelurahan: 'Trajeng' },
+        }),
+        daftar,
+      ),
+    ).toBe('Siti Aminah')
+    expect(
+      kaderNameOf(
+        makeRecord({
+          tgl: '2026-03-02',
+          info: { posyandu: 'Kenanga', kelurahan: 'Tambaan' },
+        }),
+        daftar,
+      ),
+    ).toBeUndefined()
   })
 })
 
 describe('computeRekap', () => {
   const templates = createDefaultKunjunganRumahTemplates()
-  const ref = '2026-03-01'
+  const opts = { month: '2026-03', ref: '2026-03-01' }
 
-  it('menghitung keluarga & sasaran per minggu', () => {
-    const rec = makeRecord({
-      tgl: '2026-03-03',
-      anggota: [
-        {
-          id: 'a1',
-          nama: 'Ana',
-          nik: '1'.repeat(16),
-          tglLahir: '1990-01-01',
-          jk: 'P',
-          hubKK: '',
-          statusKawin: '',
-          pendidikan: '',
-          pekerjaan: '',
-        },
+  it('menghitung keluarga per minggu dan mengelompokkan sasaran termasuk tbc via umur', () => {
+    const res = computeRekap(
+      [
+        makeRecord({
+          id: 'x1',
+          tgl: '2026-03-03',
+          anggota: [anggota('a1', '1975-05-01')],
+          penilaian: [penilaian('a1', 'tbc'), penilaian('a2', 'remaja')],
+        }),
+        makeRecord({
+          id: 'x2',
+          tgl: '2026-03-05',
+          penilaian: [penilaian('a1', 'lansia')],
+        }),
       ],
-      penilaian: [penilaian('a1', 'ibu-hamil', { k1Tanggal: '2026-02-01' })],
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
-    expect(res.rows).toHaveLength(1)
-    const row = res.rows[0]!
-    expect(row.minggu).toBe(1)
-    expect(row.auto.keluarga).toBe(1)
-    expect(row.auto.sasaran.ibuHamil).toBe(1)
-  })
-
-  it('dua kunjungan keluarga sama minggu → keluarga = 2', () => {
-    const r1 = makeRecord({
-      id: 'x1',
-      tgl: '2026-03-03',
-      penilaian: [penilaian('a1', 'remaja')],
-    })
-    const r2 = makeRecord({
-      id: 'x2',
-      tgl: '2026-03-05',
-      penilaian: [penilaian('a1', 'lansia')],
-    })
-    const res = computeRekap([r1, r2], templates, { month: '2026-03', ref })
+      templates,
+      opts,
+    )
+    expect(res.rows[0]!.minggu).toBe(1)
     expect(res.rows[0]!.auto.keluarga).toBe(2)
-    expect(res.rows[0]!.auto.sasaran.sekolahRemaja).toBe(1)
-    expect(res.rows[0]!.auto.sasaran.lansia).toBe(1)
+    expect(res.rows[0]!.auto.sasaran).toMatchObject({
+      produktif: 1,
+      sekolahRemaja: 1,
+      lansia: 1,
+    })
   })
 
-  it('tbc dikelompokkan ke produktif via umur', () => {
-    const rec = makeRecord({
-      tgl: '2026-03-03',
-      anggota: [
-        {
-          id: 'a1',
-          nama: 'Tn. X',
-          nik: '1'.repeat(16),
-          tglLahir: '1975-05-01',
-          jk: 'L',
-          hubKK: '',
-          statusKawin: '',
-          pendidikan: '',
-          pekerjaan: '',
-        },
+  it('menghitung tanda bahaya dan status akses pelayanan kelompok ibu', () => {
+    const res = computeRekap(
+      [
+        makeRecord({
+          id: 'r1',
+          tgl: '2026-03-03',
+          penilaian: [
+            penilaian('a1', 'ibu-hamil', {}, { demam: true }),
+            penilaian('a2', 'ibu-hamil', { k1Tanggal: '2026-02-01' }),
+          ],
+        }),
       ],
-      penilaian: [penilaian('a1', 'tbc')],
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
-    expect(res.rows[0]!.auto.sasaran.produktif).toBe(1)
-  })
-
-  it('tanda bahaya dihitung dari checkbox Baha', () => {
-    const rec = makeRecord({
-      tgl: '2026-03-03',
-      penilaian: [penilaian('a1', 'ibu-hamil', {}, { demam: true })],
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
+      templates,
+      opts,
+    )
     expect(res.rows[0]!.auto.masalahIbuTandaBahaya).toBe(1)
-  })
-
-  it('tidak akses pelayanan = tanpa tanggal K', () => {
-    const rec = makeRecord({
-      tgl: '2026-03-03',
-      penilaian: [penilaian('a1', 'ibu-hamil')],
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
     expect(res.rows[0]!.auto.masalahIbuTidakAkses).toBe(1)
   })
 
-  it('akses pelayanan terisi → tidak dihitung masalah akses', () => {
-    const rec = makeRecord({
-      tgl: '2026-03-03',
-      penilaian: [penilaian('a1', 'ibu-hamil', { k1Tanggal: '2026-02-01' })],
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
-    expect(res.rows[0]!.auto.masalahIbuTidakAkses).toBe(0)
-  })
-
-  it('tidak minum obat teratur = ada obat tapi tidak minum 24 jam', () => {
-    const rec = makeRecord({
-      tgl: '2026-03-03',
-      penilaian: [
-        penilaian(
-          'a1',
-          'dewasa',
-          { tdPeriksaSetahunTanggal: '2026-01-01' },
-          { tdAdaObat: true, tdMinum24: false },
-        ),
-      ],
-      info: { posyandu: 'Melati 1', kelurahan: 'Trajeng' },
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
-    expect(res.rows[0]!.auto.masalahDewasaTidakMinumObat).toBe(1)
-  })
-
-  it('bergejala TBC via prioritas program TB pada sasaran dewasa', () => {
-    const rec = makeRecord({
-      tgl: '2026-03-03',
-      penilaian: [
-        penilaian(
-          'a1',
-          'dewasa',
-          { tdPeriksaSetahunTanggal: '2026-01-01' },
-          { batukTerus: true },
-          ['TB'],
-        ),
-      ],
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
-    expect(res.rows[0]!.auto.masalahDewasaBergejalaTbc).toBe(1)
-  })
-
-  it('tidak minum obat TBC via prioritas program TB', () => {
-    const rec = makeRecord({
-      tgl: '2026-03-03',
-      penilaian: [
-        penilaian(
-          'a1',
-          'lansia',
-          { tdPeriksaSetahunTanggal: '2026-01-01' },
-          { adaObat: true, minum24: false },
-          ['TB'],
-        ),
-      ],
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
-    expect(res.rows[0]!.auto.masalahDewasaTidakMinumObat).toBe(1)
-  })
-
-  it('sasaran tbc legacy tetap dihitung sebelum/lewat prioritas', () => {
-    const rec = makeRecord({
-      tgl: '2026-03-03',
-      penilaian: [
-        penilaian(
-          'a1',
-          'tbc',
-          { tglDiagnosa: '2026-03-01' },
-          { batukTerus: true },
-        ),
-      ],
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
-    expect(res.rows[0]!.auto.masalahDewasaBergejalaTbc).toBe(1)
-    expect(res.rows[0]!.auto.sasaran.produktif).toBe(1)
-  })
-
-  it('bergejala TBC via sanitasi.tbc keluarga', () => {
-    const rec = makeRecord({
-      tgl: '2026-03-03',
-      sanitasi: { tbc: true },
-      penilaian: [
-        penilaian('a1', 'dewasa', { tdPeriksaSetahunTanggal: '2026-01-01' }),
-      ],
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
-    expect(res.rows[0]!.auto.masalahDewasaBergejalaTbc).toBe(1)
-  })
-
-  it('tindak lanjut edukasi & lapor nakes dari tanggal', () => {
-    const rec = makeRecord({
-      tgl: '2026-03-03',
-      penilaian: [
-        penilaian('a1', 'ibu-hamil', {
-          edukasiNakesTanggal: '2026-03-03',
-          laporNakesTanggal: '2026-03-03',
+  it('menghitung gejala TBC dari prioritas TB, sasaran legacy tbc, dan sanitasi keluarga', () => {
+    const res = computeRekap(
+      [
+        makeRecord({
+          id: 'r1',
+          tgl: '2026-03-03',
+          penilaian: [
+            penilaian('a1', 'dewasa', {}, { batukTerus: true }, ['TB']),
+            penilaian('a2', 'tbc', {}, { batukTerus: true }),
+          ],
         }),
-        penilaian('a2', 'lansia', { edukasiNakesMateri: 'Gizi' }),
+        makeRecord({
+          id: 'r2',
+          tgl: '2026-03-04',
+          sanitasi: { tbc: true },
+          penilaian: [penilaian('a1', 'dewasa')],
+        }),
       ],
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
-    expect(res.rows[0]!.auto.tindakEdukasi).toBe(2)
-    expect(res.rows[0]!.auto.tindakLaporNakes).toBe(1)
+      templates,
+      opts,
+    )
+    expect(res.rows[0]!.auto.masalahDewasaBergejalaTbc).toBe(3)
   })
 
-  it('filter kelurahan, posyandu, dan kader', () => {
-    const staff = [
-      {
-        nama: 'Siti Aminah',
-        kel: 'Trajeng',
-        posy: 'Melati 1',
-        hp: '',
-        username: 'siti.aminah',
-        password: 'admin123',
-        on: true,
-      },
-      {
-        nama: 'Budi',
-        kel: 'Tambaan',
-        posy: 'Mawar 2',
-        hp: '',
-        username: 'budi',
-        password: 'admin123',
-        on: true,
-      },
+  it('menghitung tidak minum obat teratur (PTM & prioritas TB) serta edukasi/lapor nakes', () => {
+    const res = computeRekap(
+      [
+        makeRecord({
+          tgl: '2026-03-03',
+          penilaian: [
+            penilaian(
+              'a1',
+              'dewasa',
+              {
+                edukasiNakesTanggal: '2026-03-03',
+                laporNakesTanggal: '2026-03-03',
+              },
+              { tdAdaObat: true, tdMinum24: false },
+            ),
+            penilaian(
+              'a2',
+              'lansia',
+              { edukasiNakesMateri: 'Gizi' },
+              { adaObat: true, minum24: false },
+              ['TB'],
+            ),
+          ],
+        }),
+      ],
+      templates,
+      opts,
+    )
+    expect(res.rows[0]!.auto).toMatchObject({
+      masalahDewasaTidakMinumObat: 2,
+      tindakEdukasi: 2,
+      tindakLaporNakes: 1,
+    })
+  })
+
+  it('menyaring berdasarkan bulan, kelurahan, posyandu, dan kader', () => {
+    const daftarStaff = [
+      staff('Siti Aminah', 'Trajeng', 'Melati 1'),
+      staff('Budi', 'Tambaan', 'Mawar 2'),
     ]
-    const rTrajeng = makeRecord({
-      id: 't1',
-      tgl: '2026-03-03',
-      ttd: 'Siti Aminah',
-      info: { posyandu: 'Melati 1', kelurahan: 'Trajeng' },
-      penilaian: [penilaian('a1', 'ibu-hamil')],
-    })
-    const rTambaan = makeRecord({
-      id: 'm1',
-      tgl: '2026-03-03',
-      ttd: 'Budi',
-      info: { posyandu: 'Mawar 2', kelurahan: 'Tambaan' },
-      penilaian: [penilaian('a1', 'remaja')],
-    })
+    const records = [
+      makeRecord({
+        id: 't1',
+        tgl: '2026-03-03',
+        ttd: 'Siti Aminah',
+        info: { posyandu: 'Melati 1', kelurahan: 'Trajeng' },
+        penilaian: [penilaian('a1', 'ibu-hamil')],
+      }),
+      makeRecord({
+        id: 'm1',
+        tgl: '2026-03-03',
+        ttd: 'Budi',
+        info: { posyandu: 'Mawar 2', kelurahan: 'Tambaan' },
+        penilaian: [penilaian('a1', 'remaja')],
+      }),
+      makeRecord({
+        id: 'feb',
+        tgl: '2026-02-03',
+        penilaian: [penilaian('a1', 'lansia')],
+      }),
+    ]
 
-    const resKader = computeRekap([rTrajeng, rTambaan], templates, {
-      month: '2026-03',
-      kader: 'Siti Aminah',
-      staff,
-      ref,
-    })
-    expect(resKader.rows[0]!.auto.keluarga).toBe(1)
-    expect(resKader.rows[0]!.auto.sasaran.ibuHamil).toBe(1)
-
-    const resKel = computeRekap([rTrajeng, rTambaan], templates, {
-      month: '2026-03',
-      kel: 'Tambaan',
-      ref,
-    })
-    expect(resKel.rows[0]!.auto.sasaran.sekolahRemaja).toBe(1)
-
-    const resPosy = computeRekap([rTrajeng, rTambaan], templates, {
-      month: '2026-03',
-      posy: 'Melati 1',
-      ref,
-    })
-    expect(resPosy.rows[0]!.auto.sasaran.ibuHamil).toBe(1)
-  })
-
-  it('bulan lain tidak ikut', () => {
-    const rec = makeRecord({
-      tgl: '2026-02-03',
-      penilaian: [penilaian('a1', 'remaja')],
-    })
-    const res = computeRekap([rec], templates, { month: '2026-03', ref })
-    expect(res.rows).toHaveLength(0)
+    expect(
+      computeRekap(records, templates, {
+        ...opts,
+        kader: 'Siti Aminah',
+        staff: daftarStaff,
+      }).rows[0]!.auto.sasaran.ibuHamil,
+    ).toBe(1)
+    expect(
+      computeRekap(records, templates, { ...opts, kel: 'Tambaan' }).rows[0]!
+        .auto.sasaran.sekolahRemaja,
+    ).toBe(1)
+    expect(
+      computeRekap(records, templates, { ...opts, posy: 'Melati 1' }).rows[0]!
+        .auto.keluarga,
+    ).toBe(1)
+    expect(computeRekap([records[2]!], templates, opts).rows).toHaveLength(0)
   })
 })

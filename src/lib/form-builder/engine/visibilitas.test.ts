@@ -2,229 +2,127 @@ import { describe, expect, it } from 'vitest'
 import { evaluasiVisibilitas } from './visibilitas'
 import type { RuleVisibilitas } from './types'
 
+function buatRule(partial: Partial<RuleVisibilitas> = {}): RuleVisibilitas {
+  return {
+    id: 'v1',
+    targetType: 'field',
+    targetId: 'f2',
+    triggerFieldId: 'pilih',
+    operator: 'eq',
+    nilaiAcuan: 'Ya',
+    aktif: true,
+    urutan: 0,
+    ...partial,
+  }
+}
+
 describe('evaluasiVisibilitas', () => {
-  it('semua aktif secara default', () => {
-    const answers = {}
-    const rules: RuleVisibilitas[] = []
+  it('semua field dan section aktif secara default tanpa toClear', () => {
     const result = evaluasiVisibilitas({
-      answers,
-      rules,
+      answers: {},
+      rules: [],
       allFieldIds: ['f1', 'f2'],
       allSectionIds: ['s1'],
     })
-    expect(result.fieldAktif.has('f1')).toBe(true)
-    expect(result.fieldAktif.has('f2')).toBe(true)
-    expect(result.sectionAktif.has('s1')).toBe(true)
+
+    expect([...result.fieldAktif]).toEqual(['f1', 'f2'])
+    expect([...result.sectionAktif]).toEqual(['s1'])
     expect(result.toClearField.size).toBe(0)
+    expect(result.toClearSection.size).toBe(0)
   })
 
-  it('menyembunyikan field jika rule tidak cocok (operator eq)', () => {
-    const answers = { pilih: 'Tidak' }
-    const rules: RuleVisibilitas[] = [
-      {
-        id: 'v1',
-        targetType: 'field',
-        targetId: 'f2',
-        triggerFieldId: 'pilih',
-        operator: 'eq',
-        nilaiAcuan: 'Ya',
-        aktif: true,
-        urutan: 0,
-      },
+  it('menyembunyikan field dan section saat rule tidak cocok serta mengisi toClear', () => {
+    const rules = [
+      buatRule({ targetType: 'field', targetId: 'f2' }),
+      buatRule({ id: 'v2', targetType: 'section', targetId: 's2' }),
     ]
-    const result = evaluasiVisibilitas({
-      answers,
+
+    const tersembunyi = evaluasiVisibilitas({
+      answers: { pilih: 'Tidak' },
       rules,
       allFieldIds: ['f1', 'f2'],
-      allSectionIds: ['s1'],
-    })
-    expect(result.fieldAktif.has('f1')).toBe(true)
-    expect(result.fieldAktif.has('f2')).toBe(false)
-    expect(result.toClearField.has('f2')).toBe(true)
-  })
-
-  it('menampilkan field jika rule cocok', () => {
-    const answers = { pilih: 'Ya' }
-    const rules: RuleVisibilitas[] = [
-      {
-        id: 'v1',
-        targetType: 'field',
-        targetId: 'f2',
-        triggerFieldId: 'pilih',
-        operator: 'eq',
-        nilaiAcuan: 'Ya',
-        aktif: true,
-        urutan: 0,
-      },
-    ]
-    const result = evaluasiVisibilitas({
-      answers,
-      rules,
-      allFieldIds: ['f1', 'f2'],
-      allSectionIds: ['s1'],
-    })
-    expect(result.fieldAktif.has('f2')).toBe(true)
-    expect(result.toClearField.has('f2')).toBe(false)
-  })
-
-  it('mendukung operator kosong dan tidak_kosong', () => {
-    const answers1 = { pilih: '' }
-    const rules: RuleVisibilitas[] = [
-      {
-        id: 'v1',
-        targetType: 'field',
-        targetId: 'f2',
-        triggerFieldId: 'pilih',
-        operator: 'tidak_kosong',
-        nilaiAcuan: null,
-        aktif: true,
-        urutan: 0,
-      },
-    ]
-    const result1 = evaluasiVisibilitas({
-      answers: answers1,
-      rules,
-      allFieldIds: ['f1', 'f2'],
-      allSectionIds: [],
-    })
-    expect(result1.fieldAktif.has('f2')).toBe(false)
-    expect(result1.toClearField.has('f2')).toBe(true)
-
-    const answers2 = { pilih: 'ada' }
-    const result2 = evaluasiVisibilitas({
-      answers: answers2,
-      rules,
-      allFieldIds: ['f1', 'f2'],
-      allSectionIds: [],
-    })
-    expect(result2.fieldAktif.has('f2')).toBe(true)
-  })
-
-  it('mendukung operator in dan nin', () => {
-    const answers = { pilih: 'B' }
-    const rules: RuleVisibilitas[] = [
-      {
-        id: 'v1',
-        targetType: 'field',
-        targetId: 'f2',
-        triggerFieldId: 'pilih',
-        operator: 'in',
-        nilaiAcuan: ['A', 'B', 'C'],
-        aktif: true,
-        urutan: 0,
-      },
-    ]
-    const result = evaluasiVisibilitas({
-      answers,
-      rules,
-      allFieldIds: ['f1', 'f2'],
-      allSectionIds: [],
-    })
-    expect(result.fieldAktif.has('f2')).toBe(true)
-
-    const rules2: RuleVisibilitas[] = [
-      {
-        id: 'v2',
-        targetType: 'field',
-        targetId: 'f2',
-        triggerFieldId: 'pilih',
-        operator: 'nin',
-        nilaiAcuan: ['A', 'B'],
-        aktif: true,
-        urutan: 0,
-      },
-    ]
-    const result2 = evaluasiVisibilitas({
-      answers: { pilih: 'B' },
-      rules: rules2,
-      allFieldIds: ['f1', 'f2'],
-      allSectionIds: [],
-    })
-    expect(result2.fieldAktif.has('f2')).toBe(false)
-  })
-
-  it('mendukung nested path untuk trigger field', () => {
-    const answers = {
-      info: {
-        status: 'Ya',
-      },
-    }
-    const rules: RuleVisibilitas[] = [
-      {
-        id: 'v1',
-        targetType: 'field',
-        targetId: 'f2',
-        triggerFieldId: 'info.status',
-        operator: 'eq',
-        nilaiAcuan: 'Ya',
-        aktif: true,
-        urutan: 0,
-      },
-    ]
-    const result = evaluasiVisibilitas({
-      answers,
-      rules,
-      allFieldIds: ['f1', 'f2'],
-      allSectionIds: [],
-    })
-    expect(result.fieldAktif.has('f2')).toBe(true)
-  })
-
-  it('menyembunyikan section jika rule tidak cocok', () => {
-    const answers = { pilih: 'Tidak' }
-    const rules: RuleVisibilitas[] = [
-      {
-        id: 'v1',
-        targetType: 'section',
-        targetId: 's2',
-        triggerFieldId: 'pilih',
-        operator: 'eq',
-        nilaiAcuan: 'Ya',
-        aktif: true,
-        urutan: 0,
-      },
-    ]
-    const result = evaluasiVisibilitas({
-      answers,
-      rules,
-      allFieldIds: ['f1'],
       allSectionIds: ['s1', 's2'],
     })
-    expect(result.sectionAktif.has('s1')).toBe(true)
-    expect(result.sectionAktif.has('s2')).toBe(false)
-    expect(result.toClearSection.has('s2')).toBe(true)
-  })
+    expect(tersembunyi.fieldAktif.has('f2')).toBe(false)
+    expect(tersembunyi.toClearField.has('f2')).toBe(true)
+    expect(tersembunyi.sectionAktif.has('s2')).toBe(false)
+    expect(tersembunyi.toClearSection.has('s2')).toBe(true)
 
-  it('semua rule harus cocok (AND) per target', () => {
-    const answers = { pilih1: 'Ya', pilih2: 'Tidak' }
-    const rules: RuleVisibilitas[] = [
-      {
-        id: 'v1',
-        targetType: 'field',
-        targetId: 'f2',
-        triggerFieldId: 'pilih1',
-        operator: 'eq',
-        nilaiAcuan: 'Ya',
-        aktif: true,
-        urutan: 0,
-      },
-      {
-        id: 'v2',
-        targetType: 'field',
-        targetId: 'f2',
-        triggerFieldId: 'pilih2',
-        operator: 'eq',
-        nilaiAcuan: 'Ya',
-        aktif: true,
-        urutan: 1,
-      },
-    ]
-    const result = evaluasiVisibilitas({
-      answers,
+    const tampil = evaluasiVisibilitas({
+      answers: { pilih: 'Ya' },
       rules,
       allFieldIds: ['f1', 'f2'],
+      allSectionIds: ['s1', 's2'],
+    })
+    expect(tampil.fieldAktif.has('f2')).toBe(true)
+    expect(tampil.toClearField.size).toBe(0)
+    expect(tampil.sectionAktif.has('s2')).toBe(true)
+    expect(tampil.toClearSection.size).toBe(0)
+  })
+
+  it('mendukung operator kosong, tidak_kosong, in, dan nin', () => {
+    const evalSatu = (
+      answers: Record<string, unknown>,
+      rule: Partial<RuleVisibilitas>,
+    ) =>
+      evaluasiVisibilitas({
+        answers,
+        rules: [buatRule(rule)],
+        allFieldIds: ['f2'],
+        allSectionIds: [],
+      }).fieldAktif.has('f2')
+
+    expect(
+      evalSatu({ pilih: '  ' }, { operator: 'kosong', nilaiAcuan: null }),
+    ).toBe(true)
+    expect(
+      evalSatu({ pilih: 'ada' }, { operator: 'kosong', nilaiAcuan: null }),
+    ).toBe(false)
+    expect(
+      evalSatu({ pilih: '' }, { operator: 'tidak_kosong', nilaiAcuan: null }),
+    ).toBe(false)
+    expect(
+      evalSatu(
+        { pilih: 'ada' },
+        { operator: 'tidak_kosong', nilaiAcuan: null },
+      ),
+    ).toBe(true)
+    expect(
+      evalSatu({ pilih: 'B' }, { operator: 'in', nilaiAcuan: ['A', 'B'] }),
+    ).toBe(true)
+    expect(
+      evalSatu({ pilih: 'B' }, { operator: 'nin', nilaiAcuan: ['A', 'B'] }),
+    ).toBe(false)
+  })
+
+  it('mendukung nested path untuk triggerFieldId', () => {
+    const result = evaluasiVisibilitas({
+      answers: { info: { status: 'Ya' } },
+      rules: [buatRule({ triggerFieldId: 'info.status' })],
+      allFieldIds: ['f2'],
       allSectionIds: [],
     })
-    expect(result.fieldAktif.has('f2')).toBe(false) // pilih2 tidak cocok
+    expect(result.fieldAktif.has('f2')).toBe(true)
+  })
+
+  it('menggabungkan beberapa rule per target dengan AND dan mengabaikan rule nonaktif', () => {
+    const result = evaluasiVisibilitas({
+      answers: { pilih1: 'Ya', pilih2: 'Tidak' },
+      rules: [
+        buatRule({ id: 'v1', triggerFieldId: 'pilih1', urutan: 0 }),
+        buatRule({ id: 'v2', triggerFieldId: 'pilih2', urutan: 1 }),
+      ],
+      allFieldIds: ['f2'],
+      allSectionIds: [],
+    })
+    expect(result.fieldAktif.has('f2')).toBe(false)
+
+    const nonaktif = evaluasiVisibilitas({
+      answers: { pilih1: 'Tidak' },
+      rules: [buatRule({ triggerFieldId: 'pilih1', aktif: false })],
+      allFieldIds: ['f2'],
+      allSectionIds: [],
+    })
+    expect(nonaktif.fieldAktif.has('f2')).toBe(true)
   })
 })
