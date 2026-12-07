@@ -84,5 +84,6 @@ pnpm db:seed
 - [TanStack Router](https://tanstack.com/router)
 - [Drizzle ORM](https://orm.drizzle.team)
 - [Tailwind CSS v4](https://tailwindcss.com)
-=======
->>>>>>> d925fe2 (chore: prune agent docs after ablation eval and enforce failure modes)
+  \=======
+
+> > > > > > > d925fe2 (chore: prune agent docs after ablation eval and enforce failure modes)
