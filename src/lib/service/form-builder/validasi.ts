@@ -184,8 +184,7 @@ export function validasiNilaiGroup(params: {
             break
           case 'select':
           case 'radio':
-            valid =
-              typeof cell === 'string' && column.options.includes(cell)
+            valid = typeof cell === 'string' && column.options.includes(cell)
             break
         }
         if (!valid) {

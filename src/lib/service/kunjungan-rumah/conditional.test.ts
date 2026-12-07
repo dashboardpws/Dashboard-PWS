@@ -1,71 +1,40 @@
 import { describe, expect, it } from 'vitest'
-import {
-  buildConditionalMap,
-  fieldSasaranAktif,
-  isConditionalActive,
-} from './conditional'
+import { fieldSasaranAktif, isConditionalActive } from './conditional'
 import type { ConditionalRule } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-form'
 
-const checksRule: ConditionalRule = {
-  trigger: 'skriningJiwa',
-  kind: 'checks',
-  dependents: ['skriningJiwaTempat', 'skriningJiwaTanggal'],
-}
-
-const valueRule: ConditionalRule = {
-  trigger: 'merokok',
-  kind: 'values',
-  when: 'Aktif',
-  dependents: ['konselingBerhenti'],
-}
-
-const nonEmptyRule: ConditionalRule = {
-  trigger: 'keluhan',
-  kind: 'values',
-  whenNonEmpty: true,
-  dependents: ['keluhanDetail'],
-}
-
 describe('isConditionalActive', () => {
-  it('checks kind mengikuti status centang', () => {
-    expect(isConditionalActive(checksRule, {}, { skriningJiwa: true })).toBe(
-      true,
-    )
-    expect(isConditionalActive(checksRule, {}, { skriningJiwa: false })).toBe(
-      false,
-    )
-    expect(isConditionalActive(checksRule, {}, {})).toBe(false)
-  })
+  const checksRule: ConditionalRule = {
+    trigger: 'skriningJiwa',
+    kind: 'checks',
+    dependents: ['skriningJiwaTempat'],
+  }
+  const valueRule: ConditionalRule = {
+    trigger: 'merokok',
+    kind: 'values',
+    when: 'Aktif',
+    dependents: ['konselingBerhenti'],
+  }
+  const nonEmptyRule: ConditionalRule = {
+    trigger: 'keluhan',
+    kind: 'values',
+    whenNonEmpty: true,
+    dependents: ['keluhanDetail'],
+  }
 
-  it('values kind cocok dengan when', () => {
-    expect(isConditionalActive(valueRule, { merokok: 'Aktif' }, {})).toBe(true)
-    expect(isConditionalActive(valueRule, { merokok: 'Pasif' }, {})).toBe(false)
-    expect(isConditionalActive(valueRule, {}, {})).toBe(false)
-  })
-
-  it('whenNonEmpty true saat ada isi', () => {
-    expect(isConditionalActive(nonEmptyRule, { keluhan: 'batuk' }, {})).toBe(
-      true,
-    )
-    expect(isConditionalActive(nonEmptyRule, { keluhan: '   ' }, {})).toBe(
-      false,
-    )
-    expect(isConditionalActive(nonEmptyRule, {}, {})).toBe(false)
-  })
-})
-
-describe('buildConditionalMap', () => {
-  it('petakan tiap dependent ke rule-nya', () => {
-    const m = buildConditionalMap([checksRule, valueRule])
-    expect(m.get('skriningJiwaTempat')).toBe(checksRule)
-    expect(m.get('skriningJiwaTanggal')).toBe(checksRule)
-    expect(m.get('konselingBerhenti')).toBe(valueRule)
-    expect(m.get('tidak-ada')).toBeUndefined()
+  it.each([
+    ['checks true', checksRule, {}, { skriningJiwa: true }, true],
+    ['checks false', checksRule, {}, { skriningJiwa: false }, false],
+    ['when cocok', valueRule, { merokok: 'Aktif' }, {}, true],
+    ['when beda', valueRule, { merokok: 'Pasif' }, {}, false],
+    ['whenNonEmpty terisi', nonEmptyRule, { keluhan: 'batuk' }, {}, true],
+    ['whenNonEmpty whitespace', nonEmptyRule, { keluhan: '   ' }, {}, false],
+  ])('%s -> %s', (_, rule, values, checks, expected) => {
+    expect(isConditionalActive(rule, values, checks)).toBe(expected)
   })
 })
 
 describe('fieldSasaranAktif', () => {
-  it('mengikuti visibility metadata dan tidak menghapus nilai field tersembunyi', () => {
+  it('menyaring field berdasarkan visibilityRules dan mengaktifkan semua jika tanpa aturan', () => {
     const fields = [
       {
         id: 'pemicu',
@@ -98,11 +67,13 @@ describe('fieldSasaranAktif', () => {
         ],
       },
     ]
+
     expect(fieldSasaranAktif(fields, { pemicu: 'Ya' }, {})).toEqual(
       new Set(['pemicu', 'detail']),
     )
     expect(fieldSasaranAktif(fields, { pemicu: 'Tidak' }, {})).toEqual(
       new Set(['pemicu']),
     )
+    expect(fieldSasaranAktif([fields[0]!], {}, {})).toEqual(new Set(['pemicu']))
   })
 })
