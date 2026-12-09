@@ -4,7 +4,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
 // Mantine Imports
-import { ColorSchemeScript, MantineProvider } from '@mantine/core'
+import { ColorSchemeScript, MantineProvider, createTheme } from '@mantine/core'
 import { Notifications } from '@mantine/notifications'
 
 // Mantine CSS Styles
@@ -13,21 +13,37 @@ import '@mantine/charts/styles.css'
 import '@mantine/notifications/styles.css'
 
 import appCss from '@/styles.css?url'
-// import { ToastProvider } from '@/providers/toast'
 import { AuthProvider } from '@/providers/auth'
 import { TourProvider } from '@/providers/tour'
 import { THEME_INIT_SCRIPT } from '@/lib/theme'
 import icon from '@/assets/brandIcon.png'
+
+// Samakan font Mantine dengan aplikasi (satu keluarga DM Sans, tanpa monospace terpisah).
+const mantineTheme = createTheme({
+  fontFamily: "'DM Sans', system-ui, -apple-system, sans-serif",
+  fontFamilyMonospace: "'DM Sans', system-ui, -apple-system, sans-serif",
+  defaultRadius: 'sm',
+})
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { name: 'theme-color', content: '#ffffff' },
-      { title: 'Dashboard PWS — Puskesmas Trajeng Kota Pasuruan' },
+      { name: 'theme-color', content: '#f5f9f7' },
+      { title: 'Dashboard PWS · Puskesmas Trajeng Kota Pasuruan' },
     ],
     links: [
+      { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+      {
+        rel: 'preconnect',
+        href: 'https://fonts.gstatic.com',
+        crossOrigin: 'anonymous',
+      },
+      {
+        rel: 'stylesheet',
+        href: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap',
+      },
       {
         rel: 'stylesheet',
         href: appCss,
@@ -44,11 +60,13 @@ export const Route = createRootRoute({
   shellComponent: RootDocument,
   // Tanpa ini, route yang tidak cocok jatuh ke fallback "Not Found" bawaan router.
   notFoundComponent: () => (
-    <div className="grid min-h-screen place-items-center px-4 text-center">
-      <div>
-        <p className="text-base font-bold text-ink">Halaman tidak ditemukan.</p>
-        <p className="mt-1 text-xs text-muted">
-          Periksa kembali tautan yang kamu buka.
+    <div className="grid min-h-screen place-items-center bg-canvas px-4 text-center">
+      <div className="rounded-[8px] border border-line bg-surface px-8 py-7">
+        <h1 className="text-2xl font-bold tracking-[-0.025em] text-ink-strong">
+          Halaman tidak ditemukan
+        </h1>
+        <p className="mt-2 text-sm text-muted">
+          Periksa kembali tautan yang dibuka.
         </p>
       </div>
     </div>
@@ -65,8 +83,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body className="font-sans antialiased wrap-anywhere">
         <AuthProvider>
-          <MantineProvider>
-            <Notifications position="top-right" zIndex={1000} />
+          <MantineProvider theme={mantineTheme}>
+            <Notifications position="top-right" limit={2} zIndex={1000} />
             <TourProvider>
               <ServiceWorkerRegistration />
               {children}

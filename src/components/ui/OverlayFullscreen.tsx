@@ -54,9 +54,5 @@ export function OverlayFullscreen({
  * untuk dua overlay supaya gayanya tidak saling menarik.
  */
 export function OverlayChip({ children }: { children: ReactNode }) {
-  return (
-    <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
-      {children}
-    </span>
-  )
+  return <span className="text-xs font-medium text-muted">{children}</span>
 }

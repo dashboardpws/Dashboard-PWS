@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { DonutChart } from '@mantine/charts'
 import { useOverlayClose } from '@/hooks/use-overlay-close'
 import { ProgressBar } from '@/components/ui'
-import { fmtDate } from '@/lib/utils'
+import { fmtDate, formatAngka, formatNamaWilayah } from '@/lib/utils'
 import type { PrioritasKelurahan } from '@/lib/dashboard/prioritas-kelurahan'
 
 interface Props {
@@ -12,11 +12,6 @@ interface Props {
   onClose: () => void
 }
 
-/**
- * Warna segmen memakai token chip prioritas yang sudah dipakai Tag/Pill, supaya
- * satu kode prioritas punya warna yang sama di seluruh aplikasi. Kode custom
- * jatuh ke warna chart netral.
- */
 const WARNA_PRIORITAS: Record<string, string> = {
   ODGJ: 'var(--color-chip-prio-odgj-text)',
   'Bumil Risti': 'var(--color-chip-prio-bumil-text)',
@@ -26,32 +21,27 @@ const WARNA_PRIORITAS: Record<string, string> = {
 }
 
 const WARNA_TANPA_PRIORITAS = 'var(--color-muted)'
-const WARNA_BELUM_DIKUNJUNGI = 'var(--color-line-2)'
+const WARNA_BELUM_DIKUNJUNGI = 'var(--color-line)'
 
 function colorPrioritas(kode: string): string {
   return WARNA_PRIORITAS[kode] ?? 'var(--color-chart)'
 }
 
-function Ringkasan({
-  label,
-  value,
-  hint,
-}: {
-  label: string
-  value: number
-  hint?: string
-}) {
+function Ringkasan({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg border border-line bg-surface-2 p-3">
-      <div className="text-[11px] text-muted">{label}</div>
-      <div className="mt-1 text-xl font-bold text-ink">{value}</div>
-      {hint ? <div className="text-[11px] text-muted">{hint}</div> : null}
+    <div className="rounded-xl border border-line bg-surface-warm p-3.5">
+      <div className="text-[13px] font-medium text-muted">{label}</div>
+      <div className="num mt-1 text-2xl font-semibold text-ink-strong">
+        {formatAngka(value)}
+      </div>
     </div>
   )
 }
 
 export function PrioritasKelurahanDrawer({ data, onClose }: Props) {
   useOverlayClose(true, onClose)
+
+  const namaKelurahan = formatNamaWilayah(data.kelurahan)
 
   const chart = useMemo(() => {
     const segmen = data.prioritas
@@ -84,30 +74,25 @@ export function PrioritasKelurahanDrawer({ data, onClose }: Props) {
     <div className="fixed inset-0 z-40" role="presentation">
       <button
         type="button"
-        aria-label={`Tutup status prioritas Kelurahan ${data.kelurahan}`}
-        className="absolute inset-0 bg-black/45"
+        aria-label={`Tutup prioritas Kelurahan ${namaKelurahan}`}
+        className="absolute inset-0 bg-black/40"
         onClick={onClose}
       />
       <section
         role="dialog"
         aria-modal="true"
-        aria-label={`Status prioritas Kelurahan ${data.kelurahan}`}
-        className="absolute inset-y-0 right-0 flex w-full max-w-[70vw] flex-col overflow-hidden border-l border-line bg-surface shadow-elev max-md:max-w-full"
+        aria-label={`Prioritas Kelurahan ${namaKelurahan}`}
+        className="absolute inset-y-0 right-0 flex w-full max-w-2xl flex-col overflow-hidden border-l border-line bg-surface shadow-[0_12px_32px_rgba(16,23,20,0.16)]"
       >
-        <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-          <div>
-            <h2 className="text-lg font-bold text-ink">
-              Prioritas Kelurahan {data.kelurahan}
-            </h2>
-            <p className="mt-1 text-xs text-muted">
-              Berdasarkan catatan kunjungan rumah terbaru per warga.
-            </p>
-          </div>
+        <header className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
+          <h2 className="text-lg font-semibold text-ink-strong">
+            Kelurahan {namaKelurahan}
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="rounded-md p-2 text-muted hover:bg-surface-2 hover:text-ink"
+            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-control text-ink hover:bg-surface-2"
           >
             <X size={18} />
           </button>
@@ -115,137 +100,116 @@ export function PrioritasKelurahanDrawer({ data, onClose }: Props) {
 
         <div className="flex-1 overflow-y-auto p-5">
           <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-2">
-            <Ringkasan
-              label="Total warga"
-              value={data.total}
-              hint="basis persentase"
-            />
+            <Ringkasan label="Total warga" value={data.total} />
             <Ringkasan label="Sudah dikunjungi" value={data.dikunjungi} />
-            <Ringkasan
-              label="Belum dikunjungi"
-              value={data.belumDikunjungi}
-              hint="prioritas belum diketahui"
-            />
-            <Ringkasan
-              label="Punya prioritas"
-              value={data.denganPrioritas}
-              hint="≥1 prioritas tercatat"
-            />
-            <Ringkasan
-              label="Tanpa prioritas"
-              value={data.tanpaPrioritas}
-              hint="sudah dikunjungi"
-            />
+            <Ringkasan label="Belum dikunjungi" value={data.belumDikunjungi} />
+            <Ringkasan label="Punya prioritas" value={data.denganPrioritas} />
+            <Ringkasan label="Tanpa prioritas" value={data.tanpaPrioritas} />
           </div>
 
-          <h3 className="mt-6 text-sm font-bold text-ink">
+          <h3 className="mt-6 text-base font-semibold text-ink-strong">
             Komposisi prioritas
           </h3>
           {kosong ? (
-            <p className="mt-2 rounded-lg border border-line bg-surface-2 px-3 py-6 text-center text-xs text-muted">
+            <p className="mt-2 rounded-xl border border-dashed border-control bg-surface-warm px-4 py-6 text-center text-sm text-muted">
               Belum ada warga atau catatan kunjungan di kelurahan ini.
             </p>
           ) : (
-            <div className="mt-3 flex flex-col items-center gap-5 sm:flex-row sm:items-start">
+            <div className="mt-3 flex flex-col items-center gap-6 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center">
               <div className="shrink-0">
                 <DonutChart
                   data={chart}
-                  size={190}
-                  thickness={26}
-                  withLabels
-                  labelsType="percent"
-                  chartLabel={`${data.total} warga`}
-                  valueFormatter={(value) => `${value} warga`}
+                  size={160}
+                  thickness={14}
+                  withLabels={false}
+                  chartLabel={`${formatAngka(data.total)}`}
+                  valueFormatter={(value) => `${formatAngka(value)} warga`}
                   tooltipDataSource="segment"
                 />
               </div>
-              <ul className="w-full space-y-2">
+              <ul className="w-full divide-y divide-line-2">
                 {chart.map((item) => (
                   <li
                     key={item.name}
-                    className="flex items-center gap-2 text-xs"
+                    className="flex items-center gap-2.5 py-2 text-sm"
                   >
                     <span
-                      aria-hidden
+                      aria-hidden="true"
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ background: item.color }}
                     />
-                    <span className="min-w-0 flex-1 truncate text-ink-2">
+                    <span className="min-w-0 flex-1 truncate text-ink">
                       {item.name}
                     </span>
-                    <span className="font-semibold text-ink">{item.value}</span>
-                    <span className="text-muted">warga</span>
+                    <span className="num font-semibold text-ink-strong">
+                      {formatAngka(item.value)}
+                    </span>
+                    <span className="text-[13px] text-muted">warga</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
 
-          <h3 className="mt-6 text-sm font-bold text-ink">
+          <h3 className="mt-6 text-base font-semibold text-ink-strong">
             Rincian per prioritas
           </h3>
-          <p className="mt-1 text-[11px] text-muted">
-            Persen dihitung dari seluruh warga kelurahan ({data.total} jiwa),
-            bukan dari warga yang sudah dikunjungi.
-          </p>
           <div className="mt-3 space-y-3">
             {data.prioritas.length === 0 ? (
-              <p className="text-xs text-muted">
-                Belum ada prioritas aktif di menu Prioritas.
-              </p>
+              <p className="text-sm text-muted">Belum ada prioritas aktif.</p>
             ) : (
               data.prioritas.map((row) => (
                 <div
                   key={row.kode}
-                  className="rounded-lg border border-line bg-surface p-3"
+                  className="rounded-xl border border-line bg-surface p-4"
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span
-                        aria-hidden
+                        aria-hidden="true"
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ background: colorPrioritas(row.kode) }}
                       />
-                      <span className="text-sm font-semibold text-ink">
+                      <span className="text-sm font-semibold text-ink-strong">
                         {row.nama}
                       </span>
                     </div>
-                    <span className="text-xs text-muted">
-                      <b className="text-ink">{row.pct}%</b> · {row.jumlah}{' '}
-                      warga
+                    <span className="num text-sm text-muted">
+                      <strong className="text-ink-strong">{row.pct}%</strong> ·{' '}
+                      {formatAngka(row.jumlah)} warga
                     </span>
                   </div>
                   <ProgressBar
                     value={row.pct}
                     barColor={colorPrioritas(row.kode)}
-                    className="mt-2"
+                    className="mt-2.5"
                   />
                   {row.warga.length === 0 ? (
-                    <p className="mt-2 text-[11px] text-muted">
+                    <p className="mt-2.5 text-[13px] text-muted">
                       Belum ada warga dengan prioritas ini.
                     </p>
                   ) : (
-                    <ul className="mt-2 space-y-1">
+                    <ul className="mt-3 divide-y divide-line-2">
                       {row.warga.map((w, i) => (
                         <li
                           key={`${w.ref}-${i}`}
-                          className="flex flex-wrap items-baseline justify-between gap-x-2 text-[11px]"
+                          className="flex flex-wrap items-baseline justify-between gap-x-2 py-2 text-sm"
                         >
                           <Link
                             to="/sasaran/$ref"
                             params={{ ref: w.ref }}
-                            className="font-semibold text-accent hover:text-accent-hover"
+                            className="font-medium text-accent hover:underline"
                           >
                             {w.nama}
                           </Link>
-                          <span className="text-muted">
-                            kunjungan {w.tanggal ? fmtDate(w.tanggal) : '—'}
+                          <span className="num text-[13px] text-muted">
+                            {w.tanggal ? fmtDate(w.tanggal) : '—'}
                           </span>
                         </li>
                       ))}
                       {row.wargaLainnya > 0 ? (
-                        <li className="text-[11px] text-muted">
-                          +{row.wargaLainnya} warga lain
+                        <li className="pt-2 text-[13px] text-muted">
+                          +{formatAngka(row.wargaLainnya)} warga lainnya
                         </li>
                       ) : null}
                     </ul>
@@ -254,18 +218,6 @@ export function PrioritasKelurahanDrawer({ data, onClose }: Props) {
               ))
             )}
           </div>
-
-          {/* <div className="mt-5 rounded-lg border border-line bg-surface-2 p-3 text-[11px] text-muted">
-            <p>
-              Satu warga bisa punya lebih dari satu prioritas. Karena itu jumlah
-              persen di donut bisa melebihi 100% dan tidak sama dengan
-              persentase tiap baris di atas.
-            </p>
-            <p className="mt-1">
-              Warga yang belum pernah dikunjungi tidak masuk hitungan prioritas
-              mana pun — datanya belum ada, bukan berarti tanpa prioritas.
-            </p>
-          </div>*/}
         </div>
       </section>
     </div>

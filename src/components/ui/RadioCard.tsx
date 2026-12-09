@@ -16,19 +16,23 @@ export const RadioCard = forwardRef<HTMLLabelElement, RadioCardProps>(
     <label
       ref={ref}
       className={cn(
-        'grid cursor-pointer gap-1 rounded-[10px] border border-line bg-surface p-3',
+        'grid min-h-12 cursor-pointer gap-1 rounded-[8px] border border-line bg-surface p-4 transition-colors duration-180 hover:border-control',
         'has-[:checked]:border-accent has-[:checked]:bg-accent-light',
         className,
       )}
       {...props}
     >
-      <span className="flex items-center gap-1.5">
-        <input type="radio" className="accent-accent" {...inputProps} />
-        <b className="text-[13px]">{title}</b>
+      <span className="flex items-center gap-2.5">
+        <input
+          type="radio"
+          className="h-5 w-5 shrink-0 accent-accent"
+          {...inputProps}
+        />
+        <b className="text-sm font-semibold text-ink-strong">{title}</b>
       </span>
-      {description && (
-        <small className="text-xs text-muted">{description}</small>
-      )}
+      {description ? (
+        <small className="pl-7 text-xs text-muted">{description}</small>
+      ) : null}
       {children}
     </label>
   ),

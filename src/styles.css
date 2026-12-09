@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
 @plugin "@tailwindcss/typography";
 
@@ -7,208 +6,219 @@ html.theme-anim *,
 html.theme-anim *::before,
 html.theme-anim *::after {
   transition:
-    background-color 0.35s ease,
-    color 0.35s ease,
-    border-color 0.35s ease,
-    fill 0.35s ease,
-    stroke 0.35s ease,
-    box-shadow 0.35s ease !important;
+    background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    fill 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
+/* Accent Ladder + Open Plane (Puskesmas Trajeng, Kota Pasuruan):
+   latar mint-batu lembut (#f5f9f7) dengan satu tangga warna hijau-teal puskesmas (#0c6e58),
+   kartu putih datar bertepi tipis 1px tanpa bayangan, dan skala huruf ketat >= 13px
+   agar mudah dibaca kader non-teknis di HP maupun komputer klinik. */
 @theme {
-  --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'DM Sans', system-ui, -apple-system, sans-serif;
 
-  --color-canvas: #f4f6f7;
+  /* Skala huruf ketat: tidak ada teks di bawah 13px (0.8125rem) pada tampilan layar */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+
+  --color-canvas: #f5f9f7;
   --color-surface: #ffffff;
-  --color-surface-warm: #f8fafb;
-  --color-surface-2: #f1f5f9;
-  --color-line: #e2e8f0;
-  --color-line-2: #e6ebef;
-  --color-ink: #1e2a3a;
-  --color-ink-2: #334155;
-  --color-ink-strong: #0f172a;
-  --color-muted: #64748b;
-  --color-muted-soft: #94a3b8;
-  --color-brand: #0f2b33;
-  --color-accent: #0f766e;
-  --color-accent-hover: #0d5e57;
+  --color-surface-warm: #f8fbfa;
+  --color-surface-2: #ebf2ef;
+  --color-nav-active: #e2f2ec;
+  --color-line: #dce6e1;
+  --color-line-2: #eaf1ee;
+  --color-control: #b5c6bf;
+  --color-ink-strong: #0e1a16;
+  --color-ink: #16241f;
+  --color-ink-2: #2d3e38;
+  --color-muted: #495d56;
+  --color-muted-soft: #546961;
+  --color-brand: #0c6e58;
+  --color-accent: #0c6e58;
+  --color-accent-hover: #095745;
+  --color-accent-ink: #084739;
   --color-on-accent: #ffffff;
-  --color-toast-bg: #0f172a;
+  --color-toast-bg: #0e1a16;
   --color-toast-text: #ffffff;
-  --color-accent-light: #e0f2f1;
-  --color-accent-border: #99d5cf;
-  --color-chart: #2563eb;
-  --color-danger: #e10f13;
+  --color-accent-light: #e2f2ec;
+  --color-accent-track: #cbe6dc;
+  --color-accent-border: #9bd1bf;
+  --color-chart: #0c6e58;
+  --color-danger: #b91c22;
   --color-danger-soft: #fef2f2;
-  --color-danger-border: #fca5a5;
-  --color-warn: #ff6565;
+  --color-danger-bg: #fef2f2;
+  --color-danger-border: #f5b9bc;
+  --color-warn: #9a4a06;
+  --color-warn-soft: #fffbeb;
+  --color-warn-border: #f2cf7e;
 
-  --color-chip-prio-odgj-text: #0f766e;
-  --color-chip-prio-odgj-bg: #f0fdfa;
-  --color-chip-prio-odgj-border: #99f6e4;
-  --color-chip-prio-bumil-text: #be123c;
-  --color-chip-prio-bumil-bg: #fef2f2;
-  --color-chip-prio-bumil-border: #fecdd3;
-  --color-chip-prio-balita-text: #15803d;
-  --color-chip-prio-balita-bg: #f0fdf4;
-  --color-chip-prio-balita-border: #bbf7d0;
-  --color-chip-prio-tb-text: #92400e;
+  /* Warna teks dan latar semantik prioritas (kontras >= 4.5:1) */
+  --color-chip-prio-odgj-text: #084739;
+  --color-chip-prio-odgj-bg: #e2f2ec;
+  --color-chip-prio-odgj-border: #a3d7c7;
+  --color-chip-prio-bumil-text: #9a1c3b;
+  --color-chip-prio-bumil-bg: #fcecef;
+  --color-chip-prio-bumil-border: #f4bec9;
+  --color-chip-prio-balita-text: #0c6e58;
+  --color-chip-prio-balita-bg: #e2f2ec;
+  --color-chip-prio-balita-border: #a3d7c7;
+  --color-chip-prio-tb-text: #854005;
   --color-chip-prio-tb-bg: #fffbeb;
-  --color-chip-prio-tb-border: #fde68a;
-  --color-chip-prio-stunt-text: #9d174d;
-  --color-chip-prio-stunt-bg: #fdf2f8;
-  --color-chip-prio-stunt-border: #fbcfe8;
+  --color-chip-prio-tb-border: #f2cf7e;
+  --color-chip-prio-stunt-text: #7c2459;
+  --color-chip-prio-stunt-bg: #faedf5;
+  --color-chip-prio-stunt-border: #e6bad6;
 
-  --color-status-done-text: #065f46;
-  --color-status-done-bg: #ecfdf5;
-  --color-status-done-border: #a7f3d0;
-  --color-status-process-text: #92400e;
+  /* Warna status seragam */
+  --color-status-done-text: #084739;
+  --color-status-done-bg: #e2f2ec;
+  --color-status-done-border: #a3d7c7;
+  --color-status-process-text: #854005;
   --color-status-process-bg: #fffbeb;
-  --color-status-process-border: #fde68a;
-  --color-status-pending-text: #64748b;
-  --color-status-pending-bg: #f8fafb;
-  --color-status-pending-border: #e2e8f0;
-  --color-status-belum-text: #991b1b;
+  --color-status-process-border: #f2cf7e;
+  --color-status-pending-text: #3a4a44;
+  --color-status-pending-bg: #ebf2ef;
+  --color-status-pending-border: #cfe0d9;
+  --color-status-belum-text: #991b1f;
   --color-status-belum-bg: #fef2f2;
-  --color-status-belum-border: #fecaca;
-  --color-status-jadwal-text: #92400e;
+  --color-status-belum-border: #f5b9bc;
+  --color-status-jadwal-text: #854005;
   --color-status-jadwal-bg: #fffbeb;
-  --color-status-jadwal-border: #fde68a;
-  --color-status-tindak-text: #991b1b;
+  --color-status-jadwal-border: #f2cf7e;
+  --color-status-tindak-text: #991b1f;
   --color-status-tindak-bg: #fef2f2;
-  --color-status-tindak-border: #fecaca;
-  --color-status-on-text: #065f46;
-  --color-status-on-bg: #ecfdf5;
-  --color-status-on-border: #a7f3d0;
-  --color-status-off-text: #64748b;
-  --color-status-off-bg: #f1f5f9;
-  --color-status-off-border: #e2e8f0;
-  --color-status-hadir-text: #065f46;
-  --color-status-hadir-bg: #ecfdf5;
-  --color-status-hadir-border: #a7f3d0;
-  --color-status-izin-text: #92400e;
+  --color-status-tindak-border: #f5b9bc;
+  --color-status-on-text: #084739;
+  --color-status-on-bg: #e2f2ec;
+  --color-status-on-border: #a3d7c7;
+  --color-status-off-text: #495d56;
+  --color-status-off-bg: #ebf2ef;
+  --color-status-off-border: #cfe0d9;
+  --color-status-hadir-text: #084739;
+  --color-status-hadir-bg: #e2f2ec;
+  --color-status-hadir-border: #a3d7c7;
+  --color-status-izin-text: #854005;
   --color-status-izin-bg: #fffbeb;
-  --color-status-izin-border: #fde68a;
+  --color-status-izin-border: #f2cf7e;
 
-  --color-badge-ok-text: #065f46;
-  --color-badge-ok-bg: #ecfdf5;
-  --color-badge-ok-border: #a7f3d0;
-  --color-badge-hadir-text: #065f46;
-  --color-badge-hadir-bg: #ecfdf5;
-  --color-badge-hadir-border: #a7f3d0;
-  --color-badge-izin-text: #92400e;
+  --color-badge-ok-text: #084739;
+  --color-badge-ok-bg: #e2f2ec;
+  --color-badge-ok-border: #a3d7c7;
+  --color-badge-hadir-text: #084739;
+  --color-badge-hadir-bg: #e2f2ec;
+  --color-badge-hadir-border: #a3d7c7;
+  --color-badge-izin-text: #854005;
   --color-badge-izin-bg: #fffbeb;
-  --color-badge-izin-border: #fde68a;
+  --color-badge-izin-border: #f2cf7e;
 }
 
 :root {
-  --lagoon-deep: #328f97;
-  --sand: #e7f0e8;
-  --foam: #f3faf5;
-  --surface: rgba(255, 255, 255, 0.74);
-  --surface-strong: rgba(255, 255, 255, 0.9);
-  --line: rgba(23, 58, 64, 0.14);
-  --inset-glint: rgba(255, 255, 255, 0.82);
-  --bg-base: #e7f3ec;
-  --chip-bg: rgba(255, 255, 255, 0.8);
-  --chip-line: rgba(47, 106, 74, 0.18);
-  --hero-a: rgba(79, 184, 178, 0.36);
-  --hero-b: rgba(47, 106, 74, 0.2);
+  --mantine-font-family: var(--font-sans);
+  --mantine-font-family-headings: var(--font-sans);
+  --mantine-font-family-monospace: var(--font-sans);
+  --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Mode gelap netral (charcoal murni, tanpa navy/slate) */
 :root[data-theme='dark'],
 :root.dark {
-  --lagoon-deep: #8de5db;
-  --sand: #0f1a1e;
-  --foam: #101d22;
-  --surface: rgba(16, 30, 34, 0.8);
-  --surface-strong: rgba(15, 27, 31, 0.92);
-  --line: rgba(141, 229, 219, 0.18);
-  --inset-glint: rgba(194, 247, 238, 0.14);
-  --bg-base: #0a1418;
-  --chip-bg: rgba(13, 28, 32, 0.9);
-  --chip-line: rgba(141, 229, 219, 0.24);
-  --hero-a: rgba(96, 215, 207, 0.18);
-  --hero-b: rgba(110, 200, 154, 0.12);
+  --color-canvas: #0e1110;
+  --color-surface: #151a18;
+  --color-surface-warm: #191f1d;
+  --color-surface-2: #1f2624;
+  --color-nav-active: #142c25;
+  --color-line: #27302c;
+  --color-line-2: #202825;
+  --color-control: #3f4c47;
+  --color-ink-strong: #f4f7f5;
+  --color-ink: #e5ece9;
+  --color-ink-2: #c7d3ce;
+  --color-muted: #9eb0a9;
+  --color-muted-soft: #8ba098;
+  --color-brand: #38b896;
+  --color-accent: #38b896;
+  --color-accent-hover: #4cc8a7;
+  --color-accent-ink: #9ee8d3;
+  --color-on-accent: #071913;
+  --color-toast-bg: #e5ece9;
+  --color-toast-text: #0e1110;
+  --color-accent-light: #142c25;
+  --color-accent-track: #1d4237;
+  --color-accent-border: #2a5f4e;
+  --color-chart: #38b896;
+  --color-danger: #f27470;
+  --color-danger-soft: #2e1717;
+  --color-danger-bg: #2e1717;
+  --color-danger-border: #6b2b29;
+  --color-warn: #eab354;
+  --color-warn-soft: #2b2313;
+  --color-warn-border: #664d1d;
 
-  --color-canvas: #0a1418;
-  --color-surface: #101d22;
-  --color-surface-warm: #0f1a1e;
-  --color-surface-2: #1a2831;
-  --color-line: #162936;
-  --color-line-2: #243845;
-  --color-ink: #d7ece8;
-  --color-ink-2: #b8cdc9;
-  --color-ink-strong: #e6f1ee;
-  --color-muted: #8aa7a2;
-  --color-muted-soft: #6f8d88;
-  --color-brand: #162a30;
-  --color-accent: #147a74;
-  --color-accent-hover: #1b8c85;
-  --color-on-accent: #0a1418;
-  --color-toast-bg: #e6f1ee;
-  --color-toast-text: #0a1418;
-  --color-accent-light: rgba(79, 214, 205, 0.18);
-  --color-accent-border: rgba(79, 214, 205, 0.55);
-  --color-chart: #60a5fa;
-  --color-danger: #f87171;
-  --color-danger-soft: rgba(248, 113, 113, 0.18);
-  --color-danger-border: rgba(248, 113, 113, 0.55);
-  --color-warn: #fbbf24;
-  --color-chip-prio-odgj-text: #5eead4;
-  --color-chip-prio-odgj-bg: rgba(94, 234, 212, 0.18);
-  --color-chip-prio-odgj-border: rgba(94, 234, 212, 0.55);
-  --color-chip-prio-bumil-text: #fda4af;
-  --color-chip-prio-bumil-bg: rgba(253, 164, 175, 0.18);
-  --color-chip-prio-bumil-border: rgba(253, 164, 175, 0.55);
-  --color-chip-prio-balita-text: #86efac;
-  --color-chip-prio-balita-bg: rgba(134, 239, 172, 0.18);
-  --color-chip-prio-balita-border: rgba(134, 239, 172, 0.55);
-  --color-chip-prio-tb-text: #fcd34d;
-  --color-chip-prio-tb-bg: rgba(252, 211, 77, 0.18);
-  --color-chip-prio-tb-border: rgba(252, 211, 77, 0.55);
-  --color-chip-prio-stunt-text: #f0abfc;
-  --color-chip-prio-stunt-bg: rgba(240, 171, 252, 0.18);
-  --color-chip-prio-stunt-border: rgba(240, 171, 252, 0.55);
-  --color-status-done-text: #5eead4;
-  --color-status-done-bg: rgba(94, 234, 212, 0.18);
-  --color-status-done-border: rgba(94, 234, 212, 0.55);
-  --color-status-process-text: #fcd34d;
-  --color-status-process-bg: rgba(252, 211, 77, 0.18);
-  --color-status-process-border: rgba(252, 211, 77, 0.55);
-  --color-status-pending-text: #94a3b8;
-  --color-status-pending-bg: #243845;
-  --color-status-pending-border: #2e4755;
-  --color-status-belum-text: #fda4af;
-  --color-status-belum-bg: rgba(253, 164, 175, 0.18);
-  --color-status-belum-border: rgba(253, 164, 175, 0.55);
-  --color-status-jadwal-text: #fcd34d;
-  --color-status-jadwal-bg: rgba(252, 211, 77, 0.18);
-  --color-status-jadwal-border: rgba(252, 211, 77, 0.55);
-  --color-status-tindak-text: #fda4af;
-  --color-status-tindak-bg: rgba(253, 164, 175, 0.18);
-  --color-status-tindak-border: rgba(253, 164, 175, 0.55);
-  --color-status-on-text: #5eead4;
-  --color-status-on-bg: rgba(94, 234, 212, 0.18);
-  --color-status-on-border: rgba(94, 234, 212, 0.55);
-  --color-status-off-text: #94a3b8;
-  --color-status-off-bg: #243845;
-  --color-status-off-border: #2e4755;
-  --color-status-hadir-text: #5eead4;
-  --color-status-hadir-bg: rgba(94, 234, 212, 0.18);
-  --color-status-hadir-border: rgba(94, 234, 212, 0.55);
-  --color-status-izin-text: #fcd34d;
-  --color-status-izin-bg: rgba(252, 211, 77, 0.18);
-  --color-status-izin-border: rgba(252, 211, 77, 0.55);
-  --color-badge-ok-text: #5eead4;
-  --color-badge-ok-bg: rgba(94, 234, 212, 0.18);
-  --color-badge-ok-border: rgba(94, 234, 212, 0.55);
-  --color-badge-hadir-text: #5eead4;
-  --color-badge-hadir-bg: rgba(94, 234, 212, 0.18);
-  --color-badge-hadir-border: rgba(94, 234, 212, 0.55);
-  --color-badge-izin-text: #fcd34d;
-  --color-badge-izin-bg: rgba(252, 211, 77, 0.18);
-  --color-badge-izin-border: rgba(252, 211, 77, 0.55);
+  --color-chip-prio-odgj-text: #6cd4b2;
+  --color-chip-prio-odgj-bg: #142c25;
+  --color-chip-prio-odgj-border: #28594a;
+  --color-chip-prio-bumil-text: #f594a8;
+  --color-chip-prio-bumil-bg: #2e181e;
+  --color-chip-prio-bumil-border: #6b2c3b;
+  --color-chip-prio-balita-text: #6cd4b2;
+  --color-chip-prio-balita-bg: #142c25;
+  --color-chip-prio-balita-border: #28594a;
+  --color-chip-prio-tb-text: #f0c46c;
+  --color-chip-prio-tb-bg: #2b2313;
+  --color-chip-prio-tb-border: #664d1d;
+  --color-chip-prio-stunt-text: #e89bcf;
+  --color-chip-prio-stunt-bg: #2b1926;
+  --color-chip-prio-stunt-border: #612e53;
+
+  --color-status-done-text: #6cd4b2;
+  --color-status-done-bg: #142c25;
+  --color-status-done-border: #28594a;
+  --color-status-process-text: #f0c46c;
+  --color-status-process-bg: #2b2313;
+  --color-status-process-border: #664d1d;
+  --color-status-pending-text: #b7c4bf;
+  --color-status-pending-bg: #222927;
+  --color-status-pending-border: #37423e;
+  --color-status-belum-text: #f5908c;
+  --color-status-belum-bg: #2e1717;
+  --color-status-belum-border: #6b2b29;
+  --color-status-jadwal-text: #f0c46c;
+  --color-status-jadwal-bg: #2b2313;
+  --color-status-jadwal-border: #664d1d;
+  --color-status-tindak-text: #f5908c;
+  --color-status-tindak-bg: #2e1717;
+  --color-status-tindak-border: #6b2b29;
+  --color-status-on-text: #6cd4b2;
+  --color-status-on-bg: #142c25;
+  --color-status-on-border: #28594a;
+  --color-status-off-text: #b7c4bf;
+  --color-status-off-bg: #222927;
+  --color-status-off-border: #37423e;
+  --color-status-hadir-text: #6cd4b2;
+  --color-status-hadir-bg: #142c25;
+  --color-status-hadir-border: #28594a;
+  --color-status-izin-text: #f0c46c;
+  --color-status-izin-bg: #2b2313;
+  --color-status-izin-border: #664d1d;
+
+  --color-badge-ok-text: #6cd4b2;
+  --color-badge-ok-bg: #142c25;
+  --color-badge-ok-border: #28594a;
+  --color-badge-hadir-text: #6cd4b2;
+  --color-badge-hadir-bg: #142c25;
+  --color-badge-hadir-border: #28594a;
+  --color-badge-izin-text: #f0c46c;
+  --color-badge-izin-bg: #2b2313;
+  --color-badge-izin-border: #664d1d;
 }
 
 * {
@@ -224,81 +234,37 @@ body,
 body {
   margin: 0;
   color: var(--color-ink);
-  font-family: var(--font-sans);
+  font-family: var(--font-sans) !important;
+  font-size: 14px;
+  line-height: 1.5;
   background-color: var(--color-canvas);
-  background:
-    radial-gradient(1100px 620px at -8% -10%, var(--hero-a), transparent 58%),
-    radial-gradient(1050px 620px at 112% -12%, var(--hero-b), transparent 62%),
-    radial-gradient(
-      720px 380px at 50% 115%,
-      rgba(79, 184, 178, 0.1),
-      transparent 68%
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--sand) 68%, white) 0%,
-      var(--foam) 44%,
-      var(--bg-base) 100%
-    );
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  opacity: 0.28;
-  background:
-    radial-gradient(
-      circle at 20% 15%,
-      rgba(255, 255, 255, 0.8),
-      transparent 34%
-    ),
-    radial-gradient(
-      circle at 78% 26%,
-      rgba(79, 184, 178, 0.2),
-      transparent 42%
-    ),
-    radial-gradient(circle at 42% 82%, rgba(47, 106, 74, 0.14), transparent 36%);
-}
-
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  opacity: 0.14;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 28px 28px;
-  mask-image: radial-gradient(circle at 50% 30%, black, transparent 78%);
+/* Angka sejajar secara vertikal di tabel, NIK, tanggal, dan ringkasan */
+.num,
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
 }
 
 @layer base {
   a {
-    color: var(--lagoon-deep);
-    text-decoration-color: rgba(50, 143, 151, 0.4);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 2px;
+    color: inherit;
+    text-decoration: none;
   }
 }
 
-a:hover {
-  color: #246f76;
-}
-
 code {
-  font-size: 0.9em;
-  border: 1px solid var(--line);
-  background: color-mix(in oklab, var(--surface-strong) 82%, white 18%);
-  border-radius: 7px;
-  padding: 2px 7px;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95em;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-2);
+  border-radius: 6px;
+  padding: 2px 6px;
 }
 
 pre code {
@@ -311,36 +277,28 @@ pre code {
 }
 
 @media print {
-  /* Cetak selalu pakai palet terang. Tanpa ini, dark mode ikut mencetak teks
-     terang di atas kertas putih. */
+  /* Cetak selalu pakai palet terang agar dark mode tidak mencetak teks putih di kertas putih. */
   :root,
   :root[data-theme='dark'],
   :root.dark {
     --color-canvas: #ffffff;
     --color-surface: #ffffff;
     --color-surface-warm: #ffffff;
-    --color-surface-2: #f1f5f9;
-    --color-line: #cbd5e1;
-    --color-line-2: #cbd5e1;
-    --color-ink: #1e2a3a;
-    --color-ink-2: #334155;
-    --color-ink-strong: #0f172a;
-    --color-muted: #475569;
+    --color-surface-2: #f4f6f5;
+    --color-line: #cbd5d0;
+    --color-line-2: #dce6e1;
+    --color-ink: #16241f;
+    --color-ink-2: #2d3e38;
+    --color-ink-strong: #0e1a16;
+    --color-muted: #495d56;
   }
   body {
-    background: #fff !important;
+    background: #ffffff !important;
     margin: 0 !important;
-  }
-  body::before,
-  body::after {
-    display: none !important;
   }
   .no-print {
     display: none !important;
   }
-
-  /* Kop laporan dicetak sendirian lewat cetakElemen(). Bingkai card layar
-     dilepas supaya hasilnya seperti dokumen, bukan kartu aplikasi. */
   .kop-surat {
     margin: 0 !important;
     padding: 0 !important;
@@ -356,12 +314,12 @@ pre code {
   .kop-tabel thead {
     display: table-header-group;
   }
-  /* Saat laporan dicetak sendiri, hilangkan padding aplikasi agar tabel
-     memakai lebar kertas. Padding halaman kecil tetap menjaga jarak dari tepi. */
   body.laporan-print-active .app-shell-content {
     width: 100% !important;
     max-width: none !important;
     padding: 8mm !important;
+    border: 0 !important;
+    margin: 0 !important;
   }
   @page {
     margin: 0;
@@ -371,7 +329,7 @@ pre code {
 @keyframes slide-down {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-4px);
   }
   to {
     opacity: 1;
@@ -380,14 +338,33 @@ pre code {
 }
 
 .animate-slide-down {
-  animation: slide-down 0.2s ease-out;
+  animation: slide-down 0.18s var(--ease-snappy);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.mantine-Notification-root {
+  background-color: var(--color-surface) !important;
+  border: 1px solid var(--color-line) !important;
+  color: var(--color-ink) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 8px 24px rgba(14, 26, 22, 0.12) !important;
 }
 
 .mantine-Notification-root::before {
   display: none !important;
 }
 
-/* Tour onboarding: tooltip ikut token warna aplikasi, termasuk mode gelap. */
+/* Tour onboarding mengikuti token warna aplikasi termasuk mode gelap. */
 .mantine-Tour-tooltip {
   background-color: var(--color-surface);
   color: var(--color-ink);
@@ -395,50 +372,65 @@ pre code {
 }
 .mantine-Tour-title {
   color: var(--color-ink-strong);
+  font-size: 16px;
 }
 .mantine-Tour-body {
   color: var(--color-ink-2);
+  font-size: 14px;
 }
 
-/* Custom Variants Button Mantine */
+/* Varian tombol Mantine datar, tegas, dan jelas ditekan */
+.mantine-Button-root {
+  font-family: var(--font-sans);
+  border-radius: 6px;
+  font-weight: 600;
+  transition:
+    background-color 180ms var(--ease-snappy),
+    border-color 180ms var(--ease-snappy),
+    color 180ms var(--ease-snappy);
+}
+
 .mantine-Button-root[data-variant='default'] {
-  border-color: var(--color-line);
+  border-color: var(--color-control);
   background-color: var(--color-surface);
-  color: var(--color-ink-2);
+  color: var(--color-ink);
 }
 .mantine-Button-root[data-variant='default']:hover {
-  border-color: var(--color-accent);
+  border-color: var(--color-ink-2);
   background-color: var(--color-surface-2);
-  color: var(--color-ink-2);
+  color: var(--color-ink-strong);
 }
 
 .mantine-Button-root[data-variant='primary'],
 .mantine-Button-root[data-variant='export'] {
   border-color: var(--color-accent);
   background-color: var(--color-accent);
-  color: whitesmoke;
+  color: var(--color-on-accent);
 }
 .mantine-Button-root[data-variant='primary']:hover,
 .mantine-Button-root[data-variant='export']:hover {
+  border-color: var(--color-accent-hover);
   background-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
 }
 
 .mantine-Button-root[data-variant='ghost'] {
-  border-color: var(--color-accent-border);
+  border-color: var(--color-control);
   background-color: var(--color-surface);
-  color: var(--color-accent);
+  color: var(--color-ink);
 }
 .mantine-Button-root[data-variant='ghost']:hover {
+  border-color: var(--color-accent);
   background-color: var(--color-accent-light);
-  color: var(--color-accent);
+  color: var(--color-accent-ink);
 }
 .mantine-Button-root[data-variant='ghost']:disabled,
 .mantine-Button-root[data-variant='ghost']:disabled:hover {
-  border-color: var(--color-accent-border);
-  background-color: var(--color-surface);
-  color: var(--color-accent);
+  border-color: var(--color-line);
+  background-color: var(--color-surface-2);
+  color: var(--color-muted);
   cursor: not-allowed;
-  opacity: 1;
+  opacity: 0.75;
 }
 
 .mantine-Button-root[data-variant='danger'] {
@@ -448,4 +440,5 @@ pre code {
 }
 .mantine-Button-root[data-variant='danger']:hover {
   background-color: var(--color-danger-soft);
+  color: var(--color-danger);
 }

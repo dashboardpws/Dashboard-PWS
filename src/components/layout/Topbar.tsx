@@ -1,17 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ActionIcon, Button, Drawer, Group, Modal, Text } from '@mantine/core'
+import { Button, Drawer, Group, Modal, Text } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { Menu, FileText, Settings, LogOut, HelpCircle } from 'lucide-react'
+import {
+  ClipboardList,
+  FileText,
+  HelpCircle,
+  LogOut,
+  Menu,
+  Settings,
+  Users,
+} from 'lucide-react'
 import { NotifikasiBell } from '@/components/notifikasi/NotifikasiBell'
-import { NotifikasiToast } from '@/components/notifikasi/NotifikasiToast'
-import { PushOtomatis } from '@/components/notifikasi/PushOtomatis'
 import ThemeToggle from '@/components/ui/ThemeToggle'
 import { getNavForms, onNavFormsChange } from '@/lib/nav/nav-forms-cache'
 import type { BarisFormulirTerisi } from '@/lib/server/survey/form-runtime.server'
 import { useAuth } from '@/providers/auth'
 import { useTour } from '@/providers/tour'
+import brandIcon from '@/assets/brandIcon.png'
 
+/**
+ * Header atas khusus layar HP (< md). Pada layar lebar, Open Plane memakai
+ * menu samping penuh tanpa top bar terpisah agar kanvas langsung terbuka.
+ */
 export function Topbar() {
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] =
     useDisclosure(false)
@@ -72,49 +83,45 @@ export function Topbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-surface/95 px-7 py-3.5 backdrop-blur max-md:px-3.5 max-md:py-2.5 print:hidden">
-        {/* Kiri (Mobile Only): Tombol Hamburger Menu */}
-        <div className="flex items-center gap-2 md:hidden">
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-line bg-surface px-4 md:hidden print:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={openDrawer}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-surface-2 active:scale-95"
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[6px] border border-control bg-surface px-2.5 text-sm font-semibold text-ink transition-colors duration-180 hover:bg-surface-2"
             aria-label="Buka menu navigasi"
           >
-            <Menu size={18} strokeWidth={2} />
+            <Menu size={18} strokeWidth={2} aria-hidden="true" />
+            <span>Menu</span>
           </button>
+          <Link
+            to="/"
+            className="flex min-w-0 items-center gap-2"
+            aria-label="Puskesmas Trajeng"
+          >
+            <img
+              src={brandIcon}
+              alt=""
+              className="h-7 w-7 shrink-0 object-contain"
+            />
+            <span className="truncate text-base font-bold tracking-[-0.02em] text-ink-strong">
+              PWS Trajeng
+            </span>
+          </Link>
         </div>
 
-        {/* Kanan: Panduan, Notifikasi & Theme Toggle */}
-        <div className="ml-auto flex items-center gap-3 max-md:gap-2">
-          {adaTour ? (
-            <ActionIcon
-              type="button"
-              variant="light"
-              radius="xl"
-              size="lg"
-              color="var(--lagoon-deep)"
-              onClick={mulaiTour}
-              aria-label="Mulai panduan halaman ini"
-              title="Panduan halaman ini"
-              className="hover:text-accent!"
-            >
-              <HelpCircle size={20} />
-            </ActionIcon>
-          ) : null}
-          <PushOtomatis />
+        <div className="ml-auto flex items-center gap-1">
           <NotifikasiBell />
-          <NotifikasiToast />
           <ThemeToggle />
         </div>
       </header>
 
-      {/* Slide-over Drawer Menu (Khusus Mobile) */}
+      {/* Menu samping khusus HP */}
       <Drawer
         opened={drawerOpened}
         onClose={closeDrawer}
-        title="Menu Aplikasi"
-        size="280px"
+        title="Puskesmas Trajeng"
+        size="300px"
         padding="md"
         className="md:hidden"
         styles={{
@@ -124,25 +131,52 @@ export function Topbar() {
           },
           header: {
             backgroundColor: 'var(--color-surface)',
-            color: 'var(--color-ink)',
-            fontWeight: 'bolder',
+            color: 'var(--color-ink-strong)',
+            fontWeight: 700,
             borderBottom: '1px solid var(--color-line)',
           },
         }}
       >
-        <div className="flex h-[calc(100vh-80px)] flex-col justify-between pt-2">
-          {/* Content Drawer */}
+        <div className="flex h-[calc(100vh-84px)] flex-col justify-between pt-2">
           <div className="flex flex-1 flex-col gap-1 overflow-y-auto">
-            <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+            <span className="px-3 pb-1 pt-2 text-xs font-medium text-muted">
+              Menu utama
+            </span>
+
+            <Link
+              to="/sasaran"
+              onClick={closeDrawer}
+              className="flex min-h-12 items-center gap-3 rounded-[6px] px-3 text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
+            >
+              <Users size={18} className="text-muted" aria-hidden="true" />
+              <span>Data Sasaran</span>
+            </Link>
+
+            <Link
+              to="/kegiatan"
+              onClick={closeDrawer}
+              className="flex min-h-12 items-center gap-3 rounded-[6px] px-3 text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
+            >
+              <ClipboardList
+                size={18}
+                className="text-muted"
+                aria-hidden="true"
+              />
+              <span>Kegiatan Posyandu</span>
+            </Link>
+
+            <hr className="my-2.5 border-line" />
+
+            <span className="px-3 pb-1 text-xs font-medium text-muted">
               Formulir
             </span>
 
             {loadingForms ? (
-              <span className="px-2.5 py-2 text-xs text-muted">
-                Memuat formulir…
+              <span className="px-3 py-2 text-sm text-muted">
+                Memuat formulir...
               </span>
             ) : formsError ? (
-              <span className="px-2.5 py-2 text-xs text-danger">
+              <span className="px-3 py-2 text-sm text-danger">
                 Daftar formulir tidak bisa dimuat.
               </span>
             ) : navForms.length > 0 ? (
@@ -152,53 +186,79 @@ export function Topbar() {
                   to="/isi/$formVersionId"
                   params={{ formVersionId: form.formVersionId }}
                   onClick={closeDrawer}
-                  className="flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-xs font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
+                  className="flex min-h-12 items-center gap-3 rounded-[6px] px-3 text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
                 >
-                  <FileText size={16} />
-                  <span>{form.nama}</span>
+                  <FileText
+                    size={18}
+                    className="shrink-0 text-muted"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{form.nama}</span>
                 </Link>
               ))
             ) : (
-              <span className="px-2.5 py-2 text-xs text-muted">
-                Belum ada formulir yang diterbitkan.
-              </span>
+              <Link
+                to="/form"
+                search={{ jenis: '' }}
+                onClick={closeDrawer}
+                className="flex min-h-12 items-center gap-3 rounded-[6px] px-3 text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
+              >
+                <FileText size={18} className="text-muted" aria-hidden="true" />
+                <span>Daftar Formulir</span>
+              </Link>
             )}
 
-            <hr className="my-3 border-line" />
+            <hr className="my-2.5 border-line" />
 
-            <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+            <span className="px-3 pb-1 text-xs font-medium text-muted">
               Pengaturan
             </span>
 
             <Link
               to="/kelola"
               onClick={closeDrawer}
-              className="flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-xs font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
+              className="flex min-h-12 items-center gap-3 rounded-[6px] px-3 text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
             >
-              <Settings size={16} />
-              <span>Kelola Sistem</span>
+              <Settings size={18} className="text-muted" aria-hidden="true" />
+              <span>Kelola Aplikasi</span>
             </Link>
+
+            {adaTour ? (
+              <button
+                type="button"
+                onClick={() => {
+                  closeDrawer()
+                  mulaiTour()
+                }}
+                className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[6px] px-3 text-left text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
+              >
+                <HelpCircle
+                  size={18}
+                  className="text-muted"
+                  aria-hidden="true"
+                />
+                <span>Panduan Halaman</span>
+              </button>
+            ) : null}
           </div>
 
-          {/* Footer Drawer (Aksi Keluar dengan Modal Mantine) */}
           <div className="border-t border-line pt-3">
             <button
               type="button"
               onClick={openLogout}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-sm! font-semibold text-danger hover:bg-danger/10"
+              className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[6px] px-3 text-sm font-semibold text-danger transition-colors duration-180 hover:bg-danger-soft"
             >
-              <LogOut size={18} />
-              <span className="mt-1">Keluar</span>
+              <LogOut size={18} aria-hidden="true" />
+              <span>Keluar</span>
             </button>
           </div>
         </div>
       </Drawer>
 
-      {/* Modal Konfirmasi Logout (Mantine) */}
       <Modal
         opened={logoutOpened}
         onClose={closeLogout}
-        title="Konfirmasi Logout"
+        title="Keluar dari aplikasi?"
         centered
         size="sm"
         closeOnClickOutside={!isLoggingOut}
@@ -207,29 +267,31 @@ export function Topbar() {
           content: {
             backgroundColor: 'var(--color-surface)',
             color: 'var(--color-ink)',
+            border: '1px solid var(--color-line)',
           },
           header: {
             backgroundColor: 'var(--color-surface)',
-            color: 'var(--color-ink)',
-            fontWeight: 'bolder',
+            color: 'var(--color-ink-strong)',
+            fontWeight: 600,
           },
         }}
       >
-        <Text size="sm" c="dimmed">
-          Apakah kamu yakin ingin keluar dari aplikasi?
+        <Text size="sm" c="var(--color-muted)">
+          Anda perlu memasukkan PIN lagi saat membuka aplikasi kembali.
         </Text>
 
         <Group justify="flex-end" mt="lg">
           <Button
             variant="default"
+            size="md"
             onClick={closeLogout}
             disabled={isLoggingOut}
           >
             Batal
           </Button>
-
           <Button
             color="red"
+            size="md"
             onClick={() => void handleLogout()}
             loading={isLoggingOut}
           >

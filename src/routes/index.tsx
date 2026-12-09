@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Skeleton } from '@mantine/core'
+import { Plus } from 'lucide-react'
 import { getDashboardData } from '@/lib/api/server-fns'
-import { fmtDate } from '@/lib/utils'
+import { fmtDate, formatNamaWilayah } from '@/lib/utils'
 import { PAGE_SIZE } from '@/lib/constants'
 import { requireAuth } from '@/lib/auth/auth'
 import { AppShell } from '@/components/layout'
@@ -14,10 +15,10 @@ import {
 import { MobileRow, Td, Tr } from '@/components/shared/DataTable'
 import type { SummaryCardData } from '@/components/shared'
 import {
+  ButtonLink,
   PageHeader,
   SectionCard,
   StatCard,
-  Toolbar,
   Select,
   StatusBadge,
 } from '@/components/ui'
@@ -38,23 +39,15 @@ function DashboardPending() {
   return (
     <AppShell>
       <PageHeader title="Dashboard PWS" />
-      <Skeleton height={14} width="45%" mt={6} radius="sm" />
-
-      <div className="mt-4 grid grid-cols-3 gap-3 max-md:grid-cols-2">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} height={96} radius="md" />
+      <Skeleton height={16} width="38%" mt={8} radius="sm" />
+      <Skeleton height={104} mt={20} radius="md" />
+      <div className="mt-6 grid grid-cols-4 gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} height={116} radius="md" />
         ))}
       </div>
-
-      <div className="mt-4 grid grid-cols-3 gap-3 max-md:grid-cols-2">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} height={120} radius="md" />
-        ))}
-      </div>
-
-      <Skeleton height={140} mt={16} radius="md" />
-      <Skeleton height={280} mt={16} radius="md" />
-      <Skeleton height={360} mt={16} radius="md" />
+      <Skeleton height={180} mt={24} radius="md" />
+      <Skeleton height={260} mt={24} radius="md" />
     </AppShell>
   )
 }
@@ -84,7 +77,7 @@ function Dashboard() {
     () =>
       data.kelurahan.map((k) => ({
         name: k.name,
-        title: `Kelurahan ${k.name}`,
+        title: `Kelurahan ${formatNamaWilayah(k.name)}`,
         jiwa: k.total,
         terlayani: k.dikunjungi,
         pct: k.pct,
@@ -96,9 +89,6 @@ function Dashboard() {
   // Dependency kosong: objek stabil, tidak memicu recompute tiap render
   const period = useMemo(() => computePeriod(), [])
 
-  // Hanya cakupan yang dihitung di dashboard. Jadwal & tindak lanjut membutuhkan
-  // seluruh record kunjungan, jadi tidak ditarik di halaman ini — keduanya
-  // ditangani di /notifikasi (lihat lib/notifikasi/sumber-warning.ts).
   const warnings = useMemo(
     () =>
       buildWarnings(
@@ -135,31 +125,43 @@ function Dashboard() {
 
   return (
     <AppShell>
-      <PageHeader title="Dashboard PWS" />
-      <p className="mt-1 text-xs text-muted">
-        Periode {fmtDate(period.startDate)} – {fmtDate(period.endDate)} ·{' '}
-        {period.daysRemaining} hari tersisa ·{' '}
-        {Math.round(period.progress * 100)}% berjalan
-      </p>
+      <PageHeader
+        title="Dashboard PWS"
+        description={`Periode ${fmtDate(period.startDate)} s.d. ${fmtDate(period.endDate)} · Sisa ${period.daysRemaining} hari`}
+        actions={
+          <ButtonLink
+            to="/kunjungan-rumah"
+            variant="primary"
+            className="max-md:w-full!"
+          >
+            <Plus size={18} strokeWidth={2.2} aria-hidden="true" />
+            <span>Catat Kunjungan Rumah</span>
+          </ButtonLink>
+        }
+      />
 
+      {/* Satu strip ringkasan terbagi 1px di atas bidang terbuka */}
       <div
-        className="mt-4 grid grid-cols-3 gap-3 max-md:grid-cols-2"
+        className="mt-6 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0"
         data-tour="dashboard-statistik"
       >
         <StatCard
+          flush
           caption="Warga terdata"
           value={data.totals.warga}
-          sub="data_warga"
+          className="max-md:border-b max-md:border-r max-md:border-line"
         />
         <StatCard
+          flush
           caption="Sudah dikunjungi"
           value={data.totals.dikunjungi}
-          sub="punya ≥1 isian form"
+          className="max-md:border-b max-md:border-line"
         />
         <StatCard
-          caption="Total isian form"
+          flush
+          caption="Total catatan kunjungan"
           value={data.totals.kunjunganRumah}
-          sub="baris surveys yang menunjuk warga"
+          className="max-md:col-span-2"
         />
       </div>
 
@@ -175,72 +177,107 @@ function Dashboard() {
         />
       ) : null}
 
-      <PerluPerhatian
-        warnings={warnings}
-        regions={data.kelurahan.map((k) => k.name)}
-        region={wilayahF}
-        onRegionChange={setWilayahF}
-      />
+      {/* Dua blok sejajar di layar lebar agar peringatan dan tren langsung terbaca tanpa gulir */}
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <PerluPerhatian
+          warnings={warnings}
+          regions={data.kelurahan.map((k) => k.name)}
+          region={wilayahF}
+          onRegionChange={setWilayahF}
+          limit={4}
+          className="mt-0! xl:col-span-7"
+        />
+
+        <SectionCard
+          title="Tren Kunjungan Rumah"
+          className="mt-0! flex flex-col xl:col-span-5"
+          bodyClassName="flex flex-1 flex-col justify-center"
+        >
+          <KunjunganRumahTrendChart
+            data={trendData}
+            loading={trendLoading}
+            height={325}
+          />
+        </SectionCard>
+      </div>
 
       <SectionCard
-        title="Trend Kunjungan Rumah (12 Bulan Terakhir)"
-        sub="Pilih bulan pada grafik untuk melihat ringkasan dan daftar kunjungan rumah."
-      >
-        <KunjunganRumahTrendChart data={trendData} loading={trendLoading} />
-      </SectionCard>
-
-      <SectionCard
-        title="Isian Form Terbaru"
-        sub="50 isian terakhir dari database, dari semua form. Nama form diambil dari form asalnya."
+        title="Catatan Terbaru"
+        actions={
+          <div className="flex flex-wrap items-center gap-3 max-md:w-full">
+            <Select
+              value={statusF}
+              onChange={(e) => {
+                setStatusF(e.target.value)
+                setPage(1)
+              }}
+              aria-label="Filter petugas"
+              className="min-h-10! w-auto! py-1.5! text-sm! max-md:w-full!"
+            >
+              <option value="all">Semua petugas</option>
+              {[...new Set(data.recent.map((r) => r.petugas))].map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </Select>
+          </div>
+        }
       >
         {filtered.length === 0 ? (
-          <p className="px-1 py-6 text-center text-sm text-muted">
-            Belum ada isian form di database. Isi lewat halaman Isi Formulir
-            atau jalankan seed.
+          <p className="py-6 text-center text-sm text-muted">
+            Belum ada catatan kunjungan.
           </p>
         ) : (
           <DataTable
-            className="mt-3.5"
+            flat
             columns={[
               { key: 'tgl', label: 'Tanggal', sortable: true },
-              { key: 'form', label: 'Form' },
-              // { key: 'kel', label: 'Kelurahan' },
-              { key: 'nama', label: 'Sasaran' },
+              { key: 'form', label: 'Formulir' },
+              { key: 'nama', label: 'Warga' },
               { key: 'petugas', label: 'Petugas' },
               { key: 'status', label: 'Status' },
-              { key: 'aksi', label: 'Aksi' },
+              { key: 'aksi', label: '', align: 'right' },
             ]}
             rows={pageRows}
             renderRow={(row) => (
               <Tr key={row.id}>
-                <Td className="whitespace-nowrap">{fmtDate(row.tanggal)}</Td>
-                <Td>
-                  <div className="font-semibold text-ink">{row.formNama}</div>
-                  <div className="text-muted">Kel. {row.kelurahan}</div>
+                <Td className="num whitespace-nowrap text-ink">
+                  {fmtDate(row.tanggal)}
                 </Td>
                 <Td>
-                  <div className="font-semibold text-ink">{row.nama}</div>
-                  <div className="text-[11px] text-muted">
-                    {(row.nikKk ?? row.nik)
-                      ? `NIK ${row.nikKk ?? row.nik}`
-                      : 'Tanpa warga'}
+                  <div className="font-medium text-ink-strong">
+                    {row.formNama}
                   </div>
+                  {row.kelurahan && row.kelurahan !== '—' ? (
+                    <div className="mt-0.5 text-xs text-muted">
+                      Kel. {formatNamaWilayah(row.kelurahan)}
+                    </div>
+                  ) : null}
+                </Td>
+                <Td>
+                  <div className="font-medium text-ink-strong">
+                    {row.nama && row.nama !== '—' ? row.nama : 'Tanpa warga'}
+                  </div>
+                  {(row.nikKk ?? row.nik) ? (
+                    <div className="num mt-0.5 text-xs text-muted">
+                      NIK {row.nikKk ?? row.nik}
+                    </div>
+                  ) : null}
                 </Td>
                 <Td className="text-muted">{row.petugas}</Td>
                 <Td>
                   <StatusBadge value="Selesai" />
                 </Td>
-                <Td>
+                <Td className="text-right">
                   {row.ref ? (
                     <Link
                       to="/sasaran/$ref"
                       params={{ ref: row.ref }}
-                      className="text-[11px] font-semibold text-accent hover:text-accent-hover"
+                      className="inline-flex min-h-9 items-center rounded-[6px] border border-control bg-surface px-3 text-sm font-medium text-ink transition-colors duration-180 hover:border-accent hover:text-[var(--color-accent-ink)]"
                     >
                       Lihat
                     </Link>
                   ) : (
-                    <span className="text-[11px] text-muted">—</span>
+                    <span className="text-muted">-</span>
                   )}
                 </Td>
               </Tr>
@@ -249,56 +286,34 @@ function Dashboard() {
               <MobileRow key={row.id}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-semibold text-ink">{row.nama}</div>
-                    <div className="text-[11px] text-muted">
-                      Kel. {row.kelurahan}
+                    <div className="text-sm font-semibold text-ink-strong">
+                      {row.nama && row.nama !== '—' ? row.nama : row.formNama}
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted">
+                      {row.kelurahan && row.kelurahan !== '—'
+                        ? `Kel. ${formatNamaWilayah(row.kelurahan)} · `
+                        : ''}
+                      {fmtDate(row.tanggal)} · {row.petugas}
                     </div>
                   </div>
                   <StatusBadge value="Selesai" />
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-muted">
-                    {fmtDate(row.tanggal)}
-                  </span>
-                  <span className="text-[11px] text-muted">
-                    · {row.petugas}
-                  </span>
-                </div>
                 {row.ref ? (
-                  <Link
-                    to="/sasaran/$ref"
-                    params={{ ref: row.ref }}
-                    className="mt-2 inline-flex text-[11px] font-semibold text-accent hover:text-accent-hover"
-                  >
-                    Lihat Detail
-                  </Link>
+                  <div className="mt-2.5">
+                    <Link
+                      to="/sasaran/$ref"
+                      params={{ ref: row.ref }}
+                      className="inline-flex min-h-10 items-center rounded-[6px] border border-control bg-surface px-3.5 text-sm font-semibold text-ink transition-colors duration-180 hover:border-accent hover:text-[var(--color-accent-ink)]"
+                    >
+                      Lihat detail
+                    </Link>
+                  </div>
                 ) : null}
               </MobileRow>
             )}
             sortKey={sortKey}
             sortDir={sortDir}
             onSort={handleSort}
-            toolbar={
-              <Toolbar>
-                <Select
-                  value={statusF}
-                  onChange={(e) => {
-                    setStatusF(e.target.value)
-                    setPage(1)
-                  }}
-                  aria-label="Filter petugas"
-                  className="max-w-52.5"
-                >
-                  <option value="all">Semua petugas</option>
-                  {[...new Set(data.recent.map((r) => r.petugas))].map((p) => (
-                    <option key={p}>{p}</option>
-                  ))}
-                </Select>
-                <span className="ml-auto text-xs font-semibold text-muted">
-                  {filtered.length} isian form
-                </span>
-              </Toolbar>
-            }
             info={info}
             page={pageClamped}
             canPrev={pageClamped > 1}

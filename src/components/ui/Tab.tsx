@@ -6,6 +6,7 @@ export interface TabProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   active?: boolean
 }
 
+/* Tab garis bawah Accent Ladder: indikator 2px, area sentuh >= 44px */
 export const Tab = forwardRef<HTMLButtonElement, TabProps>(
   ({ active, type = 'button', className, ...props }, ref) => (
     <button
@@ -13,10 +14,10 @@ export const Tab = forwardRef<HTMLButtonElement, TabProps>(
       type={type}
       aria-pressed={active}
       className={cn(
-        'cursor-pointer rounded-full border px-3.5 py-1.5 text-sm! font-medium transition-colors',
+        'min-h-11 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-4 py-2.5 text-sm transition-colors duration-180 focus-visible:outline-2 focus-visible:outline-accent max-sm:px-3',
         active
-          ? 'border-accent-border bg-accent-light font-semibold text-accent'
-          : 'border-line bg-surface text-muted',
+          ? 'border-accent font-semibold text-[var(--color-accent-ink)]'
+          : 'border-transparent font-medium text-muted hover:text-ink-strong',
         className,
       )}
       {...props}

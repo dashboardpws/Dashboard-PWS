@@ -20,6 +20,44 @@ export type BadgeVariant = 'ok' | 'hadir' | 'izin'
 
 export type PillVariant = TagVariant | StatusVariant | BadgeVariant
 
+export const STATUS_TEXT_CLASS: Record<PillVariant, string> = {
+  odgj: 'text-[var(--color-chip-prio-odgj-text)]',
+  bumil: 'text-[var(--color-chip-prio-bumil-text)]',
+  balita: 'text-[var(--color-chip-prio-balita-text)]',
+  tb: 'text-[var(--color-chip-prio-tb-text)]',
+  stunt: 'text-[var(--color-chip-prio-stunt-text)]',
+  done: 'text-[var(--color-status-done-text)]',
+  process: 'text-[var(--color-status-process-text)]',
+  pending: 'text-[var(--color-status-pending-text)]',
+  belum: 'text-[var(--color-status-belum-text)]',
+  jadwal: 'text-[var(--color-status-jadwal-text)]',
+  tindak: 'text-[var(--color-status-tindak-text)]',
+  on: 'text-[var(--color-status-on-text)]',
+  off: 'text-[var(--color-status-off-text)]',
+  hadir: 'text-[var(--color-status-hadir-text)]',
+  izin: 'text-[var(--color-status-izin-text)]',
+  ok: 'text-[var(--color-badge-ok-text)]',
+}
+
+export const STATUS_DOT_CLASS: Record<PillVariant, string> = {
+  odgj: 'bg-[var(--color-chip-prio-odgj-text)]',
+  bumil: 'bg-[var(--color-chip-prio-bumil-text)]',
+  balita: 'bg-[var(--color-chip-prio-balita-text)]',
+  tb: 'bg-[var(--color-chip-prio-tb-text)]',
+  stunt: 'bg-[var(--color-chip-prio-stunt-text)]',
+  done: 'bg-accent',
+  process: 'bg-warn',
+  pending: 'bg-muted',
+  belum: 'bg-danger',
+  jadwal: 'bg-warn',
+  tindak: 'bg-danger',
+  on: 'bg-accent',
+  off: 'bg-muted',
+  hadir: 'bg-accent',
+  izin: 'bg-warn',
+  ok: 'bg-accent',
+}
+
 export const PILL_STYLES: Record<PillVariant, string> = {
   odgj: 'border-[var(--color-chip-prio-odgj-border)] bg-[var(--color-chip-prio-odgj-bg)] text-[var(--color-chip-prio-odgj-text)]',
   bumil:
@@ -65,17 +103,21 @@ export type ButtonVariant =
 export type ButtonSize = 'md' | 'sm'
 
 export const BUTTON_VARIANT_CLASS: Record<ButtonVariant, string> = {
-  default: 'border-line bg-surface text-ink-2 hover:border-accent',
-  primary: 'border-accent bg-accent text-ink-2 hover:bg-accent-hover',
-  ghost: 'border-accent-border bg-surface text-accent hover:bg-accent-light',
+  default:
+    'border-control bg-surface text-ink hover:border-ink-2 hover:bg-surface-2',
+  primary:
+    'border-accent bg-accent text-on-accent hover:border-accent-hover hover:bg-accent-hover',
+  ghost:
+    'border-control bg-surface text-ink hover:border-accent hover:bg-accent-light hover:text-accent',
   danger:
     'border-[var(--color-danger-border)] bg-surface text-danger hover:bg-[var(--color-danger-soft)]',
-  export: 'border-accent bg-accent text-white hover:bg-accent-hover',
+  export:
+    'border-accent bg-accent text-on-accent hover:border-accent-hover hover:bg-accent-hover',
 }
 
 export const BUTTON_SIZE_CLASS: Record<ButtonSize, string> = {
-  md: 'min-h-10 px-5 py-2.5 text-sm',
-  sm: 'min-h-8 px-3 py-1 text-xs',
+  md: 'min-h-11 px-4 py-2 text-sm',
+  sm: 'min-h-9.5 px-3 py-1.5 text-sm',
 }
 
 /**
@@ -108,7 +150,25 @@ export function pctOf(bagian: number, total: number): number {
  * (`border-line` vs bracket `border-[var(--color-line-2)]`); sekarang padding,
  * bayangan, dan margin jadi milik pemanggil, sedang cangkangnya satu kelas.
  */
-export const CARD_SHELL = 'rounded-[10px] border border-line-2 bg-surface'
+export const CARD_SHELL = 'rounded-[8px] border border-line bg-surface'
+
+/** Rapikan nama wilayah dari huruf kapital penuh (mis. "NGEMPLAKREJO" -> "Ngemplakrejo", "TAMBA'AN" -> "Tamba'an"). */
+export function formatNamaWilayah(nama: string): string {
+  const bersih = nama.trim()
+  if (!bersih) return bersih
+  if (bersih !== bersih.toUpperCase()) return bersih
+  return bersih
+    .toLowerCase()
+    .replace(
+      /(^|[\s-])(\p{L})/gu,
+      (_, sep: string, ch: string) => sep + ch.toUpperCase(),
+    )
+}
+
+/** Format angka bulat dengan pemisah ribuan Indonesia agar mudah dibaca (mis. 6357 -> 6.357). */
+export function formatAngka(n: number): string {
+  return Number.isFinite(n) ? n.toLocaleString('id-ID') : '0'
+}
 
 export function statusVariantFrom(value?: string | null): StatusVariant {
   switch (value) {

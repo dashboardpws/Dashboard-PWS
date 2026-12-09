@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { Check } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { useIsMobile } from '@/hooks/use-media-query'
-import { Stepper as StepperMantine } from '@mantine/core'
 import { DokumentasiPanel } from '@/components/shared/DokumentasiPanel'
 import { SuccessPanel } from '@/components/shared/SuccessPanel'
 import { SectionCard } from '@/components/ui/SectionCard'
 import { Stepper } from '@/components/ui/Stepper'
 import type { Step } from '@/components/ui/Stepper'
-import { FillBar } from '@/components/ui/FillBar'
+import { ProgressBar } from '@/components/ui/ProgressBar'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { ButtonLink, SaveBar } from '@/components/ui'
@@ -26,6 +26,7 @@ import { GenericSection } from './GenericSection'
 import { HistorySection } from './HistorySection'
 import { usePrioritas } from '@/hooks/prioritas/use-prioritas'
 import { useFasilitas } from '@/hooks/faskes/use-fasilitas'
+import { cn } from '@/lib/utils'
 
 interface Props {
   /** Record yang sedang diedit. null/kosong = mode input baru. */
@@ -37,9 +38,6 @@ interface SectionBlock {
   sections: KunjunganRumahSectionTemplate[]
 }
 
-/**
- * Kelompokkan section DB menjadi blok kartu.
- */
 function buildBlocks(
   sections: KunjunganRumahSectionTemplate[],
   sasaranOrder: number,
@@ -114,20 +112,18 @@ export function KunjunganRumahFormScene({ record }: Props) {
   const handleFiles = async (files: File[]) => {
     const { added, skipped } = await addFotos(files)
     if (skipped > 0) {
-      const msg = `${skipped} berkas dilewati — bukan foto, >2 MB, maks. 6 foto, atau total melebihi kuota.`
+      const msg = `${skipped} berkas dilewati (bukan foto, lebih dari 2 MB, atau melebihi batas 6 foto).`
       setFotoErr(added === 0 ? msg : `${added} foto ditambah. ${msg}`)
-      toast(
-        `${skipped} berkas dilewati (bukan foto / >2 MB / maks. 6 foto / kuota penuh).`,
-      )
+      toast(msg)
     } else {
       setFotoErr('')
     }
   }
 
   const steps: Step[] = [
-    { label: 'Data Keluarga & Sasaran', state: stepState[0] ?? 'todo' },
-    { label: 'Form Sasaran', state: stepState[1] ?? 'todo' },
-    { label: 'Hasil & Tindak', state: stepState[2] ?? 'todo' },
+    { label: 'Data Keluarga', state: stepState[0] ?? 'todo' },
+    { label: 'Pemeriksaan Sasaran', state: stepState[1] ?? 'todo' },
+    { label: 'Hasil & Tindak Lanjut', state: stepState[2] ?? 'todo' },
   ]
 
   const onSubmit = () => {
@@ -160,14 +156,12 @@ export function KunjunganRumahFormScene({ record }: Props) {
   const handleDelete = (id: string) => {
     if (
       typeof window !== 'undefined' &&
-      !window.confirm(
-        'Hapus kunjungan rumah ini dari database? Tindakan tidak bisa dibatalkan.',
-      )
+      !window.confirm('Hapus catatan kunjungan rumah ini?')
     )
       return
     void removeRecord(id)
       .then(() => {
-        toast('Kunjungan rumah dihapus dari database.')
+        toast('Catatan kunjungan rumah dihapus.')
         if (editMode && id === record?.id) goCreate()
       })
       .catch(() => toast('Gagal menghapus. Coba lagi.'))
@@ -185,18 +179,15 @@ export function KunjunganRumahFormScene({ record }: Props) {
     blocks.slice(sasaranIndex + 1),
   ]
   const mobileStageTitles = [
-    'Data keluarga',
-    'Pemeriksaan sasaran',
-    'Hasil dan tindak lanjut',
-    'Dokumentasi dan simpan',
+    'Data Keluarga',
+    'Pemeriksaan Sasaran',
+    'Hasil & Tindak Lanjut',
+    'Foto & Simpan',
   ]
 
-  // Blok berubah tiap render, tapi efek gulir hanya boleh jalan saat submit gagal.
   const blokRef = useRef({ blocks, sasaranIndex })
   blokRef.current = { blocks, sasaranIndex }
 
-  // Setelah Simpan ditolak, bawa kader ke field wajib pertama yang terlewat.
-  // Kunci `invalid` sudah berurutan mengikuti form, jadi cukup ambil yang pertama.
   const kunciInvalidPertama = Object.keys(state.invalid)[0]
   useEffect(() => {
     if (!kunciInvalidPertama || typeof document === 'undefined') return
@@ -226,13 +217,10 @@ export function KunjunganRumahFormScene({ record }: Props) {
         tahap = indeks < indeksSasaran ? 0 : indeks === indeksSasaran ? 1 : 2
     }
 
-    // Di HP, stage lain tidak dirender — pindah dulu sebelum menggulir.
     if (isMobile && tahap !== mobileStep) {
       setMobileStep(tahap)
       return
     }
-    // FormField menandai field invalid lewat aria-invalid. Lebih aman daripada
-    // menebak id error yang bisa ganda antar beberapa baris sasaran.
     const sasaran =
       document.querySelector<HTMLElement>('[aria-invalid="true"]') ??
       document.getElementById(`kr-tahap-${tahap}`)
@@ -255,48 +243,67 @@ export function KunjunganRumahFormScene({ record }: Props) {
     <AppShell>
       <div data-tour="kunjungan-rumah-header">
         <PageHeader
-          title={editMode ? 'Edit Kunjungan Rumah' : 'Kunjungan Rumah'}
+          title={editMode ? 'Ubah Kunjungan Rumah' : 'Kunjungan Rumah'}
+          actions={
+            !isMobile ? (
+              <span className="num text-sm font-medium text-muted">
+                Kelengkapan:{' '}
+                <strong className="font-semibold text-ink-strong">
+                  {fillPercent}%
+                </strong>
+              </span>
+            ) : undefined
+          }
         />
-        {!isMobile ? <Stepper steps={steps} /> : null}
-        {!isMobile ? <FillBar pct={fillPercent} /> : null}
+        {!isMobile ? (
+          <>
+            <Stepper steps={steps} />
+            <ProgressBar value={fillPercent} size="sm" className="mt-3" />
+          </>
+        ) : null}
       </div>
 
+      {/* Penunjuk langkah HP menyatu: kontras tinggi dan mudah ditekan */}
       {isMobile ? (
-        <div className="relative mt-3.5 rounded-xl border border-line bg-surface p-3.5">
-          {/* Garis Progress Custom di Antara Step */}
-          <div className="absolute left-8 right-10 top-7.75 h-0.5 bg-line-2">
-            <div
-              className="h-full bg-accent transition-all duration-300"
-              style={{
-                width: `${(mobileStep / (mobileStageTitles.length - 1)) * 100}%`,
-              }}
-            />
+        <div className="mt-4 rounded-[8px] border border-line bg-surface p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="num text-xs font-medium text-muted">
+              Langkah {mobileStep + 1} dari {mobileStageTitles.length}
+            </span>
+            <span className="num text-xs font-semibold text-[var(--color-accent-ink)]">
+              {fillPercent}% terisi
+            </span>
           </div>
-
-          <StepperMantine
-            active={mobileStep}
-            onStepClick={setMobileStep}
-            size="xs"
-            color="var(--color-accent)"
-            allowNextStepsSelect={false}
-            labelPosition="bottom"
-            classNames={{
-              root: 'relative z-10',
-              steps: 'flex-nowrap! justify-between',
-              stepLabel: 'hidden',
-              stepDescription:
-                'text-[9px]! font-medium text-muted mt-1 text-center',
-              separator: 'opacity-0', // Sembunyikan separator asli Mantine
-            }}
-          >
-            {mobileStageTitles.map((title, index) => (
-              <StepperMantine.Step
-                key={title}
-                label={`Langkah ${index + 1}`}
-                description={title}
-              />
-            ))}
-          </StepperMantine>
+          <div className="mt-1 text-base font-semibold text-ink-strong">
+            {mobileStageTitles[mobileStep]}
+          </div>
+          <div className="mt-3 grid grid-cols-4 divide-x divide-line overflow-hidden rounded-[6px] border border-control bg-surface">
+            {mobileStageTitles.map((title, index) => {
+              const aktif = index === mobileStep
+              const selesai = index < mobileStep
+              return (
+                <button
+                  key={title}
+                  type="button"
+                  onClick={() => pindahTahap(index)}
+                  aria-label={`Langkah ${index + 1}: ${title}`}
+                  aria-current={aktif ? 'step' : undefined}
+                  className={cn(
+                    'flex min-h-10 cursor-pointer items-center justify-center gap-1 text-sm font-semibold transition-colors duration-180',
+                    aktif && 'bg-accent text-on-accent',
+                    selesai && 'bg-accent-light text-[var(--color-accent-ink)]',
+                    !aktif && !selesai && 'bg-surface text-muted',
+                  )}
+                >
+                  {selesai ? (
+                    <Check size={15} strokeWidth={2.5} aria-hidden="true" />
+                  ) : (
+                    <span className="num">{index + 1}</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
         </div>
       ) : null}
 
@@ -316,11 +323,7 @@ export function KunjunganRumahFormScene({ record }: Props) {
 
           if (block.key === 'data-keluarga') {
             return (
-              <SectionCard
-                key={block.key}
-                title="1. Data Keluarga & Anggota"
-                sub="Informasi tempat, KK, anggota keluarga, pilih sasaran tiap anggota, dan sanitasi/lingkungan rumah."
-              >
+              <SectionCard key={block.key} title="1. Data Keluarga & Anggota">
                 {block.sections.map((section) => {
                   if (section.kind === 'keluarga')
                     return (
@@ -359,12 +362,10 @@ export function KunjunganRumahFormScene({ record }: Props) {
             return (
               <SectionCard
                 key={block.key}
-                title="2. Form Sasaran"
-                sub="Isi identitas, hasil pemeriksaan, kondisi teramati, dan tanda bahaya sesuai Definisi Operasional."
+                title="2. Pemeriksaan Sasaran"
                 actions={
-                  <span className="text-xs text-muted">
-                    {state.penilaian.length} penilaian · {bahaCount} tanda
-                    bahaya dicentang
+                  <span className="num text-sm font-medium text-muted">
+                    {state.penilaian.length} sasaran · {bahaCount} tanda bahaya
                   </span>
                 }
               >
@@ -381,11 +382,7 @@ export function KunjunganRumahFormScene({ record }: Props) {
 
           if (block.key === 'hasil') {
             return (
-              <SectionCard
-                key={block.key}
-                title="3. Hasil, Prioritas & Tindak Lanjut"
-                sub="Label prioritas program, masalah ditemukan, hasil kunjungan rumah, dan tanda tangan kader."
-              >
+              <SectionCard key={block.key} title="3. Hasil & Tindak Lanjut">
                 {block.sections.map((section) =>
                   section.kind === 'masalah' ? (
                     <MasalahSection
@@ -413,7 +410,7 @@ export function KunjunganRumahFormScene({ record }: Props) {
             <SectionCard
               key={block.key}
               title={section.label || section.name}
-              sub={section.description ?? 'Bagian tambahan dari definisi form.'}
+              sub={section.description || undefined}
             >
               <GenericSection
                 section={section}
@@ -434,8 +431,8 @@ export function KunjunganRumahFormScene({ record }: Props) {
         <>
           <div id="kr-tahap-3">
             <SectionCard
-              title="4. Dokumentasi Kegiatan"
-              sub="Foto dokumentasi kunjungan rumah — opsional, maks. 6 foto."
+              title="4. Foto Dokumentasi"
+              sub="Opsional, maks. 6 foto."
             >
               <DokumentasiPanel
                 fotos={state.fotos.map((f) => ({
@@ -445,15 +442,15 @@ export function KunjunganRumahFormScene({ record }: Props) {
                 onAddFiles={(files) => void handleFiles(files)}
                 onSetCaption={setFotoCaption}
                 onRemoveFoto={removeFoto}
-                title={`Dokumentasi Kunjungan Rumah (${state.fotos.length}/6)`}
+                title={`Foto (${state.fotos.length}/6)`}
               />
               {fotoUploading ? (
-                <span className="mt-2 block text-[11px] font-semibold text-muted">
+                <span className="mt-2 block text-sm font-medium text-muted">
                   Mengompres foto…
                 </span>
               ) : null}
               {fotoErr ? (
-                <span className="mt-2 block text-[11px] font-semibold text-danger">
+                <span className="mt-2 block text-sm font-medium text-danger">
                   {fotoErr}
                 </span>
               ) : null}
@@ -461,32 +458,26 @@ export function KunjunganRumahFormScene({ record }: Props) {
           </div>
 
           {!isMobile ? (
-            <SectionCard
-              title="Simpan"
-              actions={
-                <SaveBar
-                  onReset={handleReset}
-                  onSubmit={onSubmit}
-                  disabled={fotoUploading || saving}
-                  loading={saving}
-                  submitLabel={saving ? 'Menyimpan…' : 'Simpan kunjungan rumah'}
-                />
-              }
-            >
-              <span className="text-xs text-muted">
-                Pastikan seluruh isian wajib bercentang hijau sebelum menyimpan.
-              </span>
-            </SectionCard>
+            <div className="mt-6 rounded-[8px] border border-line bg-surface p-4">
+              <SaveBar
+                onReset={handleReset}
+                onSubmit={onSubmit}
+                disabled={fotoUploading || saving}
+                loading={saving}
+                submitLabel={saving ? 'Menyimpan...' : 'Simpan Kunjungan Rumah'}
+              />
+            </div>
           ) : null}
         </>
       ) : null}
 
+      {/* Navigasi langkah khusus HP: solid tanpa kaca buram, selalu mudah dijangkau jempol */}
       {isMobile ? (
-        <div className="sticky bottom-20 z-10 mt-4 flex gap-2 border-t border-line bg-canvas/95 py-3 backdrop-blur">
+        <div className="sticky bottom-16 z-10 -mx-4 mt-5 flex gap-2.5 border-t border-line bg-surface px-4 py-3">
           {mobileStep > 0 ? (
             <Button
               variant="default"
-              className="flex-1 text-sm!"
+              className="flex-1"
               onClick={() => pindahTahap(mobileStep - 1)}
             >
               Kembali
@@ -495,7 +486,7 @@ export function KunjunganRumahFormScene({ record }: Props) {
           {mobileStep < 3 ? (
             <Button
               variant="primary"
-              className="ml-auto flex-1 text-sm!"
+              className="ml-auto flex-1"
               onClick={() => pindahTahap(mobileStep + 1)}
             >
               Lanjut
@@ -504,7 +495,7 @@ export function KunjunganRumahFormScene({ record }: Props) {
             <>
               <Button
                 variant="default"
-                className="flex-1 text-sm!"
+                className="flex-1"
                 onClick={handleReset}
                 disabled={fotoUploading || saving}
               >
@@ -512,7 +503,7 @@ export function KunjunganRumahFormScene({ record }: Props) {
               </Button>
               <Button
                 variant="primary"
-                className="flex-1 text-sm!"
+                className="flex-1"
                 onClick={onSubmit}
                 disabled={fotoUploading || saving}
                 loading={saving}
@@ -526,13 +517,13 @@ export function KunjunganRumahFormScene({ record }: Props) {
 
       {saved ? (
         <SuccessPanel
-          title={`Kunjungan rumah ${saved.info.namaKK || 'keluarga'} tersimpan.`}
-          message={`${saved.penilaian.length} penilaian sasaran · ${saved.masalah.length} masalah tercatat. Kader dapat melanjutkan ke keluarga berikutnya.`}
+          title={`Kunjungan ${saved.info.namaKK || 'keluarga'} tersimpan.`}
+          message={`${saved.penilaian.length} pemeriksaan sasaran · ${saved.masalah.length} masalah tercatat.`}
         >
-          <Button className="text-sm!" variant="primary" onClick={handleNext}>
-            Isi keluarga berikutnya
+          <Button variant="primary" onClick={handleNext}>
+            Catat keluarga berikutnya
           </Button>
-          <ButtonLink className="text-sm!" to="/sasaran" variant="primary">
+          <ButtonLink to="/sasaran" variant="default">
             Lihat Data Sasaran
           </ButtonLink>
         </SuccessPanel>
@@ -540,11 +531,7 @@ export function KunjunganRumahFormScene({ record }: Props) {
 
       <SectionCard
         title="Riwayat Kunjungan Rumah"
-        sub={
-          recordsLoading
-            ? 'Memuat dari database…'
-            : (recordsError ?? 'Data tersimpan di database.')
-        }
+        sub={recordsLoading ? 'Memuat riwayat…' : (recordsError ?? undefined)}
       >
         <HistorySection
           records={records}

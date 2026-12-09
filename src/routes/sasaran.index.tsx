@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { RotateCcw } from 'lucide-react'
+import { Download, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getSasaranList } from '@/lib/api/server-fns'
 import type { SasaranListResult, SasaranListRow } from '@/lib/api/server-fns'
@@ -10,14 +10,17 @@ import {
 } from '@/lib/sasaran/cache-daftar'
 import { requireAuth } from '@/lib/auth/auth'
 import { PAGE_SIZE } from '@/lib/constants'
-import { downloadCsv, fmtDate } from '@/lib/utils'
-import { DataTable, FilterCard } from '@/components/shared'
+import {
+  downloadCsv,
+  fmtDate,
+  formatAngka,
+  formatNamaWilayah,
+} from '@/lib/utils'
+import { DataTable } from '@/components/shared'
 import { MobileRow, Td, Tr } from '@/components/shared/DataTable'
 import {
   KelurahanSelect,
   PageHeader,
-  SectionCard,
-  Toolbar,
   Button,
   Input,
   Select,
@@ -27,15 +30,14 @@ import {
 const DEBOUNCE_MS = 500
 const CACHE_VALID_MS = 5 * 60 * 1000
 
-/**
- * Chip "butuh update" di samping nama sasaran. Markupnya ada di dua bentuk
- * baris (tabel dan mobile) dengan satu kelas yang sama; salinan kembar itu
- * yang paling mudah saling menarik ketika chip diubah.
- */
 function TandaPerluUpdate() {
   return (
-    <span className="inline-block rounded bg-warn/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-warn">
-      butuh update
+    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-warn">
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn"
+      />
+      <span>Perlu update NIK</span>
     </span>
   )
 }
@@ -64,16 +66,11 @@ function Sasaran() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
 
-  // Filter di URL: `q` (dan page) dibawa sebagai search param supaya halaman
-  // hasil filter bisa dibagikan/di-refresh. Ganti filter apa pun otomatis
-  // kembali ke halaman 1.
   const q = search.q ?? ''
   const status = search.status ?? 'all'
   const kel = search.kel ?? 'all'
   const pageIn = search.page ?? 1
 
-  // Debounce pencarian: ketik cepat tidak mengirim request per karakter.
-  // Nilai input ditunda 500ms di local state, baru disinkronkan ke URL.
   const [queryDraft, setQueryDraft] = useState(q)
   useEffect(() => setQueryDraft(q), [q])
   useEffect(() => {
@@ -98,14 +95,13 @@ function Sasaran() {
     })
   }
 
+  const adaFilter = q !== '' || status !== 'all' || kel !== 'all'
+
   const reset = () => {
     setQueryDraft('')
     setFilter({ q: '', status: 'all', kel: 'all', page: 1 })
   }
 
-  // Cache IndexedDB menyajikan hasil yang sudah pernah dimuat seketika setelah
-  // refresh. Cache segar dipakai tanpa request; cache lama tampil dulu lalu
-  // diperbarui di belakang layar agar perubahan data tetap masuk.
   const kunciCache = JSON.stringify([q, status, kel, pageIn])
   const [data, setData] = useState<SasaranListResult>({
     rows: [] as SasaranListRow[],
@@ -116,6 +112,7 @@ function Sasaran() {
   const [cacheReset, setCacheReset] = useState(0)
   const cacheResetTerakhir = useRef(0)
   const versiPermintaan = useRef(0)
+
   useEffect(() => {
     const idPermintaan = ++versiPermintaan.current
     const masihAktif = () => versiPermintaan.current === idPermintaan
@@ -162,17 +159,16 @@ function Sasaran() {
       if (masihAktif()) versiPermintaan.current++
     }
   }, [kunciCache, q, status, kel, pageIn, cacheReset])
+
   const rows = data.rows
   const total = data.total
+  const maxPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const page = Math.min(pageIn, maxPage)
 
   const resetCache = async () => {
     await hapusCacheDaftarSasaran()
     setCacheReset((versi) => versi + 1)
   }
-
-  const doneCount = rows.filter((r) => r.status === 'Sudah').length
-  const maxPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const page = Math.min(pageIn, maxPage)
 
   const exportAllCsv = async () => {
     const all = await getSasaranList({
@@ -189,7 +185,7 @@ function Sasaran() {
     ]
     const csvRows = all.rows.map((r, i) => [
       i + 1,
-      r.tgl ?? '—',
+      r.tgl ?? '-',
       r.nama,
       r.nik,
       r.kelurahan,
@@ -203,167 +199,177 @@ function Sasaran() {
     <>
       <PageHeader
         title="Data Sasaran"
-        description="Daftar warga dari database beserta status kunjungan rumahnya."
+        actions={
+          <div className="flex flex-wrap items-center gap-2 max-md:grid max-md:w-full max-md:grid-cols-2">
+            <Button size="sm" variant="default" onClick={resetCache}>
+              <RotateCcw size={15} aria-hidden="true" />
+              <span>Muat ulang</span>
+            </Button>
+            <Button size="sm" variant="primary" onClick={exportAllCsv}>
+              <Download size={15} aria-hidden="true" />
+              <span>Unduh CSV</span>
+            </Button>
+          </div>
+        }
       />
 
-      <div data-tour="sasaran-filter">
-        <FilterCard
-          title="Saring Data"
-          sub="Temukan sasaran tertentu dengan cepat."
+      {/* Satu baris filter langsung di atas daftar supaya baris pertama warga
+          langsung terlihat di paruh atas layar HP */}
+      <div
+        className="mt-6 flex flex-wrap items-center gap-2.5 max-md:grid max-md:grid-cols-2"
+        data-tour="sasaran-filter"
+      >
+        <Input
+          value={queryDraft}
+          onChange={(e) => setQueryDraft(e.target.value)}
+          placeholder="Cari nama atau NIK..."
+          aria-label="Cari sasaran"
+          className="max-w-72 flex-1 max-md:col-span-2 max-md:max-w-none"
+        />
+        <Select
+          value={status}
+          onChange={(e) => setFilter({ status: e.target.value })}
+          aria-label="Filter status"
+          className="max-w-44 max-md:max-w-none"
         >
-          <Toolbar>
-            <Input
-              value={queryDraft}
-              onChange={(e) => setQueryDraft(e.target.value)}
-              placeholder="Cari nama atau NIK…"
-              aria-label="Cari sasaran"
-              className="max-w-60 max-md:max-w-none"
-            />
-            <Select
-              value={status}
-              onChange={(e) => setFilter({ status: e.target.value })}
-              aria-label="Filter status"
-              className="max-w-45 max-md:max-w-none"
-            >
-              <option value="all">Semua status</option>
-              <option>Sudah</option>
-              <option>Belum</option>
-            </Select>
-            <KelurahanSelect
-              value={kel}
-              onChange={(k) => setFilter({ kel: k })}
-              className="max-w-45 max-md:max-w-none"
-            />
-          </Toolbar>
-        </FilterCard>
+          <option value="all">Semua status</option>
+          <option>Sudah</option>
+          <option>Belum</option>
+        </Select>
+        <KelurahanSelect
+          value={kel}
+          onChange={(k) => setFilter({ kel: k })}
+          className="max-w-48 max-md:max-w-none"
+        />
+        {adaFilter ? (
+          <Button
+            size="sm"
+            variant="default"
+            onClick={reset}
+            className="max-md:col-span-2"
+          >
+            Reset filter
+          </Button>
+        ) : null}
+        <span className="num ml-auto text-sm font-medium text-muted max-md:col-span-2 max-md:ml-0">
+          {formatAngka(total)} warga
+        </span>
       </div>
 
-      <SectionCard
-        title="Data Sasaran"
-        actions={
-          <Toolbar className="ml-auto">
-            <span className="text-xs text-muted">
-              {total} sasaran · {doneCount} Sudah pada halaman ini
-            </span>
-            <Button size="sm" onClick={reset}>
-              Reset
-            </Button>
-            <Button size="sm" variant="export" onClick={exportAllCsv}>
-              Export Semua
-            </Button>
-            <Button size="sm" variant="ghost" onClick={resetCache}>
-              <RotateCcw size={14} />
-            </Button>
-          </Toolbar>
-        }
-      >
-        {error && rows.length === 0 ? (
-          <p className="px-1 py-6 text-center text-sm text-danger">{error}</p>
-        ) : loading ? (
-          <p className="px-1 py-6 text-center text-sm text-muted">
-            Memuat data sasaran…
-          </p>
-        ) : rows.length === 0 ? (
-          <p className="px-1 py-6 text-center text-sm text-muted">
-            Tidak ada sasaran di database untuk filter ini.
-          </p>
-        ) : (
-          <DataTable
-            columns={[
-              { key: 'sasaran', label: 'Sasaran' },
-              { key: 'wilayah', label: 'Kelurahan' },
-              { key: 'kunjunganRumah', label: 'Kunjungan Rumah' },
-              { key: 'status', label: 'Status' },
-              { key: 'tgl', label: 'Terakhir', sortable: true },
-              { key: 'aksi', label: 'Aksi' },
-            ]}
-            rows={rows}
-            renderRow={(row) => (
+      {error && rows.length === 0 ? (
+        <div className="mt-5 rounded-[8px] border border-danger-border bg-danger-soft p-5 text-center text-sm text-danger">
+          {error}
+        </div>
+      ) : loading ? (
+        <div className="mt-5 rounded-[8px] border border-line bg-surface p-8 text-center text-sm text-muted">
+          Memuat data warga...
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="mt-5 rounded-[8px] border border-dashed border-control bg-surface p-8 text-center text-sm text-muted">
+          Tidak ada warga yang cocok dengan pencarian ini.
+        </div>
+      ) : (
+        <DataTable
+          columns={[
+            { key: 'sasaran', label: 'Nama warga' },
+            { key: 'wilayah', label: 'Kelurahan' },
+            { key: 'kunjunganRumah', label: 'Kunjungan', align: 'right' },
+            { key: 'status', label: 'Status' },
+            { key: 'tgl', label: 'Terakhir dikunjungi', sortable: true },
+            { key: 'aksi', label: '', align: 'right' },
+          ]}
+          rows={rows}
+          renderRow={(row) => {
+            const nama = row.nama.trim() || 'Tanpa nama'
+            const namaKel = formatNamaWilayah(row.kelurahan)
+            return (
               <Tr key={row.rawId}>
                 <Td>
-                  <Link
-                    to="/sasaran/$ref"
-                    params={{ ref: row.ref }}
-                    className="font-semibold text-accent hover:text-accent-hover"
-                  >
-                    {row.nama}
-                  </Link>
-                  {row.needsUpdate ? (
-                    <span className="ml-1.5">
-                      <TandaPerluUpdate />
-                    </span>
-                  ) : null}
-                  <div className="text-[11px] text-muted">NIK {row.nik}</div>
-                </Td>
-                <Td>
-                  <div className="font-semibold text-ink">
-                    Kel. {row.kelurahan}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Link
+                      to="/sasaran/$ref"
+                      params={{ ref: row.ref }}
+                      className="text-sm font-semibold text-[var(--color-accent-ink)] hover:underline"
+                    >
+                      {nama}
+                    </Link>
+                    {row.needsUpdate ? <TandaPerluUpdate /> : null}
+                  </div>
+                  <div className="num mt-0.5 text-xs text-muted">
+                    NIK {row.nik}
                   </div>
                 </Td>
-                <Td className="text-muted">{row.kunjunganRumah}×</Td>
+                <Td className="font-medium text-ink">Kel. {namaKel}</Td>
+                <Td className="num text-right text-ink">
+                  {formatAngka(row.kunjunganRumah)}×
+                </Td>
                 <Td>
                   <StatusBadge value={row.status} />
                 </Td>
-                <Td className="whitespace-nowrap">
-                  {row.tgl ? fmtDate(row.tgl) : '—'}
+                <Td className="num whitespace-nowrap text-muted">
+                  {row.tgl ? fmtDate(row.tgl) : '-'}
                 </Td>
-                <Td>
+                <Td className="text-right">
                   <Link
                     to="/sasaran/$ref"
                     params={{ ref: row.ref }}
-                    className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-bold text-ink hover:border-accent"
+                    className="inline-flex min-h-9 items-center rounded-[6px] border border-control bg-surface px-3 text-sm font-medium text-ink transition-colors duration-180 hover:border-accent hover:text-[var(--color-accent-ink)]"
                   >
                     Detail
                   </Link>
                 </Td>
               </Tr>
-            )}
-            renderMobileRow={(row) => (
+            )
+          }}
+          renderMobileRow={(row) => {
+            const nama = row.nama.trim() || 'Tanpa nama'
+            const namaKel = formatNamaWilayah(row.kelurahan)
+            return (
               <MobileRow key={row.rawId}>
                 <div className="flex items-start justify-between gap-2">
-                  <Link
-                    to="/sasaran/$ref"
-                    params={{ ref: row.ref }}
-                    className="font-semibold text-accent hover:text-accent-hover"
-                  >
-                    {row.nama}
-                  </Link>
+                  <div className="min-w-0">
+                    <Link
+                      to="/sasaran/$ref"
+                      params={{ ref: row.ref }}
+                      className="text-sm font-semibold text-[var(--color-accent-ink)] hover:underline"
+                    >
+                      {nama}
+                    </Link>
+                    <div className="num mt-0.5 text-xs text-muted">
+                      NIK {row.nik}
+                    </div>
+                  </div>
                   <StatusBadge value={row.status} />
                 </div>
-                <div className="text-[11px] text-muted">NIK {row.nik}</div>
                 {row.needsUpdate ? (
-                  <div className="mt-1">
+                  <div className="mt-1.5">
                     <TandaPerluUpdate />
                   </div>
                 ) : null}
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-muted">
-                    Kel. {row.kelurahan} · {row.kunjunganRumah}× kunjungan rumah
-                  </span>
-                </div>
-                <div className="mt-1.5 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-muted">
-                    {row.tgl ? fmtDate(row.tgl) : 'Belum dikunjungi'}
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <span className="num text-xs text-muted">
+                    Kel. {namaKel} · {formatAngka(row.kunjunganRumah)}×{' '}
+                    {row.tgl ? `· ${fmtDate(row.tgl)}` : ''}
                   </span>
                   <Link
                     to="/sasaran/$ref"
                     params={{ ref: row.ref }}
-                    className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-bold text-ink hover:border-accent"
+                    className="inline-flex min-h-10 shrink-0 items-center rounded-[6px] border border-control bg-surface px-3.5 text-sm font-semibold text-ink transition-colors duration-180 hover:border-accent hover:text-[var(--color-accent-ink)]"
                   >
                     Detail
                   </Link>
                 </div>
               </MobileRow>
-            )}
-            info={`Hal ${page} · ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, total)} dari ${total}`}
-            page={page}
-            canPrev={page > 1}
-            canNext={page < maxPage}
-            onPrev={() => setFilter({ page: page - 1 })}
-            onNext={() => setFilter({ page: page + 1 })}
-          />
-        )}
-      </SectionCard>
+            )
+          }}
+          info={`Hal. ${page} · ${formatAngka((page - 1) * PAGE_SIZE + 1)}-${formatAngka(Math.min(page * PAGE_SIZE, total))} dari ${formatAngka(total)}`}
+          page={page}
+          canPrev={page > 1}
+          canNext={page < maxPage}
+          onPrev={() => setFilter({ page: page - 1 })}
+          onNext={() => setFilter({ page: page + 1 })}
+        />
+      )}
     </>
   )
 }

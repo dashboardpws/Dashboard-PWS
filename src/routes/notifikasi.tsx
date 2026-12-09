@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createFileRoute, useLocation } from '@tanstack/react-router'
+import { Skeleton } from '@mantine/core'
 
 import { AppShell } from '@/components/layout'
-import { PageHeader, SectionCard, StatCard, Select } from '@/components/ui'
+import {
+  PageHeader,
+  SectionCard,
+  StatCard,
+  Select,
+  Button,
+} from '@/components/ui'
 import { requireAuth } from '@/lib/auth/auth'
-import { fmtDate } from '@/lib/utils'
+import { fmtDate, formatNamaWilayah } from '@/lib/utils'
 import { computePeriod, filterJadwalTerlambat } from '@/lib/dashboard/warning'
 import { WARNING_CONFIG } from '@/lib/dashboard/warning.config'
 import {
@@ -23,18 +30,6 @@ export const Route = createFileRoute('/notifikasi')({
   component: Notifikasi,
 })
 
-/**
- * Halaman notifikasi — pengganti pesan WhatsApp.
- *
- * Isinya persis warning yang sama dengan kartu "Perlu Perhatian" di dashboard,
- * dibuild dari sumber yang sama (`buildWarnings`), dengan tambahan dua filter
- * yang tidak ada di dashboard: jenis warning dan tingkat keseriusan.
- *
- * Halaman ini sengaja TIDAK punya status "sudah dibaca". Sesi di aplikasi ini
- * masih milik satu profil admin hardcoded (`SESSION_PROFILE` di `constants.ts`),
- * jadi menandai "sudah dibaca" tidak akan pernah terlihat orang lain. Badge di
- * lonceng karena itu menghitung warning aktif, bukan belum dibaca.
- */
 function Notifikasi() {
   const [severity, setSeverity] = useState(FILTER_SEMUA)
   const [type, setType] = useState(FILTER_SEMUA)
@@ -44,13 +39,9 @@ function Notifikasi() {
   const { data, warnings, regions, ringkasan, loading, error, reload } =
     useNotifikasi(filter)
 
-  // Periode hanya untuk keterangan; objek stabil supaya tidak recompute tiap render.
   const period = useMemo(() => computePeriod(), [])
-
   const location = useLocation()
 
-  // Sumber daftar sama dengan sumber warning agregat. Filter wilayah ikut
-  // diterapkan supaya jumlah baris tidak berbeda dengan angka di warning.
   const jadwalTerlewat = useMemo(
     () =>
       filterJadwalTerlambat(data.jadwal, {
@@ -59,16 +50,12 @@ function Notifikasi() {
     [data.jadwal, region],
   )
 
-  // Filter jenis/severity hanya menyaring warning. Section jadwal ikut
-  // disembunyikan saat filter sedang tidak mencakup jadwal terlambat.
   const tampilkanJadwal =
     (type === FILTER_SEMUA || type === 'jadwal_terlambat') &&
     (severity === FILTER_SEMUA ||
       severity === WARNING_CONFIG.jadwalTerlambat.severity) &&
     jadwalTerlewat.length > 0
 
-  // Hash dari warning baru bisa digulir setelah data selesai dimuat, karena
-  // section-nya belum ada saat navigasi pertama kali diproses.
   useEffect(() => {
     if (location.hash !== 'jadwal-terlewat') return
     if (loading || !tampilkanJadwal) return
@@ -88,69 +75,78 @@ function Notifikasi() {
     setRegion(FILTER_SEMUA)
   }
 
-  // Safe fallback agar tidak crash saat loading/error jika `data` belum tersedia
   const totalWarga = data.ringkasan.warga
-  const totalKunjungan = data.ringkasan.kunjungan
 
   return (
     <AppShell>
-      <PageHeader title="Notifikasi" />
-      <p className="mt-1 text-xs text-muted">
-        Periode {fmtDate(period.startDate)} - {fmtDate(period.endDate)} ·{' '}
-        {period.daysRemaining} hari tersisa
-      </p>
+      <PageHeader
+        title="Notifikasi"
+        description={`Periode ${fmtDate(period.startDate)} s.d. ${fmtDate(period.endDate)} · Sisa ${period.daysRemaining} hari`}
+      />
 
-      {/* Metric Cards */}
+      {/* Ringkasan satu strip terbagi garis tipis */}
       <div
-        className="mt-4 grid grid-cols-3 gap-3 max-md:grid-cols-2"
+        className="mt-6 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0"
         data-tour="notifikasi-ringkasan"
       >
         <StatCard
+          flush
           caption="Notifikasi aktif"
-          value={loading ? '...' : ringkasan.total}
-          sub="dihitung ulang tiap halaman dibuka"
+          value={
+            loading ? (
+              <Skeleton height={32} width={56} radius="sm" />
+            ) : (
+              ringkasan.total
+            )
+          }
+          className="max-md:border-b max-md:border-r max-md:border-line"
         />
         <StatCard
-          caption="Perlu tindakan segera"
-          value={loading ? '...' : ringkasan.kritis}
-          sub="severity kritis"
+          flush
+          caption="Segera ditangani"
+          value={
+            loading ? (
+              <Skeleton height={32} width={56} radius="sm" />
+            ) : (
+              ringkasan.kritis
+            )
+          }
+          valueClassName={ringkasan.kritis > 0 ? 'text-danger' : undefined}
+          className="max-md:border-b max-md:border-line"
         />
         <StatCard
+          flush
           caption="Warga terpantau"
-          value={loading ? '...' : totalWarga}
-          sub={`${loading ? '...' : totalKunjungan} record kunjungan`}
+          value={
+            loading ? (
+              <Skeleton height={32} width={72} radius="sm" />
+            ) : (
+              totalWarga
+            )
+          }
+          className="max-md:col-span-2"
         />
       </div>
 
-      {/* Daftar record penyebab warning jadwal; warning tetap agregat di bawah. */}
       {tampilkanJadwal ? (
         <div id="jadwal-terlewat" className="scroll-mt-4">
           <SectionCard
-            className="mt-4"
-            title="Jadwal kunjungan terlewat"
-            sub={`${jadwalTerlewat.length} isian perlu diperbarui.`}
+            title={`Jadwal Kunjungan Terlewat (${jadwalTerlewat.length})`}
           >
             <JadwalTerlewatList items={jadwalTerlewat} />
           </SectionCard>
         </div>
       ) : null}
 
-      {/* Main Section */}
       <SectionCard
-        className="mt-6"
-        title="Daftar notifikasi"
-        sub={
-          loading
-            ? 'Memuat data...'
-            : `${warnings.length} notifikasi ditampilkan dari ${ringkasan.total} aktif.`
-        }
+        title="Daftar Notifikasi"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-md:grid max-md:w-full max-md:grid-cols-2">
             <Select
               value={severity}
               onChange={(e) => setSeverity(e.target.value)}
               aria-label="Filter tingkat keseriusan"
-              className="w-auto! py-1.5 text-[12px]!"
+              className="min-h-10! w-auto! py-1.5! text-sm! max-md:w-full!"
             >
               <option value={FILTER_SEMUA}>Semua tingkat</option>
               {SEVERITY_URUTAN.map((s) => (
@@ -164,7 +160,7 @@ function Notifikasi() {
               value={type}
               onChange={(e) => setType(e.target.value)}
               aria-label="Filter jenis notifikasi"
-              className="w-auto! py-1.5 text-[12px]!"
+              className="min-h-10! w-auto! py-1.5! text-sm! max-md:w-full!"
             >
               <option value={FILTER_SEMUA}>Semua jenis</option>
               {Object.entries(WARNING_TYPE_LABEL).map(([value, label]) => (
@@ -177,39 +173,42 @@ function Notifikasi() {
             <Select
               value={region}
               onChange={(e) => setRegion(e.target.value)}
-              aria-label="Filter wilayah"
-              className="w-auto! py-1.5 text-[12px]!"
+              aria-label="Filter kelurahan"
+              className="min-h-10! w-auto! py-1.5! text-sm! max-md:col-span-2 max-md:w-full!"
             >
-              <option value={FILTER_SEMUA}>Semua wilayah</option>
+              <option value={FILTER_SEMUA}>Semua kelurahan</option>
               {regions.map((r) => (
                 <option key={r} value={r}>
-                  {r}
+                  Kel. {formatNamaWilayah(r)}
                 </option>
               ))}
             </Select>
 
-            {adaFilter && (
-              <button
-                type="button"
-                onClick={handleResetFilter}
-                className="cursor-pointer text-xs font-medium text-muted hover:text-foreground"
-              >
+            {adaFilter ? (
+              <Button size="sm" variant="default" onClick={handleResetFilter}>
                 Reset
-              </button>
-            )}
+              </Button>
+            ) : null}
           </div>
         }
       >
         {error ? (
-          <div className="rounded-[10px] border border-danger-border bg-danger-bg p-3 text-[13px] text-danger">
+          <div className="rounded-[8px] border border-danger-border bg-danger-soft p-4 text-sm text-danger">
             <p>{error}</p>
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="danger"
               onClick={() => void reload()}
-              className="mt-2 cursor-pointer font-bold underline"
+              className="mt-3"
             >
               Coba lagi
-            </button>
+            </Button>
+          </div>
+        ) : loading ? (
+          <div className="space-y-3 py-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} height={56} radius="md" />
+            ))}
           </div>
         ) : (
           <NotifikasiList
@@ -217,7 +216,7 @@ function Notifikasi() {
             kosong={
               adaFilter
                 ? 'Tidak ada notifikasi yang cocok dengan filter ini.'
-                : 'Tidak ada notifikasi aktif. Cakupan kunjungan, jadwal, dan tindak lanjut sedang beres.'
+                : 'Semua cakupan dan jadwal kunjungan sedang beres.'
             }
           />
         )}

@@ -73,11 +73,11 @@ export function FieldNode({
     <div
       ref={ref}
       style={{ opacity: isDragging ? 0.4 : 1 }}
-      className={`relative group rounded-xl border p-3 transition-all ${
+      className={`group relative rounded-xl border p-3 transition-colors ${
         isSelected
-          ? 'border-accent-border bg-accent-light/70 shadow-sm'
-          : 'border-line bg-surface hover:border-accent-border hover:shadow-sm'
-      } ${isDropTarget && !isDragging ? 'bg-accent-light/50 border-accent-border' : ''}`}
+          ? 'border-accent bg-accent-light/60'
+          : 'border-line bg-surface hover:border-control'
+      } ${isDropTarget && !isDragging ? 'border-accent bg-accent-light/40' : ''}`}
       onClick={() => onSelect(fieldClientId)}
     >
       <div className="mb-2 flex items-center justify-between gap-2">

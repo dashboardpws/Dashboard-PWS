@@ -110,7 +110,7 @@ export function HasilSection({ state, templates, dispatch }: Props) {
         </FormField>
       </div>
       {state.invalid.hasil ? (
-        <span className="mt-2 block text-[11px] font-semibold text-danger">
+        <span className="mt-2 block text-xs font-semibold text-danger">
           Pilih salah satu hasil kunjungan rumah.
         </span>
       ) : null}

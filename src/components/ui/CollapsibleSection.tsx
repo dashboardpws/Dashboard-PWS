@@ -27,9 +27,6 @@ export function CollapsibleSection({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
   const openState = isControlled ? open : uncontrolledOpen
 
-  // Controlled dan uncontrolled butuh operasi berbeda, jadi dicabang di sini
-  // alih-alih `setOpen = isControlled ? onChange : setUncontrolledOpen` — union
-  // dari keduanya tidak bisa dipanggil karena bentuk argumennya beda.
   const toggle = () => {
     if (isControlled) onChange?.(!openState)
     else setUncontrolledOpen((o) => !o)
@@ -39,25 +36,24 @@ export function CollapsibleSection({
     <SectionCard
       className={className}
       title={
-        <div
-          className={`flex items-center justify-between gap-2 cursor-pointer ${headerClassName}`}
+        <button
+          type="button"
+          className={`flex min-h-10 w-full cursor-pointer items-center gap-2.5 text-left ${headerClassName ?? ''}`}
           onClick={toggle}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => e.key === 'Enter' && toggle()}
+          aria-expanded={openState}
         >
-          <div className="flex items-center gap-2">
-            <ChevronDown
-              className={`w-4 h-4 transition-transform ${openState ? 'rotate-180' : ''}`}
-              aria-hidden="true"
-            />
-            <span className="font-semibold">{title}</span>
-          </div>
-        </div>
+          <ChevronDown
+            className={`h-5 w-5 shrink-0 text-muted transition-transform duration-150 ${openState ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
+          <span className="font-semibold text-ink-strong">{title}</span>
+        </button>
       }
       sub={subtitle}
     >
-      {openState && <div className="mt-3 animate-slide-down">{children}</div>}
+      {openState ? (
+        <div className="mt-3 animate-slide-down">{children}</div>
+      ) : null}
     </SectionCard>
   )
 }

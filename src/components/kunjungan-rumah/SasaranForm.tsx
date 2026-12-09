@@ -140,7 +140,7 @@ export function SasaranForm({
       .map(([key, group]) => (
         <div key={key || 'tanpa-kelompok'} className="grid gap-2">
           {group.label ? (
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+            <span className="text-xs font-semibold text-muted">
               {group.label}
             </span>
           ) : null}
@@ -169,20 +169,20 @@ export function SasaranForm({
   )
 
   return (
-    <div className="rounded-[10px] border border-accent bg-surface p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
+    <div className="rounded-[8px] border border-accent bg-surface p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <b className="text-[13px]">{tpl.label}</b>
-          <span className="text-[11px] text-muted">
+          <b className="text-sm font-semibold text-ink-strong">{tpl.label}</b>
+          <span className="text-xs text-muted">
             Anggota:{' '}
             {state.anggota.find((anggota) => anggota.id === p.anggotaId)
-              ?.nama || '—'}
+              ?.nama || '-'}
           </span>
         </div>
         <button
           type="button"
           onClick={() => dispatch({ type: 'REMOVE_PENILAIAN', id: p.id })}
-          className="text-muted hover:text-danger"
+          className="cursor-pointer text-muted transition-colors duration-180 hover:text-danger"
           aria-label="Hapus penilaian"
         >
           <X size={16} />
@@ -191,9 +191,7 @@ export function SasaranForm({
 
       {identitas.length > 0 ? (
         <div className="grid gap-3">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-            Identitas
-          </span>
+          <span className="text-xs font-semibold text-muted">Identitas</span>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {identitas.map(renderValue)}
           </div>
@@ -202,7 +200,7 @@ export function SasaranForm({
 
       {groupFields('sasaran:kolom').length > 0 ? (
         <div className="mt-3 grid gap-3">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+          <span className="text-xs font-semibold text-muted">
             Isian sasaran
           </span>
           {groupFields('sasaran:kolom')}
@@ -211,7 +209,7 @@ export function SasaranForm({
 
       {bools.length > 0 ? (
         <div className="mt-3 grid gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+          <span className="text-xs font-semibold text-muted">
             Kondisi / pelayanan
           </span>
           <div className="grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -223,10 +221,10 @@ export function SasaranForm({
       {baha.length > 0 ? (
         <div className="mt-3 grid gap-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-              BaHa — tanda bahaya
+            <span className="text-xs font-semibold text-muted">
+              Tanda bahaya
             </span>
-            <span className="text-[11px] text-muted">
+            <span className="num text-xs text-muted">
               {baha.filter((field) => p.checks[field.id]).length}/{baha.length}{' '}
               ada
             </span>
@@ -238,7 +236,7 @@ export function SasaranForm({
       ) : null}
 
       <div className="mt-3 grid gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+        <span className="text-xs font-semibold text-muted">
           Prioritas program
         </span>
         <ChipGroup
@@ -264,12 +262,10 @@ export function SasaranForm({
       {mergedTbc.length > 0 ? (
         <div className="mt-3 grid gap-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+            <span className="text-xs font-semibold text-muted">
               Pengendalian Penyakit Menular (TBC)
             </span>
-            <span className="text-[11px] text-muted">
-              prioritas program: TB
-            </span>
+            <span className="text-xs text-muted">Prioritas program: TB</span>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {mergedValues.map(renderValue)}

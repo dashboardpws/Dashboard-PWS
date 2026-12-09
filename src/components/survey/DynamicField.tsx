@@ -727,7 +727,7 @@ function DynamicFieldImpl({
             invalid={invalid}
             disabled={readOnly || opsi.length === 0}
           >
-            <option value="">— Pilih —</option>
+            <option value="">Pilih</option>
             {opsi.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}

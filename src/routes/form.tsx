@@ -1,13 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { ChevronRight } from 'lucide-react'
 import { AppShell } from '@/components/layout'
-import { PageHeader, SectionCard, Badge, EmptyState } from '@/components/ui'
+import { PageHeader, Badge, EmptyState } from '@/components/ui'
 import { useAsyncData } from '@/hooks/use-async-data'
 import { listFormulir } from '@/lib/api/server-fns'
 import type { BarisFormulirTerisi } from '@/lib/server/survey/form-runtime.server'
 import { requireAuth } from '@/lib/auth/auth'
 
-// Search param di-narrow dari `unknown` ke `string`. Tanpa return type eksplisit,
-// `validateSearch` membuat `jenis` jadi `{}` dan pembacaan di bawah gagal.
 function opsiSearch(search: Record<string, unknown>): { jenis: string } {
   return { jenis: typeof search.jenis === 'string' ? search.jenis : '' }
 }
@@ -32,7 +31,7 @@ function DaftarFormulir() {
     mapError: (err: unknown) =>
       err instanceof Error && err.message
         ? err.message
-        : 'Gagal memuat daftar form.',
+        : 'Gagal memuat daftar formulir.',
   })
 
   const { jenis } = Route.useSearch()
@@ -44,77 +43,60 @@ function DaftarFormulir() {
   })
 
   const titleMap: Record<string, string> = {
-    kunjungan: 'Form Kunjungan Rumah',
-    kegiatan: 'Form Kegiatan Pemberdayaan',
+    kunjungan: 'Formulir Kunjungan Rumah',
+    kegiatan: 'Formulir Kegiatan Posyandu',
     '': 'Formulir',
-  }
-  const descMap: Record<string, string> = {
-    kunjungan:
-      'Checklist kunjungan rumah. Setiap isian wajib menunjuk satu warga.',
-    kegiatan:
-      'Catatan kegiatan pemberdayaan. Tidak menunjuk warga per-isian; daftar peserta disimpan di dalam form.',
-    '': 'Form yang bisa diisi sekarang. Daftar ini mengikuti versi yang sudah diterbitkan di Kelola.',
   }
 
   return (
     <AppShell>
-      <PageHeader
-        title={titleMap[jenis] ?? 'Formulir'}
-        description={descMap[jenis] ?? 'Form yang bisa diisi sekarang.'}
-      />
+      <PageHeader title={titleMap[jenis] ?? 'Formulir'} />
 
-      {/* Penanda tur dipasang di wrapper, bukan di daftar, supaya langkah tour
-          tetap punya target saat belum ada form yang diterbitkan. */}
-      <div data-tour="form-list">
-        {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
+      <div className="mt-5" data-tour="form-list">
+        {error ? <p className="text-sm text-danger">{error}</p> : null}
         {loading ? (
-          <p className="mt-3 text-[13px] text-muted">Memuat daftar form…</p>
+          <p className="text-sm text-muted">Memuat daftar formulir…</p>
         ) : null}
 
         {!loading && filteredRows.length === 0 ? (
-          <EmptyState
-            title="Belum ada form yang bisa diisi."
-            className="mt-3.5"
-          >
-            <p>
-              Form baru akan muncul di sini setelah Admin menyusun pertanyaannya
-              lalu menerbitkannya di Kelola. Form yang belum diterbitkan tidak
-              bisa diisi.
-            </p>
+          <EmptyState title="Belum ada formulir yang tersedia.">
+            <p>Terbitkan formulir terlebih dahulu di menu Kelola.</p>
           </EmptyState>
         ) : null}
 
         {filteredRows.length > 0 ? (
-          <SectionCard
-            title={`Form yang bisa diisi${jenis ? ` (${titleMap[jenis]})` : ''}`}
-            sub="Pilih form untuk mulai mengisi."
-          >
-            <ul className="grid gap-2">
-              {filteredRows.map((row) => (
-                <li key={row.formVersionId}>
-                  <Link
-                    to="/isi/$formVersionId"
-                    params={{ formVersionId: row.formVersionId }}
-                    className="grid gap-1 rounded-lg border border-line bg-surface px-3 py-2.5 hover:border-accent"
-                  >
-                    <span className="flex flex-wrap items-center gap-2">
-                      <b className="text-[13px] text-ink">{row.nama}</b>
-                      <Badge variant="ok">Versi {row.version}</Badge>
-                    </span>
-                    {row.deskripsi ? (
-                      <span className="text-[12px] text-muted">
-                        {row.deskripsi}
+          <ul className="grid gap-3">
+            {filteredRows.map((row) => (
+              <li key={row.formVersionId}>
+                <Link
+                  to="/isi/$formVersionId"
+                  params={{ formVersionId: row.formVersionId }}
+                  className="flex min-h-16 items-center justify-between gap-4 rounded-xl border border-line bg-surface px-4 py-3.5 transition-colors hover:border-accent hover:bg-surface-warm"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-ink-strong">
+                        {row.nama}
                       </span>
+                      <Badge variant="ok">Versi {row.version}</Badge>
+                    </div>
+                    {row.deskripsi ? (
+                      <p className="mt-1 text-sm text-muted">{row.deskripsi}</p>
                     ) : null}
-                    <span className="text-[11px] text-muted">
-                      {jumlah(row.jumlahSection)} section ·{' '}
+                    <div className="num mt-1 text-[13px] text-muted">
+                      {jumlah(row.jumlahSection)} bagian ·{' '}
                       {jumlah(row.jumlahField)} pertanyaan
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </SectionCard>
+                    </div>
+                  </div>
+                  <ChevronRight
+                    size={18}
+                    className="shrink-0 text-muted"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </div>
     </AppShell>

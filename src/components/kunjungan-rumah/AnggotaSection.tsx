@@ -38,44 +38,45 @@ export function AnggotaSection({ state, templates, dispatch }: Props) {
 
   return (
     <div className="mt-6">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-ink">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-ink-strong">
           Anggota keluarga <span className="text-danger">*</span>
-          <span className="ml-2 font-normal text-muted">
-            jumlah: {state.anggota.length}
+          <span className="num ml-2 text-sm font-normal text-muted">
+            ({state.anggota.length})
           </span>
         </span>
         <Button
-          variant="ghost"
+          size="sm"
+          variant="default"
           onClick={() => dispatch({ type: 'ADD_ANGGOTA' })}
         >
           + Tambah anggota
         </Button>
       </div>
       {state.invalid.anggota ? (
-        <span className="mt-1 block text-[11px] font-semibold text-danger">
-          Minimal 1 anggota keluarga.
+        <span className="mt-1 block text-[13px] font-medium text-danger">
+          Tambahkan minimal 1 anggota keluarga.
         </span>
       ) : null}
-      <div className="grid gap-3">
+      <div className="grid gap-3.5">
         {state.anggota.map((m, i) => {
           const memberPeni = state.penilaian.filter((p) => p.anggotaId === m.id)
           return (
             <div
               key={m.id}
-              className="rounded-[10px] border border-accent bg-surface p-3"
+              className="rounded-xl border border-line bg-surface-warm p-4"
             >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-ink">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-ink-strong">
                   Anggota {i + 1}
                 </span>
                 <button
                   type="button"
                   onClick={() => dispatch({ type: 'REMOVE_ANGGOTA', id: m.id })}
-                  className="text-muted hover:text-danger"
+                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger"
                   aria-label="Hapus anggota"
                 >
-                  <X size={16} />
+                  <X size={17} />
                 </button>
               </div>
               <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2 max-sm:grid-cols-1">
@@ -136,7 +137,7 @@ export function AnggotaSection({ state, templates, dispatch }: Props) {
                           }
                           aria-describedby={invalid ? errorId : undefined}
                         >
-                          <option value="">— Pilih —</option>
+                          <option value="">Pilih</option>
                           {(f.options ?? []).map((o) => (
                             <option key={o}>{o}</option>
                           ))}
@@ -203,11 +204,11 @@ export function AnggotaSection({ state, templates, dispatch }: Props) {
                 })}
               </div>
 
-              <div className="mt-3 border-t border-line pt-3">
-                <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-ink">
+              <div className="mt-4 border-t border-line pt-3.5">
+                <div className="mb-2 flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
                   Sasaran yang diperiksa <span className="text-danger">*</span>
-                  <span className="ml-auto font-normal text-muted">
-                    {memberPeni.length} penilaian
+                  <span className="num ml-auto text-[13px] font-normal text-muted">
+                    {memberPeni.length} dipilih
                   </span>
                 </div>
                 <ChipGroup
@@ -240,7 +241,7 @@ export function AnggotaSection({ state, templates, dispatch }: Props) {
         })}
       </div>
       {state.invalid.penilaian ? (
-        <span className="mt-2 block text-[11px] font-semibold text-danger">
+        <span className="mt-2 block text-xs font-semibold text-danger">
           Pilih minimal 1 sasaran untuk diperiksa.
         </span>
       ) : null}

@@ -2,9 +2,18 @@ import { MoonIcon, SunIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { applyThemeMode, readThemeMode } from '@/lib/theme'
 import type { ThemeMode } from '@/lib/theme'
-import { ActionIcon, useMantineColorScheme } from '@mantine/core'
+import { useMantineColorScheme } from '@mantine/core'
+import { cn } from '@/lib/utils'
 
-export default function ThemeToggle({ plain = false }: { plain?: boolean }) {
+export default function ThemeToggle({
+  plain = false,
+  showLabel = false,
+  fullWidth = false,
+}: {
+  plain?: boolean
+  showLabel?: boolean
+  fullWidth?: boolean
+}) {
   const [mode, setMode] = useState<ThemeMode>('light')
   const { setColorScheme } = useMantineColorScheme()
 
@@ -37,7 +46,7 @@ export default function ThemeToggle({ plain = false }: { plain?: boolean }) {
   useEffect(() => {
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) {
-      meta.setAttribute('content', mode === 'dark' ? '#0a1418' : '#ffffff')
+      meta.setAttribute('content', mode === 'dark' ? '#0e1110' : '#f5f9f7')
     }
   }, [mode])
 
@@ -49,21 +58,42 @@ export default function ThemeToggle({ plain = false }: { plain?: boolean }) {
     window.localStorage.setItem('theme', nextMode)
   }
 
-  const label = `Theme mode: ${mode}. Click to switch mode.`
+  const label =
+    mode === 'dark' ? 'Ganti ke tampilan terang' : 'Ganti ke tampilan gelap'
+  const teksRingkas = mode === 'dark' ? 'Mode Terang' : 'Mode Gelap'
 
   return (
-    <ActionIcon
+    <button
       type="button"
-      variant="light"
-      radius="xl"
-      size="lg"
-      color="var(--lagoon-deep)"
       onClick={toggleMode}
       aria-label={label}
       title={label}
-      className={plain ? '' : ' hover:text-accent!'}
+      className={cn(
+        'inline-flex min-h-10 cursor-pointer items-center rounded-[6px] text-sm font-medium text-ink-2 transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent',
+        fullWidth
+          ? showLabel
+            ? 'min-h-11 w-full justify-start gap-3 px-3'
+            : 'min-h-11 w-full justify-center px-0'
+          : 'w-10 justify-center',
+        plain && 'border border-control bg-surface hover:bg-surface-2',
+      )}
     >
-      {mode === 'dark' ? <MoonIcon size={20} /> : <SunIcon size={20} />}
-    </ActionIcon>
+      {mode === 'dark' ? (
+        <SunIcon
+          size={18}
+          strokeWidth={1.8}
+          className="shrink-0 text-muted"
+          aria-hidden="true"
+        />
+      ) : (
+        <MoonIcon
+          size={18}
+          strokeWidth={1.8}
+          className="shrink-0 text-muted"
+          aria-hidden="true"
+        />
+      )}
+      {showLabel ? <span>{teksRingkas}</span> : null}
+    </button>
   )
 }

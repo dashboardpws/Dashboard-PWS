@@ -28,33 +28,31 @@ export function PrioritasSection() {
   }
   return (
     <SectionCard
-      title="Prioritas program"
-      sub="Kode yang tersimpan tetap stabil. Prioritas nonaktif tetap dipakai untuk membaca riwayat lama."
-    >
-      <div className="mb-3">
+      title="Prioritas Program"
+      actions={
         <Button size="sm" variant="primary" onClick={tambah}>
           + Tambah prioritas
         </Button>
-      </div>
+      }
+    >
       {loading ? (
-        <p className="text-sm">Memuat prioritas…</p>
+        <p className="text-sm text-muted">Memuat prioritas…</p>
       ) : (
-        <div className="grid gap-2">
+        <div className="divide-y divide-line-2">
           {prioritas.map((p) => {
             const sistem = prioritasSistem(p.kode)
             return (
               <div
                 key={p.kode}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3"
+                className="flex flex-wrap items-center justify-between gap-2.5 py-3 first:pt-0 last:pb-0"
               >
-                <div>
-                  <b className="text-sm">{p.nama}</b>
-                  <span className="ml-2 text-[11px] text-muted lowercase">
-                    {p.kode}
-                  </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong className="text-sm font-semibold text-ink-strong">
+                    {p.nama}
+                  </strong>
                   {sistem ? (
-                    <span className="ml-2 rounded bg-surface-2 px-2 py-1 text-[11px]">
-                      Sistem
+                    <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-medium text-muted">
+                      Bawaan
                     </span>
                   ) : null}
                 </div>

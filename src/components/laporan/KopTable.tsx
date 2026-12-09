@@ -16,14 +16,14 @@ export function KopTable<T>({
   renderRow,
 }: KopTableProps<T>) {
   return (
-    <div className="kop-tabel mt-4 overflow-auto rounded-lg border border-line">
-      <table className="w-full border-collapse text-[11px]">
+    <div className="kop-tabel mt-4 overflow-auto border-y border-line">
+      <table className="w-full border-collapse text-xs">
         <thead>
           <tr>
             {headers.map((h) => (
               <th
                 key={h}
-                className="border-b border-line bg-surface-2 px-2.5 py-2 truncate text-left font-semibold uppercase tracking-wider text-muted"
+                className="whitespace-nowrap border-b border-line bg-surface px-3 py-2.5 text-left text-xs font-medium text-muted"
               >
                 {h}
               </th>
@@ -35,7 +35,7 @@ export function KopTable<T>({
             <tr>
               <td
                 colSpan={colSpan}
-                className="px-2.5 py-4 truncate text-center text-muted"
+                className="px-3 py-6 text-center text-sm text-muted"
               >
                 {emptyMessage}
               </td>

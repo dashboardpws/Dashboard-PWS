@@ -30,14 +30,14 @@ export function FormField({
       aria-invalid={invalid}
       aria-describedby={invalid && errorId ? errorId : undefined}
       className={cn(
-        'grid gap-1.5 text-xs font-semibold text-ink',
+        'grid gap-2 text-sm font-medium text-ink',
         invalid &&
-          '[&>input]:border-[var(--color-danger-border)] [&>select]:border-[var(--color-danger-border)] [&>textarea]:border-[var(--color-danger-border)]',
+          '[&>input]:border-[var(--color-danger)] [&>select]:border-[var(--color-danger)] [&>textarea]:border-[var(--color-danger)]',
         className,
       )}
       {...props}
     >
-      <span className="flex items-start gap-1">
+      <span className="flex items-center gap-1.5">
         <span>
           {label}
           {required ? <span className="text-danger"> *</span> : null}
@@ -50,7 +50,7 @@ export function FormField({
           id={errorId}
           role={invalid ? 'alert' : undefined}
           className={cn(
-            'text-[11px] font-semibold text-danger',
+            'text-xs font-medium text-danger',
             !invalid && 'hidden',
           )}
         >

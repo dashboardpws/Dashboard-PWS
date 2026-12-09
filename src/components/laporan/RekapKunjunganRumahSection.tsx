@@ -14,8 +14,7 @@ import type { RekapField } from '@/hooks/laporan/use-rekap-kunjungan-rumah'
 import { useKaderAktif } from '@/hooks/petugas/use-kader-aktif'
 import { useToast } from '@/providers/toast'
 import { SectionCard } from '@/components/ui/SectionCard'
-import { Toolbar } from '@/components/ui/Toolbar'
-import { KelurahanSelect } from '@/components/ui'
+import { FormField, KelurahanSelect } from '@/components/ui'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
@@ -49,7 +48,7 @@ function scopeParts(scopeId: string): {
 }
 
 export function RekapKunjunganRumahSection({
-  judul = 'REKAPITULASI KUNJUNGAN RUMAH — KOTA PASURUAN',
+  judul = 'Rekapitulasi Kunjungan Rumah · Kota Pasuruan',
   setJudul,
   ttdNama,
   setTtdNama,
@@ -61,9 +60,6 @@ export function RekapKunjunganRumahSection({
   defaultKader,
 }: Props) {
   const toast = useToast()
-  // Daftar kader dari tabel `users`, sama dengan sumber yang dipakai /kelola.
-  // `listKaderAktif()` sudah menyaring yang tidak aktif, jadi tidak perlu filter
-  // lagi di sini.
   const { staff } = useKaderAktif()
   const { opsi: fasilitas } = useFasilitas()
 
@@ -123,25 +119,25 @@ export function RekapKunjunganRumahSection({
 
   return (
     <>
-      <SectionCard
-        className="no-print"
-        title="Rekap Kunjungan Rumah"
-        sub="Minggu dalam bulan. Angka turun otomatis dari data kunjungan rumah; sel boleh diubah manual, tersimpan per periode & wilayah."
-      >
-        <Toolbar>
+      <SectionCard className="no-print" title="Rekap Kunjungan Rumah">
+        <div className="flex flex-wrap items-center gap-2.5 max-md:grid max-md:grid-cols-1">
           <Input
             type="month"
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
             aria-label="Periode bulan"
-            className="max-w-42.5 max-md:max-w-none"
+            className="max-w-44 max-md:max-w-none"
           />
-          <KelurahanSelect value={kel} onChange={setKel} />
+          <KelurahanSelect
+            value={kel}
+            onChange={setKel}
+            className="max-w-44 max-md:max-w-none"
+          />
           <Select
             value={posy}
             onChange={(e) => setPosy(e.target.value)}
             aria-label="Filter posyandu"
-            className="max-w-42.5 max-md:max-w-none"
+            className="max-w-44 max-md:max-w-none"
           >
             <option value="all">Semua posyandu</option>
             {opsiPosyandu.map((p) => (
@@ -152,7 +148,7 @@ export function RekapKunjunganRumahSection({
             value={kader}
             onChange={(e) => setKader(e.target.value)}
             aria-label="Filter kader"
-            className="max-w-50 max-md:max-w-none"
+            className="max-w-52 max-md:max-w-none"
           >
             <option value="all">Semua kader</option>
             {kaderList.map((k) => (
@@ -160,110 +156,112 @@ export function RekapKunjunganRumahSection({
             ))}
           </Select>
           <Button
-            variant="ghost"
-            className="ml-auto"
+            size="sm"
+            variant="default"
+            className="ml-auto max-md:ml-0"
             onClick={() => {
               clearScope({ scopeId, period })
-              toast(`Nilai manual ${period} direset ke perhitungan otomatis.`)
+              toast(`Nilai manual ${period} dikembalikan ke otomatis.`)
             }}
           >
-            <RotateCcw size={14} />
-            Reset manual
+            <RotateCcw size={15} aria-hidden="true" />
+            <span>Reset manual</span>
           </Button>
-        </Toolbar>
-
-        <Input
-          value={judul}
-          onChange={(e) => setJudul?.(e.target.value)}
-          aria-label="Judul laporan"
-          className="mt-3 w-full"
-        />
-        <div className="mt-2 grid grid-cols-2 gap-3 max-md:grid-cols-1">
-          <Input
-            value={ttdNama}
-            onChange={(e) => setTtdNama(e.target.value)}
-            aria-label="Nama penanda tangan"
-          />
-          <Input
-            value={ttdJabatan}
-            onChange={(e) => setTtdJabatan(e.target.value)}
-            aria-label="Jabatan penanda tangan"
-          />
         </div>
-        <Toolbar className="mt-3">
+
+        <div className="mt-4 grid grid-cols-3 gap-3 max-md:grid-cols-1">
+          <FormField label="Judul laporan">
+            <Input value={judul} onChange={(e) => setJudul?.(e.target.value)} />
+          </FormField>
+          <FormField label="Nama penanda tangan">
+            <Input
+              value={ttdNama}
+              onChange={(e) => setTtdNama(e.target.value)}
+              placeholder="cth. dr. Siti Rahmawati"
+            />
+          </FormField>
+          <FormField label="Jabatan">
+            <Input
+              value={ttdJabatan}
+              onChange={(e) => setTtdJabatan(e.target.value)}
+              placeholder="cth. Kepala Puskesmas"
+            />
+          </FormField>
+        </div>
+
+        <div className="mt-4 flex justify-end">
           <Button
+            size="sm"
             variant="primary"
             onClick={() => window.print()}
-            className="ml-auto"
+            className="max-md:w-full"
           >
-            <Printer size={14} />
-            Cetak / Simpan PDF
+            <Printer size={15} aria-hidden="true" />
+            <span>Cetak / PDF</span>
           </Button>
-        </Toolbar>
+        </div>
       </SectionCard>
 
-      <SectionCard title={`Rekap ${period}`} sub={`Periode Bulan ${period}`}>
-        <div className="mt-3.5 rounded-lg border border-line bg-surface p-4">
-          <KopBrandRow className="mb-4 flex items-start justify-between gap-3 print:hidden" />
+      <SectionCard title={`Rekap ${period}`}>
+        <div>
+          <KopBrandRow className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-line-2 pb-3 print:hidden" />
           <div className="mb-4 text-center">
-            <b className="text-sm text-ink">{judul}</b>
-            <div className="mt-1 text-muted">Periode Bulan {period}</div>
+            <strong className="text-base font-semibold text-ink-strong">
+              {judul}
+            </strong>
+            <div className="mt-1 text-xs text-muted">Periode {period}</div>
           </div>
 
           {!hasData ? (
-            <p className="py-8 text-center text-xs text-muted">
-              Tidak ada kunjungan tersimpan pada bulan {period}
-              {scopeId !== 'all' ? ' dengan filter wilayah/kader ini' : ''}. Isi
-              data di halaman Kunjungan Rumah.
+            <p className="py-8 text-center text-sm text-muted">
+              Belum ada kunjungan pada bulan {period}.
             </p>
           ) : (
             <div className="overflow-auto">
-              <table className="w-full border-collapse text-[11px]">
+              <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr>
                     <th
                       rowSpan={2}
-                      className="border border-line bg-surface-2 px-2 py-2 align-middle text-[10px] font-semibold uppercase tracking-wider text-muted"
+                      className="border border-line bg-surface-warm px-2.5 py-2 align-middle font-medium text-muted"
                     >
-                      Minggu Ke
+                      Minggu ke
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-line bg-surface-2 px-2 py-2 align-middle text-[10px] font-semibold uppercase tracking-wider text-muted"
+                      className="border border-line bg-surface-warm px-2.5 py-2 align-middle font-medium text-muted"
                     >
-                      Jumlah Keluarga Dikunjungi
+                      Keluarga dikunjungi
                     </th>
                     <th
                       colSpan={6}
-                      className="border border-line bg-surface-2 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted"
+                      className="border border-line bg-surface-warm px-2 py-1.5 font-medium text-muted"
                     >
-                      Jumlah Sasaran yang Dikunjungi
+                      Sasaran dikunjungi
                     </th>
                     <th
                       colSpan={2}
-                      className="border border-line bg-surface-2 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted"
+                      className="border border-line bg-surface-warm px-2 py-1.5 font-medium text-muted"
                     >
-                      Ibu Hamil, Bersalin-Nifas, Bayi, Balita & APRAS — Masalah
-                      Ditemukan
+                      Ibu hamil, nifas, bayi, balita (masalah)
                     </th>
                     <th
                       colSpan={3}
-                      className="border border-line bg-surface-2 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted"
+                      className="border border-line bg-surface-warm px-2 py-1.5 font-medium text-muted"
                     >
-                      Usia Sekolah, Remaja, Produktif & Lansia — Masalah
-                      Ditemukan
+                      Sekolah, remaja, produktif, lansia (masalah)
                     </th>
                     <th
                       colSpan={2}
-                      className="border border-line bg-surface-2 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted"
+                      className="border border-line bg-surface-warm px-2 py-1.5 font-medium text-muted"
                     >
-                      Sasaran dengan Tindak Lanjut
+                      Tindak lanjut
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-line bg-surface-2 px-2 py-2 align-middle text-[10px] font-semibold uppercase tracking-wider text-muted"
+                      className="border border-line bg-surface-warm px-2.5 py-2 align-middle font-medium text-muted"
                     >
-                      Paraf Petugas Pustu
+                      Paraf Pustu
                     </th>
                   </tr>
                   <tr>
@@ -277,27 +275,27 @@ export function RekapKunjunganRumahSection({
                     ].map((l) => (
                       <th
                         key={l}
-                        className="border border-line bg-surface-2 px-1.5 py-1.5 text-[10px] font-semibold text-muted"
+                        className="border border-line bg-surface-warm px-2 py-1.5 font-medium text-muted"
                       >
                         {l}
                       </th>
                     ))}
-                    {['Tidak akses pelayanan', 'Tanda bahaya'].map((l) => (
+                    {['Tidak akses layanan', 'Tanda bahaya'].map((l) => (
                       <th
                         key={l}
-                        className="border border-line bg-surface-2 px-1.5 py-1.5 text-[10px] font-semibold text-muted"
+                        className="border border-line bg-surface-warm px-2 py-1.5 font-medium text-muted"
                       >
                         {l}
                       </th>
                     ))}
                     {[
-                      'Tidak ada pelayanan',
-                      'Bergejala TBC',
-                      'Tidak minum obat teratur',
+                      'Tidak ada layanan',
+                      'Gejala TBC',
+                      'Obat tidak teratur',
                     ].map((l) => (
                       <th
                         key={l}
-                        className="border border-line bg-surface-2 px-1.5 py-1.5 text-[10px] font-semibold text-muted"
+                        className="border border-line bg-surface-warm px-2 py-1.5 font-medium text-muted"
                       >
                         {l}
                       </th>
@@ -305,7 +303,7 @@ export function RekapKunjunganRumahSection({
                     {['Edukasi', 'Lapor nakes'].map((l) => (
                       <th
                         key={l}
-                        className="border border-line bg-surface-2 px-1.5 py-1.5 text-[10px] font-semibold text-muted"
+                        className="border border-line bg-surface-warm px-2 py-1.5 font-medium text-muted"
                       >
                         {l}
                       </th>
@@ -313,48 +311,42 @@ export function RekapKunjunganRumahSection({
                   </tr>
                 </thead>
                 <tbody>
-                  {[1, 2, 3, 4, 5].map((minggu) => {
-                    const zebra = minggu % 2 === 0
-                    return (
-                      <tr
-                        key={minggu}
-                        className={zebra ? 'bg-surface-2/40' : ''}
-                      >
-                        <td className="whitespace-nowrap border border-line px-2 py-1.5 text-center font-semibold text-ink">
-                          Minggu {ROMAN[minggu]}
-                        </td>
-                        {NUMBER_FIELDS.map((field) => (
-                          <td
-                            key={field}
-                            className="border border-line px-1 py-1 text-center"
-                          >
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              value={effective(minggu, field)}
-                              onChange={(e) =>
-                                onCellChange(minggu, field, e.target.value)
-                              }
-                              className="w-14 rounded border border-transparent bg-transparent px-1 py-0.5 text-center text-[11px] text-ink focus:border-accent focus:bg-surface focus:outline-none"
-                              aria-label={`Minggu ${minggu} ${field}`}
-                            />
-                          </td>
-                        ))}
-                        <td className="border border-line px-1 py-1">
+                  {[1, 2, 3, 4, 5].map((minggu) => (
+                    <tr key={minggu}>
+                      <td className="whitespace-nowrap border border-line px-2.5 py-2 text-center font-semibold text-ink">
+                        Minggu {ROMAN[minggu]}
+                      </td>
+                      {NUMBER_FIELDS.map((field) => (
+                        <td
+                          key={field}
+                          className="border border-line px-1 py-1 text-center"
+                        >
                           <input
                             type="text"
-                            value={effective(minggu, 'paraf')}
+                            inputMode="numeric"
+                            value={effective(minggu, field)}
                             onChange={(e) =>
-                              onCellChange(minggu, 'paraf', e.target.value)
+                              onCellChange(minggu, field, e.target.value)
                             }
-                            placeholder="—"
-                            className="w-24 rounded border border-transparent bg-transparent px-1 py-0.5 text-center text-[11px] text-ink focus:border-accent focus:bg-surface focus:outline-none"
-                            aria-label={`Minggu ${minggu} paraf`}
+                            className="num w-14 rounded border border-transparent bg-transparent px-1 py-1 text-center text-xs text-ink focus:border-accent focus:bg-surface focus:outline-none"
+                            aria-label={`Minggu ${minggu} ${field}`}
                           />
                         </td>
-                      </tr>
-                    )
-                  })}
+                      ))}
+                      <td className="border border-line px-1 py-1">
+                        <input
+                          type="text"
+                          value={effective(minggu, 'paraf')}
+                          onChange={(e) =>
+                            onCellChange(minggu, 'paraf', e.target.value)
+                          }
+                          placeholder="-"
+                          className="w-24 rounded border border-transparent bg-transparent px-1 py-1 text-center text-xs text-ink focus:border-accent focus:bg-surface focus:outline-none"
+                          aria-label={`Minggu ${minggu} paraf`}
+                        />
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -363,7 +355,7 @@ export function RekapKunjunganRumahSection({
           <TandaTangan
             nama={ttdNama}
             jabatan={ttdJabatan}
-            boxClassName="w-72 text-center text-[11px]"
+            boxClassName="w-72 text-center text-xs"
             namaClassName="mt-8 font-semibold text-ink"
           />
         </div>
