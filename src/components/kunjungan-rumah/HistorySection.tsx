@@ -58,16 +58,16 @@ export function HistorySection({
             <Link
               to="/kunjungan-rumah/$id"
               params={{ id: r.id }}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-[12px] font-semibold text-ink hover:border-accent hover:text-accent"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-[6px] border border-control bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors duration-180 hover:border-accent hover:text-[var(--color-accent-ink)]"
             >
-              <Pencil size={12} /> Edit
+              <Pencil size={14} aria-hidden="true" /> Edit
             </Link>
             <button
               type="button"
               onClick={() => onDelete?.(r.id)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-[12px] font-semibold text-danger hover:border-danger"
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[6px] border border-danger-border bg-surface px-3 py-1.5 text-sm font-medium text-danger transition-colors duration-180 hover:bg-danger-soft"
             >
-              <Trash2 size={12} /> Hapus
+              <Trash2 size={14} aria-hidden="true" /> Hapus
             </button>
           </div>
         </HistoryRow>

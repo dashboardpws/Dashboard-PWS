@@ -18,7 +18,14 @@ import {
   PAGE_SIZE,
 } from '@/lib/constants'
 import { useFasilitas } from '@/hooks/faskes/use-fasilitas'
-import { cn, downloadCsv, fmtDate, pctOf } from '@/lib/utils'
+import {
+  cn,
+  downloadCsv,
+  fmtDate,
+  formatAngka,
+  formatNamaWilayah,
+  pctOf,
+} from '@/lib/utils'
 import { useToast } from '@/providers/toast'
 import { AppShell } from '@/components/layout'
 import { DataTable } from '@/components/shared'
@@ -32,22 +39,21 @@ import {
   Input,
   Select,
   StatusBadge,
+  Tab,
 } from '@/components/ui'
 import { requireAuth } from '@/lib/auth/auth'
 import { RiwayatSubmitSection } from '@/components/laporan/RiwayatSubmitSection'
 import { AnggotaSubmitDetail } from '@/components/laporan/AnggotaSubmitDetail'
 import type { AnggotaRingkas } from '@/lib/laporan/anggota-submit'
-import { FilterToolbar } from '@/components/laporan/FilterToolbar'
 import { KelStatsGrid } from '@/components/laporan/KelStatsGrid'
 import { KopSection } from '@/components/laporan/KopSection'
 import { KopSurat } from '@/components/laporan/KopSurat'
 import { KopTable } from '@/components/laporan/KopTable'
 import { paginate } from '@/lib/laporan/report-shared'
 import { cetakElemen } from '@/lib/laporan/cetak'
-import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 
-// Search param di-narrow dari `unknown` ke `string`. Tanpa return type eksplisit,
-// `validateSearch` membuat `period` jadi `{}` dan `period.split` gagal.
+type TabLaporan = 'kunjungan' | 'kegiatan' | 'riwayat'
+
 function opsiSearch(search: Record<string, unknown>): {
   period: string
   section: string
@@ -90,30 +96,10 @@ export const Route = createFileRoute('/laporan')({
 function LaporanPending() {
   return (
     <AppShell>
-      <PageHeader
-        title="Laporan & Export"
-        description="Rekap kunjungan rumah, kegiatan pemberdayaan, rekap bulanan, dan riwayat submit form. Semua dalam satu halaman."
-      />
-
-      <div className="no-print mt-4 rounded-[10px] border border-line bg-surface p-4">
-        <Skeleton height={18} width={140} radius="sm" />
-        <Skeleton height={12} width="55%" mt={8} radius="sm" />
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Skeleton height={38} width={180} radius="md" />
-          <Skeleton height={38} width={180} radius="md" />
-          <Skeleton height={38} width={220} radius="md" />
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-3 gap-3 max-md:grid-cols-2">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} height={96} radius="md" />
-        ))}
-      </div>
-
-      <Skeleton height={260} mt={16} radius="md" />
-      <Skeleton height={260} mt={16} radius="md" />
-      <Skeleton height={320} mt={16} radius="md" />
+      <PageHeader title="Laporan" />
+      <Skeleton height={44} mt={20} radius="sm" />
+      <Skeleton height={104} mt={20} radius="md" />
+      <Skeleton height={260} mt={20} radius="md" />
     </AppShell>
   )
 }
@@ -137,15 +123,10 @@ function Laporan() {
   const toast = useToast()
   const { period, section } = Route.useSearch()
 
-  // Compute date range from period (YYYY-MM) if provided
   const hasPeriod = period !== ''
-  // Tanpa `period`, rentang default mengikuti tahun berjalan. Nilai sebelumnya
-  // di-hardcode "2026", jadi laporan tanpa `period` diam-diam kosong di 2027.
   const tahunIni = new Date().getFullYear()
   const defaultDari = `${tahunIni}-01-01`
   const defaultSampai = `${tahunIni}-12-31`
-  // `noUncheckedIndexedAccess` membuat hasil split bisa `undefined`, jadi
-  // `period` yang tidak berbentuk "YYYY-MM" jatuh ke rentang default.
   const [tahun, bulan] = period.split('-').map(Number)
   const periodDari =
     hasPeriod && tahun && bulan
@@ -154,26 +135,29 @@ function Laporan() {
   const periodSampai =
     hasPeriod && tahun && bulan
       ? (() => {
-          // new Date(y, m, 0) = hari terakhir bulan m (m 1-based, 0 mundur ke akhir bulan sebelumnya).
           const lastDay = new Date(tahun, bulan, 0).getDate()
           return `${tahun}-${bulan.toString().padStart(2, '0')}-${lastDay.toString().padStart(2, '0')}`
         })()
       : defaultSampai
 
-  // Common filters (shared by Section 1, 2, 4)
+  const tabAwal: TabLaporan =
+    section === 'kegiatan'
+      ? 'kegiatan'
+      : section === 'riwayat'
+        ? 'riwayat'
+        : 'kunjungan'
+  const [activeTab, setActiveTab] = useState<TabLaporan>(tabAwal)
+
   const [dari, setDari] = useState(periodDari)
   const [sampai, setSampai] = useState(periodSampai)
   const [kel, setKel] = useState('all')
 
-  // Section 1: Isian Form (Kunjungan Rumah)
   const [cari, setCari] = useState('')
   const [page, setPage] = useState(1)
   const [judul, setJudul] = useState(
-    'LAPORAN KUNJUNGAN RUMAH PWS — KOTA PASURUAN',
+    'Laporan Kunjungan Rumah PWS · Kota Pasuruan',
   )
 
-  // Collapse ART di Pratinjau Data: satu baris terbuka sekaligus, dan hasil per
-  // submit di-cache supaya buka-tutup tidak memanggil server berulang.
   const [bukaId, setBukaId] = useState<string | null>(null)
   const [anggotaCache, setAnggotaCache] = useState<
     Record<string, AnggotaRingkas[]>
@@ -181,32 +165,20 @@ function Laporan() {
   const [memuatId, setMemuatId] = useState<string | null>(null)
   const [galatId, setGalatId] = useState<string | null>(null)
 
-  // Section 2: Kegiatan Pemberdayaan
   const [gJenis, setGJenis] = useState('all')
   const [gPosy, setGPosy] = useState('all')
   const [gCari, setGCari] = useState('')
   const [gPage, setGPage] = useState(1)
   const [gJudul, setGJudul] = useState(
-    'LAPORAN KEGIATAN PEMBERDAYAAN — KOTA PASURUAN',
+    'Laporan Kegiatan Pemberdayaan · Kota Pasuruan',
   )
 
-  // Shared TTD (empty for physical signature)
   const [ttdNama, setTtdNama] = useState('')
   const [ttdJabatan, setTtdJabatan] = useState('')
 
-  // Elemen kop tiap section. Tombol cetak memakai ref ini supaya dialog print
-  // hanya memuat section yang bersangkutan, bukan seluruh halaman.
   const kopIsianRef = useRef<HTMLDivElement>(null)
   const kopKegiatanRef = useRef<HTMLDivElement>(null)
 
-  // Auto-expand sections based on URL param
-  const [openSection1, setOpenSection1] = useState(
-    section !== 'kegiatan' && section !== 'rekap' && section !== 'riwayat',
-  )
-  const [openSection2, setOpenSection2] = useState(section === 'kegiatan')
-  const [openSection4, setOpenSection4] = useState(section === 'riwayat')
-
-  // If period is set, update date range and lock it for Section 2
   useEffect(() => {
     if (hasPeriod) {
       setDari(periodDari)
@@ -214,7 +186,7 @@ function Laporan() {
     }
   }, [period, periodDari, periodSampai])
 
-  // ========== SECTION 1: Isian Form ==========
+  // Kunjungan Rumah
   const filtered = useMemo(() => {
     return rows.filter(
       (r) =>
@@ -231,7 +203,6 @@ function Laporan() {
   }, [rows, dari, sampai, kel, cari])
 
   const namaFormFilter = 'Form Kunjungan Rumah'
-
   const normalisasiKelurahan = (nilai: string) =>
     nilai.trim().toLocaleLowerCase('id-ID')
   const kelStats = KELS.map((k) => {
@@ -252,8 +223,6 @@ function Laporan() {
   )
   const kopRows = filtered.slice(0, 60)
 
-  // Filter/halaman berubah = baris yang terbuka belum tentu masih tampil.
-  // Tutup collapse-nya daripada menunjuk submit yang sudah tidak ada di tabel.
   useEffect(() => {
     setBukaId(null)
   }, [dari, sampai, kel, cari, page])
@@ -299,25 +268,24 @@ function Laporan() {
       r.kelurahan,
       r.petugas,
     ])
-    downloadCsv('laporan-isian-form.csv', head, csvRows)
-    toast('Laporan isian form CSV diunduh.')
+    downloadCsv('laporan-kunjungan-rumah.csv', head, csvRows)
+    toast('File CSV diunduh.')
   }
 
   const copySummary = () => {
     const text = [
       `Laporan Kunjungan Rumah PWS — Kota Pasuruan`,
       `Periode ${fmtDate(dari)} – ${fmtDate(sampai)}`,
-      `Sumber data: ${namaFormFilter}`,
-      `Total ${filtered.length} isian form · ${wargaTerdata} warga tersimpan`,
+      `Total ${filtered.length} kunjungan · ${wargaTerdata} warga`,
       `${kelStats.map((s) => `Kel. ${s.kel}: ${s.n}`).join(' · ')}`,
     ].join('\n')
     navigator.clipboard
       .writeText(text)
-      .then(() => toast('Ringkasan laporan disalin.'))
+      .then(() => toast('Ringkasan disalin.'))
       .catch(() => toast('Gagal menyalin ringkasan.'))
   }
 
-  // ========== SECTION 2: Kegiatan Pemberdayaan ==========
+  // Kegiatan Pemberdayaan
   const filteredKegiatan = useMemo(() => {
     return kegiatanRows.filter(
       (r) =>
@@ -395,19 +363,15 @@ function Laporan() {
       r.deskripsi,
     ])
     downloadCsv('laporan-kegiatan.csv', head, csvRows)
-    toast('Laporan kegiatan CSV diunduh.')
+    toast('File CSV kegiatan diunduh.')
   }
 
   const copyKegiatanSummary = () => {
     const text = [
-      `Laporan Kegiatan Pemberdayaan — Kota Pasuruan`,
-      `Periode ${fmtDate(dari)} – ${fmtDate(sampai)}`,
+      `Laporan Kegiatan Pemberdayaan · Kota Pasuruan`,
+      `Periode ${fmtDate(dari)} s.d. ${fmtDate(sampai)}`,
       `Total ${totalKegiatan} kegiatan · ${totalHadir}/${totalPeserta} hadir (${pctHadir}%)`,
       `${gKelStats.map((s) => `Kel. ${s.kel}: ${s.n}`).join(' · ')}`,
-      `${gJenisStats
-        .filter((s) => s.n > 0)
-        .map((s) => `${s.jenis}: ${s.n}`)
-        .join(' · ')}`,
     ].join('\n')
     navigator.clipboard
       .writeText(text)
@@ -417,176 +381,232 @@ function Laporan() {
 
   return (
     <AppShell>
-      <PageHeader
-        title="Laporan & Export"
-        description="Rekap kunjungan rumah, kegiatan pemberdayaan, rekap bulanan, dan riwayat submit form. Semua dalam satu halaman."
-      />
+      <PageHeader title="Laporan" />
 
-      {/* Common Filter Bar */}
-      <div data-tour="laporan-filter">
-        <SectionCard
-          className="no-print"
-          title="Filter Umum"
-          sub="Filter tanggal dan kelurahan berlaku untuk Isian Form, Kegiatan, dan Riwayat Submit."
+      {/* Tab datar bergaris bawah: ringkas supaya seluruh tab tampil penuh di layar HP */}
+      <div
+        role="tablist"
+        aria-label="Jenis laporan"
+        className="no-print mt-4 flex gap-1 overflow-x-auto border-b border-line"
+      >
+        <Tab
+          role="tab"
+          aria-selected={activeTab === 'kunjungan'}
+          active={activeTab === 'kunjungan'}
+          onClick={() => setActiveTab('kunjungan')}
         >
-          <div className="flex flex-wrap items-end gap-3">
-            <DateRange
-              dari={dari}
-              sampai={sampai}
-              onDari={setDari}
-              onSampai={setSampai}
-            />
-            <KelurahanSelect value={kel} onChange={setKel} />
-          </div>
-        </SectionCard>
+          Kunjungan
+        </Tab>
+        <Tab
+          role="tab"
+          aria-selected={activeTab === 'kegiatan'}
+          active={activeTab === 'kegiatan'}
+          onClick={() => setActiveTab('kegiatan')}
+        >
+          Kegiatan
+        </Tab>
+        <Tab
+          role="tab"
+          aria-selected={activeTab === 'riwayat'}
+          active={activeTab === 'riwayat'}
+          onClick={() => setActiveTab('riwayat')}
+        >
+          Riwayat
+        </Tab>
       </div>
 
-      {/* SECTION 1: Isian Form (Kunjungan Rumah) */}
-      <CollapsibleSection
-        title="Isian Form (Kunjungan Rumah)"
-        subtitle="Data khusus form kunjungan rumah dengan filter tanggal, kelurahan, dan pencarian"
-        open={openSection1}
-        onChange={setOpenSection1}
-      >
-        <FilterToolbar
-          title="Saring Laporan"
-          sub="Hanya isian dari form kunjungan rumah yang dihitung. Filter ikut memperbarui ringkasan, kop, dan pratinjau di bawah."
+      {/* Filter umum langsung di bawah tab untuk Kunjungan & Kegiatan */}
+      {activeTab !== 'riwayat' ? (
+        <div
+          className="no-print mt-4 flex flex-wrap items-center gap-2.5 max-md:grid max-md:grid-cols-2"
+          data-tour="laporan-filter"
         >
-          <Input
-            value={cari}
-            onChange={(e) => setCari(e.target.value)}
-            placeholder="Cari nama / NIK / form…"
-            aria-label="Cari nama"
-            className="max-w-50 max-md:max-w-none"
+          <DateRange
+            dari={dari}
+            sampai={sampai}
+            onDari={setDari}
+            onSampai={setSampai}
           />
-        </FilterToolbar>
+          <KelurahanSelect
+            value={kel}
+            onChange={setKel}
+            className="max-w-48 max-md:col-span-2 max-md:max-w-none"
+          />
+          {activeTab === 'kunjungan' ? (
+            <Input
+              value={cari}
+              onChange={(e) => setCari(e.target.value)}
+              placeholder="Cari nama atau NIK..."
+              aria-label="Cari nama atau NIK"
+              className="max-w-60 max-md:col-span-2 max-md:max-w-none"
+            />
+          ) : (
+            <>
+              <Select
+                value={gJenis}
+                onChange={(e) => setGJenis(e.target.value)}
+                aria-label="Filter jenis kegiatan"
+                className="max-w-44 max-md:max-w-none"
+              >
+                <option value="all">Semua jenis</option>
+                {JENIS_KEGIATAN.map((j) => (
+                  <option key={j}>{j}</option>
+                ))}
+              </Select>
+              <Select
+                value={gPosy}
+                onChange={(e) => setGPosy(e.target.value)}
+                aria-label="Filter posyandu"
+                className="max-w-44 max-md:max-w-none"
+              >
+                <option value="all">Semua posyandu</option>
+                {opsiPosyandu.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </Select>
+              <Input
+                value={gCari}
+                onChange={(e) => setGCari(e.target.value)}
+                placeholder="Cari kegiatan atau lokasi..."
+                aria-label="Cari kegiatan"
+                className="max-w-56 max-md:col-span-2 max-md:max-w-none"
+              />
+            </>
+          )}
+        </div>
+      ) : null}
 
-        <SectionCard
-          className="no-print"
-          title="Ringkasan"
-          sub="Rekap otomatis dari filter di atas."
-        >
-          <div className="grid grid-cols-3 gap-3 max-md:grid-cols-2">
-            <StatCard caption="Total isian form" value={filtered.length} />
-            <StatCard caption="Warga tersimpan" value={wargaTerdata} />
+      {/* TAB 1: KUNJUNGAN RUMAH */}
+      {activeTab === 'kunjungan' ? (
+        <>
+          <div className="no-print mt-5 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0">
             <StatCard
+              flush
+              caption="Total kunjungan"
+              value={filtered.length}
+              className="max-md:border-b max-md:border-r max-md:border-line"
+            />
+            <StatCard
+              flush
+              caption="Warga terdata"
+              value={wargaTerdata}
+              className="max-md:border-b max-md:border-line"
+            />
+            <StatCard
+              flush
               caption="Kelurahan tercakup"
               value={kelStats.filter((s) => s.n > 0).length}
+              className="max-md:col-span-2"
             />
           </div>
-          <KelStatsGrid stats={kelStats} unit="isian" />
-        </SectionCard>
 
-        <KopSection
-          title="Kop Laporan"
-          sub="Atur judul & penanda tangan, lalu cetak / unduh."
-          judul={judul}
-          setJudul={setJudul}
-          judulLabel="Judul laporan"
-          ttdNama={ttdNama}
-          setTtdNama={setTtdNama}
-          ttdJabatan={ttdJabatan}
-          setTtdJabatan={setTtdJabatan}
-          countText={
-            <>
-              {filtered.length} baris · 1–{Math.min(kopRows.length, 60)}{' '}
-              ditampilkan di kop.
-            </>
-          }
-          onDownloadCsv={downloadCsvKunjunganRumah}
-          onCopySummary={copySummary}
-          onCetak={() => cetakElemen(kopIsianRef.current)}
-        />
+          <div className="no-print">
+            <KelStatsGrid stats={kelStats} unit="kunjungan" />
+          </div>
 
-        <div ref={kopIsianRef}>
-          <KopSurat
-            judul={judul}
-            subtitle={
-              <>
-                Periode {fmtDate(dari)} – {fmtDate(sampai)} · {namaFormFilter} ·{' '}
-                {filtered.length} isian form · {wargaTerdata} warga tersimpan
-              </>
+          <SectionCard
+            className="no-print"
+            title="Daftar Kunjungan"
+            actions={
+              <span className="num text-sm font-medium text-muted">
+                {formatAngka(filtered.length)} catatan
+              </span>
             }
-            ttdNama={ttdNama}
-            ttdJabatan={ttdJabatan}
           >
-            <KopTable
-              headers={[
-                'No',
-                'Tanggal',
-                'Form',
-                'Nama',
-                'Wilayah',
-                'Petugas',
-                'Status',
-              ]}
-              colSpan={7}
-              emptyMessage="Tidak ada data untuk filter ini."
-              rows={kopRows}
-              renderRow={(r, i) => (
-                <tr
-                  key={r.id}
-                  className="border-b border-surface-2 last:border-none"
-                >
-                  <td className="px-2.5 py-2">{i + 1}</td>
-                  <td className="whitespace-nowrap px-2.5 py-2">
-                    {fmtDate(r.tanggal)}
-                  </td>
-                  <td className="px-2.5 py-2">
-                    <div className="font-semibold truncate">{r.formNama}</div>
-                    <div className="text-muted">Versi {r.formVersion}</div>
-                  </td>
-                  <td className="px-2.5 py-2">
-                    <div className="font-semibold truncate">{r.nama}</div>
-                    <div className="text-muted truncate">
-                      {(r.nikKk ?? r.nik)
-                        ? `NIK ${r.nikKk ?? r.nik}`
-                        : 'Tanpa warga'}
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-2.5 py-2">
-                    Kel. {r.kelurahan}
-                  </td>
-                  <td className="px-2.5 py-2 text-muted truncate">
-                    {r.petugas}
-                  </td>
-                  <td className="px-2.5 py-2">
-                    <StatusBadge value="Selesai" />
-                  </td>
-                </tr>
-              )}
-            />
-          </KopSurat>
-        </div>
-
-        <SectionCard
-          className="no-print"
-          title="Pratinjau Data"
-          sub="Lihat daftar lengkap dengan navigasi halaman."
-        >
-          {filtered.length === 0 ? (
-            <p className="px-1 py-6 text-center text-sm text-muted">
-              Belum ada isian form di database untuk filter ini.
-            </p>
-          ) : (
-            <DataTable
-              columns={[
-                { key: 'no', label: 'No' },
-                { key: 'tgl', label: 'Tanggal' },
-                { key: 'form', label: 'Form' },
-                { key: 'nama', label: 'Nama' },
-                { key: 'wilayah', label: 'Wilayah' },
-                { key: 'petugas', label: 'Petugas' },
-                { key: 'status', label: 'Status' },
-              ]}
-              rows={pageRows}
-              renderRow={(r, i) => {
-                const bisaBuka = r.formKode === KODE_FORM_BAWAAN.kunjunganRumah
-                const buka = bukaId === r.id
-                return (
-                  <Fragment key={r.id}>
-                    <Tr
-                      hover={bisaBuka}
+            {filtered.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted">
+                Belum ada kunjungan pada periode ini.
+              </p>
+            ) : (
+              <DataTable
+                flat
+                columns={[
+                  { key: 'no', label: 'No', align: 'right' },
+                  { key: 'tgl', label: 'Tanggal' },
+                  { key: 'nama', label: 'Warga' },
+                  { key: 'wilayah', label: 'Kelurahan' },
+                  { key: 'petugas', label: 'Petugas' },
+                  { key: 'status', label: 'Status' },
+                ]}
+                rows={pageRows}
+                renderRow={(r, i) => {
+                  const bisaBuka =
+                    r.formKode === KODE_FORM_BAWAAN.kunjunganRumah
+                  const buka = bukaId === r.id
+                  return (
+                    <Fragment key={r.id}>
+                      <Tr
+                        hover={bisaBuka}
+                        className={cn(bisaBuka && 'cursor-pointer')}
+                        onClick={bisaBuka ? () => bukaAnggota(r.id) : undefined}
+                        onKeyDown={
+                          bisaBuka
+                            ? (e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault()
+                                  bukaAnggota(r.id)
+                                }
+                              }
+                            : undefined
+                        }
+                        tabIndex={bisaBuka ? 0 : undefined}
+                        aria-expanded={bisaBuka ? buka : undefined}
+                      >
+                        <Td className="num text-right">
+                          <span className="inline-flex items-center justify-end gap-1.5">
+                            {bisaBuka ? (
+                              buka ? (
+                                <ChevronDown size={15} aria-hidden="true" />
+                              ) : (
+                                <ChevronRight size={15} aria-hidden="true" />
+                              )
+                            ) : null}
+                            {(pageClamped - 1) * PAGE_SIZE + i + 1}
+                          </span>
+                        </Td>
+                        <Td className="num whitespace-nowrap">
+                          {fmtDate(r.tanggal)}
+                        </Td>
+                        <Td>
+                          <div className="font-medium text-ink-strong">
+                            {r.nama || 'Tanpa warga'}
+                          </div>
+                          {(r.nikKk ?? r.nik) ? (
+                            <div className="num mt-0.5 text-xs text-muted">
+                              NIK {r.nikKk ?? r.nik}
+                            </div>
+                          ) : null}
+                        </Td>
+                        <Td className="whitespace-nowrap">
+                          Kel. {formatNamaWilayah(r.kelurahan)}
+                        </Td>
+                        <Td className="text-muted">{r.petugas}</Td>
+                        <Td>
+                          <StatusBadge value="Selesai" />
+                        </Td>
+                      </Tr>
+                      {buka ? (
+                        <Tr hover={false} className="bg-surface-warm">
+                          <Td colSpan={6} className="px-4 py-3.5">
+                            <AnggotaSubmitDetail
+                              anggota={anggotaCache[r.id]}
+                              memuat={memuatId === r.id}
+                              galat={galatId === r.id}
+                              onCoba={() => void muatAnggota(r.id)}
+                            />
+                          </Td>
+                        </Tr>
+                      ) : null}
+                    </Fragment>
+                  )
+                }}
+                renderMobileRow={(r) => {
+                  const bisaBuka =
+                    r.formKode === KODE_FORM_BAWAAN.kunjunganRumah
+                  const buka = bukaId === r.id
+                  return (
+                    <MobileRow
+                      key={r.id}
                       className={cn(bisaBuka && 'cursor-pointer')}
                       onClick={bisaBuka ? () => bukaAnggota(r.id) : undefined}
                       onKeyDown={
@@ -602,389 +622,304 @@ function Laporan() {
                       tabIndex={bisaBuka ? 0 : undefined}
                       aria-expanded={bisaBuka ? buka : undefined}
                     >
-                      <Td>
-                        <span className="inline-flex items-center gap-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-ink-strong">
+                            {r.nama || r.formNama}
+                          </div>
+                          <div className="num mt-0.5 text-xs text-muted">
+                            {fmtDate(r.tanggal)} · {r.petugas}
+                            {r.kelurahan !== '—'
+                              ? ` · Kel. ${formatNamaWilayah(r.kelurahan)}`
+                              : ''}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <StatusBadge value="Selesai" />
                           {bisaBuka ? (
                             buka ? (
-                              <ChevronDown size={13} />
+                              <ChevronDown size={16} aria-hidden="true" />
                             ) : (
-                              <ChevronRight size={13} />
+                              <ChevronRight size={16} aria-hidden="true" />
                             )
                           ) : null}
-                          {(pageClamped - 1) * PAGE_SIZE + i + 1}
-                        </span>
-                      </Td>
-                      <Td className="whitespace-nowrap">
-                        {fmtDate(r.tanggal)}
-                      </Td>
-                      <Td>
-                        <div className="font-semibold text-ink">
-                          {r.formNama}
                         </div>
-                        <div className="text-[11px] text-muted">
-                          Versi {r.formVersion}
-                        </div>
-                      </Td>
-                      <Td>
-                        <div className="font-semibold text-ink">{r.nama}</div>
-                        <div className="text-[11px] text-muted">
-                          {(r.nikKk ?? r.nik)
-                            ? `NIK ${r.nikKk ?? r.nik}`
-                            : 'Tanpa warga'}
-                        </div>
-                      </Td>
-                      <Td className="whitespace-nowrap">Kel. {r.kelurahan}</Td>
-                      <Td className="text-muted">{r.petugas}</Td>
-                      <Td>
-                        <StatusBadge value="Selesai" />
-                      </Td>
-                    </Tr>
-                    {buka ? (
-                      <Tr hover={false} className="bg-surface-2/50">
-                        <Td colSpan={7} className="px-3 py-3">
+                      </div>
+                      {buka ? (
+                        <div
+                          className="mt-3 border-t border-line-2 pt-3"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <AnggotaSubmitDetail
                             anggota={anggotaCache[r.id]}
                             memuat={memuatId === r.id}
                             galat={galatId === r.id}
                             onCoba={() => void muatAnggota(r.id)}
                           />
-                        </Td>
-                      </Tr>
-                    ) : null}
-                  </Fragment>
-                )
-              }}
-              renderMobileRow={(r) => {
-                const bisaBuka = r.formKode === KODE_FORM_BAWAAN.kunjunganRumah
-                const buka = bukaId === r.id
-                return (
-                  <MobileRow
-                    key={r.id}
-                    className={cn(bisaBuka && 'cursor-pointer')}
-                    onClick={bisaBuka ? () => bukaAnggota(r.id) : undefined}
-                    onKeyDown={
-                      bisaBuka
-                        ? (e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault()
-                              bukaAnggota(r.id)
-                            }
-                          }
-                        : undefined
-                    }
-                    tabIndex={bisaBuka ? 0 : undefined}
-                    aria-expanded={bisaBuka ? buka : undefined}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-semibold text-ink">
-                          {r.formNama}
                         </div>
-                        <div className="text-[11px] text-muted">{r.nama}</div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <StatusBadge value="Selesai" />
-                        {bisaBuka ? (
-                          buka ? (
-                            <ChevronDown size={14} />
-                          ) : (
-                            <ChevronRight size={14} />
-                          )
-                        ) : null}
-                      </div>
-                    </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-muted">
-                        {fmtDate(r.tanggal)}
-                      </span>
-                      <span className="text-[11px] text-muted">
-                        · {r.petugas}
-                      </span>
-                      {r.kelurahan !== '—' ? (
-                        <span className="text-[11px] text-muted">
-                          · Kel. {r.kelurahan}
-                        </span>
                       ) : null}
-                    </div>
-                    {buka ? (
-                      // Klik di dalam detail (mis. "Coba lagi") tidak boleh
-                      // menutup collapse lewat bubble ke baris kartu.
-                      <div
-                        className="mt-3 border-t border-line-2 pt-3"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <AnggotaSubmitDetail
-                          anggota={anggotaCache[r.id]}
-                          memuat={memuatId === r.id}
-                          galat={galatId === r.id}
-                          onCoba={() => void muatAnggota(r.id)}
-                        />
-                      </div>
-                    ) : null}
-                  </MobileRow>
-                )
-              }}
-              toolbar={
-                <span className="text-xs font-semibold text-muted">
-                  Menampilkan {filtered.length} isian form · {wargaTerdata}{' '}
-                  warga tersimpan
-                </span>
-              }
-              info={info}
-              page={pageClamped}
-              canPrev={pageClamped > 1}
-              canNext={pageClamped < maxPage}
-              onPrev={() => setPage((p) => Math.max(1, p - 1))}
-              onNext={() => setPage((p) => Math.min(maxPage, p + 1))}
-            />
-          )}
-        </SectionCard>
-      </CollapsibleSection>
+                    </MobileRow>
+                  )
+                }}
+                info={info}
+                page={pageClamped}
+                canPrev={pageClamped > 1}
+                canNext={pageClamped < maxPage}
+                onPrev={() => setPage((p) => Math.max(1, p - 1))}
+                onNext={() => setPage((p) => Math.min(maxPage, p + 1))}
+              />
+            )}
+          </SectionCard>
 
-      {/* SECTION 2: Kegiatan Pemberdayaan */}
-      <CollapsibleSection
-        title="Kegiatan Pemberdayaan"
-        subtitle="Data kegiatan dari halaman Kegiatan dengan filter jenis, posyandu, pencarian"
-        open={openSection2}
-        onChange={setOpenSection2}
-      >
-        <FilterToolbar
-          title="Saring Kegiatan"
-          sub="Filter ikut memperbarui ringkasan, kop, dan tabel rekap kegiatan."
-        >
-          <Select
-            value={gJenis}
-            onChange={(e) => setGJenis(e.target.value)}
-            aria-label="Filter jenis kegiatan"
-            className="max-w-42.5 max-md:max-w-none"
-          >
-            <option value="all">Semua jenis</option>
-            {JENIS_KEGIATAN.map((j) => (
-              <option key={j}>{j}</option>
-            ))}
-          </Select>
-          <Select
-            value={gPosy}
-            onChange={(e) => setGPosy(e.target.value)}
-            aria-label="Filter posyandu"
-            className="max-w-42.5 max-md:max-w-none"
-          >
-            <option value="all">Semua posyandu</option>
-            {opsiPosyandu.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </Select>
-          <Input
-            value={gCari}
-            onChange={(e) => setGCari(e.target.value)}
-            placeholder="Cari nama/PJ/lokasi…"
-            aria-label="Cari kegiatan"
-            className="max-w-50 max-md:max-w-none"
+          <KopSection
+            title="Cetak & Unduh Laporan"
+            judul={judul}
+            setJudul={setJudul}
+            judulLabel="Judul laporan"
+            ttdNama={ttdNama}
+            setTtdNama={setTtdNama}
+            ttdJabatan={ttdJabatan}
+            setTtdJabatan={setTtdJabatan}
+            countText={`${formatAngka(filtered.length)} baris (maks. 60 ditampilkan pada kop cetak)`}
+            onDownloadCsv={downloadCsvKunjunganRumah}
+            onCopySummary={copySummary}
+            onCetak={() => cetakElemen(kopIsianRef.current)}
           />
-        </FilterToolbar>
 
-        <SectionCard
-          className="no-print"
-          title="Ringkasan Kegiatan"
-          sub="Rekap otomatis dari filter kegiatan di atas."
-        >
-          <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2">
-            <StatCard caption="Total kegiatan" value={totalKegiatan} />
-            <StatCard caption="Total peserta" value={totalPeserta} />
-            <StatCard caption="Total hadir" value={totalHadir} />
+          <div ref={kopIsianRef}>
+            <KopSurat
+              judul={judul}
+              subtitle={`Periode ${fmtDate(dari)} s.d. ${fmtDate(sampai)} · ${namaFormFilter} · ${formatAngka(filtered.length)} kunjungan`}
+              ttdNama={ttdNama}
+              ttdJabatan={ttdJabatan}
+            >
+              <KopTable
+                headers={[
+                  'No',
+                  'Tanggal',
+                  'Warga',
+                  'Kelurahan',
+                  'Petugas',
+                  'Status',
+                ]}
+                colSpan={6}
+                emptyMessage="Belum ada data pada periode ini."
+                rows={kopRows}
+                renderRow={(r, i) => (
+                  <tr
+                    key={r.id}
+                    className="border-b border-line-2 last:border-none"
+                  >
+                    <td className="num px-3 py-2 text-right">{i + 1}</td>
+                    <td className="num whitespace-nowrap px-3 py-2">
+                      {fmtDate(r.tanggal)}
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="font-medium text-ink-strong">
+                        {r.nama || 'Tanpa warga'}
+                      </div>
+                      {(r.nikKk ?? r.nik) ? (
+                        <div className="text-xs text-muted">
+                          NIK {r.nikKk ?? r.nik}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2">
+                      Kel. {formatNamaWilayah(r.kelurahan)}
+                    </td>
+                    <td className="px-3 py-2 text-muted">{r.petugas}</td>
+                    <td className="px-3 py-2">
+                      <StatusBadge value="Selesai" />
+                    </td>
+                  </tr>
+                )}
+              />
+            </KopSurat>
+          </div>
+        </>
+      ) : null}
+
+      {/* TAB 2: KEGIATAN POSYANDU */}
+      {activeTab === 'kegiatan' ? (
+        <>
+          <div className="no-print mt-5 grid grid-cols-4 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0">
             <StatCard
-              caption="Kehadiran"
+              flush
+              caption="Total kegiatan"
+              value={totalKegiatan}
+              className="max-md:border-b max-md:border-r max-md:border-line"
+            />
+            <StatCard
+              flush
+              caption="Total peserta"
+              value={totalPeserta}
+              className="max-md:border-b max-md:border-line"
+            />
+            <StatCard
+              flush
+              caption="Peserta hadir"
+              value={totalHadir}
+              className="max-md:border-r max-md:border-line"
+            />
+            <StatCard
+              flush
+              caption="Tingkat kehadiran"
               value={`${pctHadir}%`}
               progress={pctHadir}
             />
           </div>
-          <KelStatsGrid stats={gKelStats} unit="kegiatan" />
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {gJenisStats
-              .filter((s) => s.n > 0)
-              .map((s) => (
-                <span
-                  key={s.jenis}
-                  className="rounded-full bg-surface-2 px-2.5 py-1 text-[11px] text-muted"
-                >
-                  {s.jenis}: {s.n}
-                </span>
-              ))}
-            {gJenisStats.filter((s) => s.n > 0).length === 0 ? (
-              <span className="text-[11px] text-muted">
-                Belum ada kegiatan.
-              </span>
+
+          <div className="no-print">
+            <KelStatsGrid stats={gKelStats} unit="kegiatan" />
+            {gJenisStats.some((s) => s.n > 0) ? (
+              <p className="num mt-3 text-xs text-muted">
+                {gJenisStats
+                  .filter((s) => s.n > 0)
+                  .map((s) => `${s.jenis}: ${s.n}`)
+                  .join(' · ')}
+              </p>
             ) : null}
           </div>
-        </SectionCard>
 
-        <KopSection
-          title="Kop Laporan Kegiatan"
-          sub="Atur judul & penanda tangan, lalu cetak / unduh CSV terpisah."
-          judul={gJudul}
-          setJudul={setGJudul}
-          judulLabel="Judul laporan kegiatan"
-          ttdNama={ttdNama}
-          setTtdNama={setTtdNama}
-          ttdJabatan={ttdJabatan}
-          setTtdJabatan={setTtdJabatan}
-          countText={
-            <>
-              {filteredKegiatan.length} kegiatan · 1–
-              {Math.min(gKopRows.length, 60)} ditampilkan di kop.
-            </>
-          }
-          csvLabel="Unduh CSV Kegiatan"
-          onDownloadCsv={downloadKegiatanCsv}
-          onCopySummary={copyKegiatanSummary}
-          onCetak={() => cetakElemen(kopKegiatanRef.current)}
-        />
-
-        <div ref={kopKegiatanRef}>
-          <KopSurat
-            judul={gJudul}
-            subtitle={
-              <>
-                Periode {fmtDate(dari)} – {fmtDate(sampai)} ·{' '}
-                {filteredKegiatan.length} kegiatan · {totalHadir}/{totalPeserta}{' '}
-                hadir ({pctHadir}%)
-              </>
-            }
-            ttdNama={ttdNama}
-            ttdJabatan={ttdJabatan}
-          >
-            <KopTable
-              headers={[
-                'No',
-                'Tanggal',
-                'Nama Kegiatan',
-                'Wilayah',
-                'Petugas',
-                'Peserta',
-                'Deskripsi',
+          <SectionCard className="no-print" title="Daftar Kegiatan">
+            <DataTable
+              flat
+              columns={[
+                { key: 'no', label: 'No', align: 'right' },
+                { key: 'tgl', label: 'Tanggal' },
+                { key: 'nama', label: 'Kegiatan' },
+                { key: 'wilayah', label: 'Lokasi' },
+                { key: 'petugas', label: 'Petugas' },
+                { key: 'peserta', label: 'Hadir', align: 'right' },
               ]}
-              colSpan={7}
-              emptyMessage="Belum ada kegiatan untuk filter ini. Isi di halaman Kegiatan."
-              rows={gKopRows}
+              rows={gPageRows}
+              emptyMessage="Belum ada kegiatan pada periode ini."
               renderRow={(r, i) => (
-                <tr
-                  key={i}
-                  className="border-b border-surface-2 last:border-none"
-                >
-                  <td className="px-2.5 py-2">{i + 1}</td>
-                  <td className="whitespace-nowrap px-2.5 py-2">
-                    {fmtDate(r.tgl)} {r.jam ? `· ${r.jam}` : ''}
-                  </td>
-                  <td className="px-2.5 py-2">
-                    <div className="font-semibold">{r.nama}</div>
-                    <div className="text-muted">{r.jenis}</div>
-                  </td>
-                  <td className="whitespace-nowrap px-2.5 py-2">
-                    Kel. {r.kel} {r.posy ? `· ${r.posy}` : ''} · {r.lokasi}
-                  </td>
-                  <td className="px-2.5 py-2">{r.petugas}</td>
-                  <td className="whitespace-nowrap px-2.5 py-2">
-                    {r.hadir}/{r.total}
-                  </td>
-                  <td className="px-2.5 py-2 text-muted">
-                    {r.deskripsi || '—'}
-                  </td>
-                </tr>
+                <Tr key={i}>
+                  <Td className="num text-right">
+                    {(gPageClamped - 1) * PAGE_SIZE + i + 1}
+                  </Td>
+                  <Td className="num whitespace-nowrap">
+                    {fmtDate(r.tgl)}{' '}
+                    {r.jam ? <span className="text-muted">{r.jam}</span> : null}
+                  </Td>
+                  <Td>
+                    <div className="font-medium text-ink-strong">{r.nama}</div>
+                    <div className="mt-0.5 text-xs text-muted">{r.jenis}</div>
+                  </Td>
+                  <Td>
+                    <div>
+                      Kel. {formatNamaWilayah(r.kel)}{' '}
+                      {r.posy ? `· ${r.posy}` : ''}
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted">{r.lokasi}</div>
+                  </Td>
+                  <Td className="text-muted">{r.petugas}</Td>
+                  <Td className="num whitespace-nowrap text-right">
+                    <div className="font-medium text-ink-strong">
+                      {r.hadir}/{r.total}
+                    </div>
+                    <div className="text-xs text-muted">{r.foto} foto</div>
+                  </Td>
+                </Tr>
               )}
+              renderMobileRow={(r, i) => (
+                <MobileRow key={i}>
+                  <div className="text-sm font-semibold text-ink-strong">
+                    {r.nama}
+                  </div>
+                  <div className="num mt-0.5 text-xs text-muted">
+                    {r.jenis} · {fmtDate(r.tgl)} {r.jam}
+                  </div>
+                  <div className="mt-1 text-xs text-muted">
+                    Kel. {formatNamaWilayah(r.kel)}{' '}
+                    {r.posy ? `· ${r.posy}` : ''} · {r.lokasi}
+                  </div>
+                  <div className="num mt-1.5 flex items-center justify-between gap-2 text-xs text-muted">
+                    <span>{r.petugas}</span>
+                    <span>
+                      {r.hadir}/{r.total} hadir · {r.foto} foto
+                    </span>
+                  </div>
+                </MobileRow>
+              )}
+              info={gInfo}
+              page={gPageClamped}
+              canPrev={gPageClamped > 1}
+              canNext={gPageClamped < gMaxPage}
+              onPrev={() => setGPage((p) => Math.max(1, p - 1))}
+              onNext={() => setGPage((p) => Math.min(gMaxPage, p + 1))}
             />
-          </KopSurat>
-        </div>
+          </SectionCard>
 
-        <SectionCard
-          className="no-print"
-          title="Tabel Rekap Kegiatan"
-          sub="Data dari halaman Kegiatan, tetap kosong sampai user input. Hadir/total ringkas."
-        >
-          <DataTable
-            columns={[
-              { key: 'no', label: 'No' },
-              { key: 'tgl', label: 'Tanggal' },
-              { key: 'nama', label: 'Nama & jenis' },
-              { key: 'wilayah', label: 'Wilayah' },
-              { key: 'petugas', label: 'Petugas' },
-              { key: 'peserta', label: 'Peserta' },
-              { key: 'deskripsi', label: 'Deskripsi' },
-            ]}
-            rows={gPageRows}
-            emptyMessage="Belum ada kegiatan untuk filter ini. Isi di halaman Kegiatan."
-            renderRow={(r, i) => (
-              <Tr key={i} className="truncate">
-                <Td>{(gPageClamped - 1) * PAGE_SIZE + i + 1}</Td>
-                <Td className="whitespace-nowrap">
-                  {fmtDate(r.tgl)} <span className="text-muted">{r.jam}</span>
-                </Td>
-                <Td>
-                  <div className="font-semibold text-ink">{r.nama}</div>
-                  <div className="text-[11px] text-muted">{r.jenis}</div>
-                </Td>
-                <Td>
-                  <div>
-                    Kel. {r.kel} {r.posy ? `· ${r.posy}` : ''}
-                  </div>
-                  <div className="text-[11px] text-muted">{r.lokasi}</div>
-                </Td>
-                <Td>{r.petugas}</Td>
-                <Td className="whitespace-nowrap">
-                  {r.hadir}/{r.total}
-                  <div className="text-[11px] text-muted">{r.foto} foto</div>
-                </Td>
-                <Td className="max-w-50 truncate text-muted">
-                  {r.deskripsi || '—'}
-                </Td>
-              </Tr>
-            )}
-            renderMobileRow={(r, i) => (
-              <MobileRow key={i}>
-                <div className="font-semibold text-ink">{r.nama}</div>
-                <div className="text-[11px] text-muted">
-                  {r.jenis} · {fmtDate(r.tgl)} {r.jam}
-                </div>
-                <div className="mt-1 text-[11px] text-muted">
-                  Kel. {r.kel} {r.posy ? `· ${r.posy}` : ''} · {r.lokasi}
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-muted">
-                    Petugas: {r.petugas}
-                  </span>
-                  <span className="text-[11px] text-muted">
-                    {r.hadir}/{r.total} hadir · {r.foto} foto
-                  </span>
-                </div>
-                {r.deskripsi ? (
-                  <div className="mt-1 text-[11px] text-muted truncate">
-                    {r.deskripsi}
-                  </div>
-                ) : null}
-              </MobileRow>
-            )}
-            toolbar={
-              <span className="text-xs font-semibold text-muted">
-                Menampilkan {filteredKegiatan.length} kegiatan · {totalHadir}/
-                {totalPeserta} hadir ({pctHadir}%)
-              </span>
-            }
-            info={gInfo}
-            page={gPageClamped}
-            canPrev={gPageClamped > 1}
-            canNext={gPageClamped < gMaxPage}
-            onPrev={() => setGPage((p) => Math.max(1, p - 1))}
-            onNext={() => setGPage((p) => Math.min(gMaxPage, p + 1))}
+          <KopSection
+            title="Cetak & Unduh Laporan Kegiatan"
+            judul={gJudul}
+            setJudul={setGJudul}
+            judulLabel="Judul laporan kegiatan"
+            ttdNama={ttdNama}
+            setTtdNama={setTtdNama}
+            ttdJabatan={ttdJabatan}
+            setTtdJabatan={setTtdJabatan}
+            countText={`${formatAngka(filteredKegiatan.length)} kegiatan`}
+            csvLabel="Unduh CSV"
+            onDownloadCsv={downloadKegiatanCsv}
+            onCopySummary={copyKegiatanSummary}
+            onCetak={() => cetakElemen(kopKegiatanRef.current)}
           />
-        </SectionCard>
-      </CollapsibleSection>
 
-      {/* SECTION 4: Riwayat Submit Form (Audit Trail) */}
-      <CollapsibleSection
-        title="Riwayat Submit Form (Audit Trail)"
-        subtitle="Log submit form builder dengan detail jawaban per submit"
-        open={openSection4}
-        onChange={setOpenSection4}
-      >
+          <div ref={kopKegiatanRef}>
+            <KopSurat
+              judul={gJudul}
+              subtitle={`Periode ${fmtDate(dari)} s.d. ${fmtDate(sampai)} · ${filteredKegiatan.length} kegiatan · ${totalHadir}/${totalPeserta} hadir (${pctHadir}%)`}
+              ttdNama={ttdNama}
+              ttdJabatan={ttdJabatan}
+            >
+              <KopTable
+                headers={[
+                  'No',
+                  'Tanggal',
+                  'Kegiatan',
+                  'Lokasi',
+                  'Petugas',
+                  'Hadir',
+                ]}
+                colSpan={6}
+                emptyMessage="Belum ada kegiatan pada periode ini."
+                rows={gKopRows}
+                renderRow={(r, i) => (
+                  <tr
+                    key={i}
+                    className="border-b border-line-2 last:border-none"
+                  >
+                    <td className="num px-3 py-2 text-right">{i + 1}</td>
+                    <td className="num whitespace-nowrap px-3 py-2">
+                      {fmtDate(r.tgl)} {r.jam ? `· ${r.jam}` : ''}
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="font-medium text-ink-strong">
+                        {r.nama}
+                      </div>
+                      <div className="text-xs text-muted">{r.jenis}</div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2">
+                      Kel. {formatNamaWilayah(r.kel)}{' '}
+                      {r.posy ? `· ${r.posy}` : ''} · {r.lokasi}
+                    </td>
+                    <td className="px-3 py-2 text-muted">{r.petugas}</td>
+                    <td className="num whitespace-nowrap px-3 py-2 text-right">
+                      {r.hadir}/{r.total}
+                    </td>
+                  </tr>
+                )}
+              />
+            </KopSurat>
+          </div>
+        </>
+      ) : null}
+
+      {/* TAB 3: RIWAYAT FORMULIR */}
+      {activeTab === 'riwayat' ? (
         <RiwayatSubmitSection
           rows={riwayatSubmit}
           formList={formAdaSubmit}
@@ -994,7 +929,7 @@ function Laporan() {
           defaultSampai={sampai}
           defaultKel={kel}
         />
-      </CollapsibleSection>
+      ) : null}
     </AppShell>
   )
 }

@@ -149,25 +149,26 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
   return (
     <>
       <SectionCard
-        title="Kader"
-        sub="Kader di sini yang bisa dipilih sebagai petugas pencatat. Menonaktifkan tidak menghapus riwayat pencatatan."
-      >
-        <Toolbar>
+        title="Daftar Kader"
+        actions={
           <Button size="sm" variant="primary" onClick={() => bukaDlg()}>
             + Tambah kader
           </Button>
+        }
+      >
+        <Toolbar>
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Cari nama atau fasilitas…"
             aria-label="Cari kader"
-            className="max-w-55 max-md:max-w-none"
+            className="max-w-56 max-md:max-w-none"
           />
           <Select
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             aria-label="Filter status kader"
-            className="max-w-45 max-md:max-w-none"
+            className="max-w-44 max-md:max-w-none"
           >
             <option value="all">Semua status</option>
             <option value="on">Aktif</option>
@@ -177,7 +178,7 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
             value={filterFasilitas}
             onChange={(e) => setFilterFasilitas(e.target.value)}
             aria-label="Filter fasilitas"
-            className="max-w-45 max-md:max-w-none"
+            className="max-w-48 max-md:max-w-none"
           >
             <option value="all">Semua fasilitas</option>
             {fasilitas.map((f) => (
@@ -186,7 +187,7 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
               </option>
             ))}
           </Select>
-          <span className="ml-auto text-xs text-muted">
+          <span className="num ml-auto text-sm font-medium text-muted max-md:ml-0">
             {terfilter.length} dari {pengguna.length} kader
           </span>
         </Toolbar>
@@ -240,9 +241,7 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
                   value={p.aktif ? 'Aktif' : 'Nonaktif'}
                 />
               </div>
-              <div className="mt-1 text-[11px] text-muted">
-                {p.phone ?? '—'}
-              </div>
+              <div className="mt-1 text-xs text-muted">{p.phone ?? '—'}</div>
               <div className="mt-2 flex gap-2">
                 <Button size="sm" onClick={() => bukaDlg(p)}>
                   Ubah
@@ -267,11 +266,6 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
             required
             error={dlg.errs.nama}
             invalid={!!dlg.errs.nama}
-            hint={
-              dlg.lama
-                ? undefined
-                : 'Nama ini jadi kunci pencocokan saat diubah, dan dipakai untuk mencocokkan kader di rekap.'
-            }
           >
             <Input
               value={dlg.form.nama}
@@ -286,7 +280,6 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
             required
             error={dlg.errs.fasKesId}
             invalid={!!dlg.errs.fasKesId}
-            hint="Menentukan kelurahan tugas sekaligus membatasi petugas ke fasilitasnya sendiri."
           >
             <Select
               value={dlg.form.fasKesId}

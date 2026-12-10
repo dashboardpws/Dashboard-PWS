@@ -2,98 +2,49 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { Button, Group, Modal, Text } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import {
-  ExpandMore,
-  Assignment,
-  AssignmentOutlined,
-  Logout,
-  LogoutOutlined,
-} from '@mui/icons-material'
+  ChevronDown,
+  FileText,
+  HelpCircle,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { APP_BRAND } from '@/lib/constants'
 import { navItemsForUser, setDynamicFormChildren } from '@/lib/nav/nav'
 import type { NavItem } from '@/lib/nav/nav'
 import { useAuth } from '@/providers/auth'
+import { useTour } from '@/providers/tour'
 import { cn } from '@/lib/utils'
 import { getNavForms, onNavFormsChange } from '@/lib/nav/nav-forms-cache'
+import { useNotifikasi } from '@/hooks/notifikasi/use-notifikasi'
+import { FILTER_SEMUA } from '@/lib/notifikasi/ringkasan'
 import type { BarisFormulirTerisi } from '@/lib/server/survey/form-runtime.server'
+import ThemeToggle from '@/components/ui/ThemeToggle'
 import brandIcon from '@/assets/brandIcon.png'
+import { Assignment, AssignmentOutlined } from '@mui/icons-material'
 
 export interface SidebarProps {
   collapsed?: boolean
   onToggleCollapsed?: () => void
 }
 
-/**
- * Mendeteksi dark mode berdasarkan class pada elemen <html>.
- */
-function useIsDarkMode() {
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof window === 'undefined') return false
-
-    return document.documentElement.classList.contains('dark')
-  })
-
-  useEffect(() => {
-    const checkDark = () => {
-      setIsDark(document.documentElement.classList.contains('dark'))
-    }
-
-    checkDark()
-
-    const observer = new MutationObserver(checkDark)
-
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class', 'data-theme'],
-    })
-
-    return () => observer.disconnect()
-  }, [])
-
-  return isDark
-}
-
-/**
- * Standar layout navigasi.
- *
- * Item utama:
- * - Tinggi minimum 40px.
- * - Ikon dan teks berada dalam satu flex row.
- *
- * Item anak:
- * - Tinggi minimum 36px.
- * - Menggunakan standar ikon dan tipografi yang sama.
- */
 const LINK_KELAS =
-  'flex min-h-10 items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-200 ease-in-out hover:bg-surface-2'
+  'group flex min-h-11 items-center rounded-[6px] px-3 py-2 text-sm font-medium text-ink-2 transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
-const LINK_KELAS_TERLIPAT = 'justify-center gap-0 px-0'
+const LINK_KELAS_TERLIPAT = 'justify-center px-0'
 
-const AKTIF_INDUK = 'border border-accent-border bg-accent-light font-semibold'
+const AKTIF_INDUK =
+  'bg-nav-active text-[var(--color-accent-ink)] font-semibold hover:bg-nav-active hover:text-[var(--color-accent-ink)]'
 
 const LINK_ANAK =
-  'flex min-h-9 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-surface-2'
+  'flex min-h-10 items-center gap-2.5 rounded-[6px] px-3 py-2 text-sm font-medium text-ink-2 transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong'
 
-const AKTIF_ANAK = 'bg-accent-light text-accent font-semibold'
+const AKTIF_ANAK =
+  'bg-nav-active text-[var(--color-accent-ink)] font-semibold hover:bg-nav-active'
 
-/**
- * Standar tipografi seluruh label navigasi.
- *
- * Ukuran font 14px dengan line-height 20px.
- * Tinggi line box disamakan dengan kotak ikon.
- */
-const NAV_LABEL_KELAS = 'block min-w-0 truncate text-sm leading-5 font-medium'
+const NAV_LABEL_KELAS = 'block min-w-0 truncate leading-snug'
 
-/**
- * Wrapper ikon navigasi.
- *
- * Semua ikon mendapatkan area yang sama, yaitu 20x20px.
- * SVG ditempatkan di tengah area tersebut dengan ukuran 18px.
- *
- * Wrapper ini menormalkan geometri layout tanpa mengubah
- * bentuk asli ikon Material UI.
- */
 function SidebarIcon({
   children,
   className,
@@ -105,7 +56,7 @@ function SidebarIcon({
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex h-5 w-5 shrink-0 items-center justify-center',
+        'inline-flex h-5 w-5 shrink-0 items-center justify-center text-muted group-aria-[current=page]:text-accent',
         className,
       )}
     >
@@ -114,23 +65,6 @@ function SidebarIcon({
   )
 }
 
-/**
- * Komponen ikon Material UI dengan ukuran standar.
- */
-function SidebarSvgIcon({
-  children,
-  className,
-}: {
-  children: ReactNode
-  className?: string
-}) {
-  return <SidebarIcon className={className}>{children}</SidebarIcon>
-}
-
-/**
- * Kepala dropdown:
- * tombol selebar container, ikon, label, dan chevron opsional.
- */
 function DropdownTrigger({
   label,
   isOpen,
@@ -148,135 +82,111 @@ function DropdownTrigger({
     <button
       type="button"
       onClick={onToggle}
-      aria-expanded={showChevron ? isOpen : undefined}
-      className={cn(LINK_KELAS, 'w-full gap-2.5')}
+      aria-expanded={isOpen}
+      className={cn(LINK_KELAS, 'w-full cursor-pointer gap-3 text-left')}
     >
       <SidebarIcon>{icon}</SidebarIcon>
 
-      <span
-        className={cn(NAV_LABEL_KELAS, 'text-ink-2', showChevron && 'flex-1')}
-      >
-        {label}
-      </span>
+      <span className={cn(NAV_LABEL_KELAS, 'flex-1')}>{label}</span>
 
-      {showChevron && (
-        <SidebarSvgIcon>
-          <ExpandMore
-            sx={{
-              fontSize: 18,
-              display: 'block',
-            }}
-            className={cn(
-              'text-muted transition-transform duration-200',
-              isOpen && 'rotate-180',
-            )}
-          />
-        </SidebarSvgIcon>
-      )}
+      {showChevron !== false ? (
+        <ChevronDown
+          size={16}
+          className={cn(
+            'shrink-0 text-muted transition-transform duration-180',
+            isOpen && 'rotate-180',
+          )}
+          aria-hidden="true"
+        />
+      ) : null}
     </button>
   )
 }
 
-/**
- * Daftar item di dalam dropdown.
- */
 function DropdownDaftar({ children }: { children: ReactNode }) {
   return (
-    <ul className="mt-1 ml-6 space-y-1 animate-slide-down" role="menu">
+    <ul className="mt-1 ml-4 space-y-0.5 animate-slide-down" role="menu">
       {children}
     </ul>
   )
 }
 
-/**
- * Link navigasi biasa.
- */
 function NavItemLink({
   item,
   collapsed,
-  isDark,
+  queueCount,
+  queueCritical,
 }: {
   item: NavItem
   collapsed: boolean
-  isDark: boolean
+  queueCount?: number
+  queueCritical?: boolean
 }) {
-  const IconComponent = isDark ? (item.IconFilled ?? item.Icon) : item.Icon
+  const IconComponent = item.Icon
 
   return (
     <Link
       to={item.to}
       activeOptions={{ exact: item.to === '/' }}
-      className={cn(LINK_KELAS, collapsed ? LINK_KELAS_TERLIPAT : 'gap-2.5')}
+      className={cn(LINK_KELAS, collapsed ? LINK_KELAS_TERLIPAT : 'gap-3')}
       activeProps={{
         className: AKTIF_INDUK,
       }}
+      aria-label={collapsed ? item.label : undefined}
+      title={collapsed ? item.label : undefined}
     >
-      <SidebarSvgIcon>
-        <IconComponent
-          sx={{
-            fontSize: 18,
-            display: 'block',
-          }}
-        />
-      </SidebarSvgIcon>
+      <SidebarIcon>
+        <IconComponent sx={{ fontSize: 19, display: 'block' }} />
+      </SidebarIcon>
 
-      <span
-        className={cn(
-          NAV_LABEL_KELAS,
-          'text-ink-2 transition-opacity duration-200',
-          collapsed ? 'w-0 opacity-0' : 'opacity-100',
-        )}
-      >
-        {item.label}
-      </span>
+      {!collapsed ? (
+        <>
+          <span className={cn(NAV_LABEL_KELAS, 'flex-1')}>{item.label}</span>
+          {queueCount && queueCount > 0 ? (
+            <span
+              className={cn(
+                'num shrink-0 text-xs font-semibold',
+                queueCritical ? 'text-danger' : 'text-warn',
+              )}
+              aria-label={`${queueCount} aktif`}
+            >
+              {queueCount > 99 ? '99+' : queueCount}
+            </span>
+          ) : null}
+        </>
+      ) : null}
     </Link>
   )
 }
 
-/**
- * Navigasi dengan dropdown.
- */
 function NavItemDropdown({
   item,
   collapsed,
   openDropdown,
   setOpenDropdown,
-  isDark,
 }: {
   item: NavItem
   collapsed: boolean
   openDropdown: string | null
   setOpenDropdown: (key: string | null) => void
-  isDark: boolean
 }) {
-  const IconComponent = isDark ? (item.IconFilled ?? item.Icon) : item.Icon
-
-  const isOpen = openDropdown === item.to
+  const IconComponent = item.Icon
   const dropdownKey = item.to ?? item.label
+  const isOpen = openDropdown === dropdownKey
 
-  /**
-   * Pada mode collapsed, dropdown diarahkan langsung ke halaman induk.
-   */
   if (collapsed) {
     return (
       <Link
         to={item.to}
         activeOptions={{ exact: item.to === '/' }}
         className={cn(LINK_KELAS, LINK_KELAS_TERLIPAT)}
-        activeProps={{
-          className: AKTIF_INDUK,
-        }}
+        activeProps={{ className: AKTIF_INDUK }}
         aria-label={item.label}
         title={item.label}
       >
-        <SidebarSvgIcon>
-          <IconComponent
-            sx={{
-              fontSize: 18,
-              display: 'block',
-            }}
-          />
-        </SidebarSvgIcon>
+        <SidebarIcon>
+          <IconComponent sx={{ fontSize: 19, display: 'block' }} />
+        </SidebarIcon>
       </Link>
     )
   }
@@ -286,102 +196,62 @@ function NavItemDropdown({
       <DropdownTrigger
         label={item.label}
         isOpen={isOpen}
-        onToggle={() => {
-          setOpenDropdown(isOpen ? null : dropdownKey)
-        }}
-        showChevron
-        icon={
-          <IconComponent
-            sx={{
-              fontSize: 18,
-              display: 'block',
-            }}
-          />
-        }
+        onToggle={() => setOpenDropdown(isOpen ? null : dropdownKey)}
+        icon={<IconComponent sx={{ fontSize: 19, display: 'block' }} />}
       />
 
-      {isOpen && (
+      {isOpen ? (
         <DropdownDaftar>
           {(item.children ?? []).map((child) => {
-            const ChildIcon = isDark
-              ? (child.IconFilled ?? child.Icon)
-              : child.Icon
-
+            const ChildIcon = child.Icon
             return (
               <li key={child.to} role="none">
                 <Link
                   to={child.to}
-                  activeOptions={{
-                    exact: child.to === '/',
-                  }}
+                  activeOptions={{ exact: child.to === '/' }}
                   className={LINK_ANAK}
-                  activeProps={{
-                    className: AKTIF_ANAK,
-                  }}
+                  activeProps={{ className: AKTIF_ANAK }}
                 >
-                  <SidebarSvgIcon>
-                    <ChildIcon
-                      sx={{
-                        fontSize: 18,
-                        display: 'block',
-                      }}
-                    />
-                  </SidebarSvgIcon>
-
-                  <span className={cn(NAV_LABEL_KELAS, 'text-ink-2')}>
-                    {child.label}
-                  </span>
+                  <SidebarIcon>
+                    <ChildIcon sx={{ fontSize: 18, display: 'block' }} />
+                  </SidebarIcon>
+                  <span className={NAV_LABEL_KELAS}>{child.label}</span>
                 </Link>
               </li>
             )
           })}
         </DropdownDaftar>
-      )}
+      ) : null}
     </div>
   )
 }
 
-/**
- * Dropdown formulir dinamis.
- */
 function FormulirDropdownTrigger({
   collapsed,
   openDropdown,
   setOpenDropdown,
   forms,
-  isDark,
 }: {
   collapsed: boolean
   openDropdown: string | null
   setOpenDropdown: (key: string | null) => void
   forms: BarisFormulirTerisi[]
-  isDark: boolean
 }) {
   const isOpen = openDropdown === 'formulir'
-  const dropdownKey = 'formulir'
 
-  const FormIcon = isDark ? Assignment : AssignmentOutlined
-
-  /**
-   * Pada mode collapsed, ikon mengarah langsung ke halaman formulir.
-   */
   if (collapsed) {
     return (
       <Link
         to="/form"
         search={{ jenis: '' }}
         className={cn(LINK_KELAS, LINK_KELAS_TERLIPAT)}
+        activeProps={{ className: AKTIF_INDUK }}
         aria-label="Formulir"
         title="Formulir"
       >
-        <SidebarSvgIcon>
-          <FormIcon
-            sx={{
-              fontSize: 18,
-              display: 'block',
-            }}
-          />
-        </SidebarSvgIcon>
+        <SidebarIcon>
+          <FileText size={18} strokeWidth={1.8} />
+        </SidebarIcon>
       </Link>
     )
   }
@@ -391,83 +261,66 @@ function FormulirDropdownTrigger({
       <DropdownTrigger
         label="Formulir"
         isOpen={isOpen}
-        onToggle={() => {
-          setOpenDropdown(isOpen ? null : dropdownKey)
-        }}
-        icon={
-          <FormIcon
-            sx={{
-              fontSize: 18,
-              display: 'block',
-            }}
-            className="text-accent"
-          />
-        }
+        onToggle={() => setOpenDropdown(isOpen ? null : 'formulir')}
+        icon={<FileText size={18} strokeWidth={1.8} />}
       />
 
-      {isOpen && (
+      {isOpen ? (
         <DropdownDaftar>
-          {forms.length === 0 ? (
-            <li role="none">
-              <span className={cn(NAV_LABEL_KELAS, 'px-3 py-2 text-muted')}>
-                Belum ada form kustom
-              </span>
+          <li role="none">
+            <Link
+              to="/form"
+              search={{ jenis: '' }}
+              className={LINK_ANAK}
+              activeProps={{ className: AKTIF_ANAK }}
+            >
+              <span className={NAV_LABEL_KELAS}>Semua formulir</span>
+            </Link>
+          </li>
+          {forms.map((form) => (
+            <li key={form.formVersionId} role="none">
+              <Link
+                to="/isi/$formVersionId"
+                params={{ formVersionId: form.formVersionId }}
+                className={LINK_ANAK}
+                activeProps={{ className: AKTIF_ANAK }}
+              >
+                <span className={NAV_LABEL_KELAS}>{form.nama}</span>
+              </Link>
             </li>
-          ) : (
-            forms.map((form) => (
-              <li key={form.formVersionId} role="none">
-                <Link
-                  to="/isi/$formVersionId"
-                  params={{
-                    formVersionId: form.formVersionId,
-                  }}
-                  className={LINK_ANAK}
-                  activeProps={{
-                    className: AKTIF_ANAK,
-                  }}
-                >
-                  <span className={cn(NAV_LABEL_KELAS, 'text-ink-2')}>
-                    {form.nama}
-                  </span>
-                </Link>
-              </li>
-            ))
-          )}
+          ))}
         </DropdownDaftar>
-      )}
+      ) : null}
     </div>
   )
 }
 
-/**
- * Sidebar utama aplikasi.
- */
 export function Sidebar({
   collapsed = false,
   onToggleCollapsed,
 }: SidebarProps) {
   const { logout } = useAuth()
+  const { mulaiTour, tersedia: adaTour } = useTour()
   const navigate = useNavigate()
   const [logoutOpened, { open: openLogout, close: closeLogout }] =
     useDisclosure(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
-  const handleOpenLogoutModal = () => {
-    openLogout()
-  }
+  // Ambil jumlah antrean notifikasi aktif untuk ditampilkan di item nav Notifikasi
+  const { ringkasan } = useNotifikasi({
+    severity: FILTER_SEMUA,
+    type: FILTER_SEMUA,
+    region: FILTER_SEMUA,
+  })
 
   const handleLogout = async () => {
     if (isLoggingOut) return
-
     setIsLoggingOut(true)
 
     try {
       await logout()
       closeLogout()
-      await navigate({
-        to: '/pin',
-        replace: true,
-      })
+      await navigate({ to: '/pin', replace: true })
     } catch (error) {
       console.error('Gagal logout:', error)
     } finally {
@@ -476,52 +329,42 @@ export function Sidebar({
   }
 
   const items = navItemsForUser()
-  const isDark = useIsDarkMode()
-
   const [openDropdown, setOpenDropdown] = useState<string | null>(null)
-
   const [navForms, setNavForms] = useState<BarisFormulirTerisi[]>([])
-
   const [loadingForms, setLoadingForms] = useState(true)
 
-  const LogoutIconComponent = isDark ? Logout : LogoutOutlined
-
-  const DynamicAssignmentIcon = isDark ? Assignment : AssignmentOutlined
-
-  /**
-   * Memuat formulir dinamis dan mendaftarkan item navigasinya.
-   */
   const loadForms = useCallback(() => {
     let cancelled = false
 
-    getNavForms().then((data) => {
-      if (cancelled) return
-
-      setNavForms(data)
-      setLoadingForms(false)
-
-      setDynamicFormChildren(
-        data.map((form) => ({
-          label: form.nama,
-          to: `/isi/${form.formVersionId}`,
-          Icon: DynamicAssignmentIcon,
-          IconFilled: Assignment,
-        })),
-      )
-    })
+    getNavForms()
+      .then((data) => {
+        if (cancelled) return
+        setNavForms(data)
+        setLoadingForms(false)
+        setDynamicFormChildren(
+          data.map((form) => ({
+            label: form.nama,
+            to: `/isi/${form.formVersionId}`,
+            Icon: AssignmentOutlined,
+            IconFilled: Assignment,
+          })),
+        )
+      })
+      .catch(() => {
+        if (cancelled) return
+        setLoadingForms(false)
+      })
 
     return () => {
       cancelled = true
     }
-  }, [DynamicAssignmentIcon])
+  }, [])
 
   useEffect(() => {
     const cleanup = loadForms()
-
     const unsubscribe = onNavFormsChange(() => {
       loadForms()
     })
-
     return () => {
       cleanup()
       unsubscribe()
@@ -531,56 +374,76 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        'sticky top-0 hidden h-screen flex-none flex-col overflow-hidden border-r border-line bg-surface-warm transition-[width] duration-300 ease-in-out md:flex print:hidden',
-        collapsed ? 'w-16' : 'w-52.5',
+        'sticky top-0 hidden h-screen flex-none flex-col overflow-hidden border-r border-line bg-surface transition-[width] duration-200 md:flex print:hidden',
+        collapsed ? 'w-18' : 'w-[276px]',
       )}
     >
-      {/* Brand */}
-      <button
-        type="button"
-        onClick={onToggleCollapsed}
-        aria-label={collapsed ? 'Perluas sidebar' : 'Lipat sidebar'}
-        aria-expanded={!collapsed}
+      {/* Identitas instansi lebih menonjol dibanding tautan menu */}
+      <div
         className={cn(
-          'm-3 flex shrink-0 items-center rounded-lg bg-brand transition-colors hover:opacity-90',
-          collapsed ? 'justify-center' : 'justify-start',
+          'flex shrink-0 items-center px-4 pb-4 pt-6',
+          collapsed ? 'justify-center px-3' : 'justify-between gap-2',
         )}
       >
-        <div
+        <Link
+          to="/"
           className={cn(
-            'my-2 mx-3 flex shrink-0 items-center transition-[gap] duration-300',
-            collapsed ? 'gap-0' : 'gap-2.5',
+            'flex min-w-0 items-center gap-3 rounded-[6px] focus-visible:outline-2 focus-visible:outline-accent',
+            collapsed && 'justify-center',
           )}
+          title="Puskesmas Trajeng"
         >
           <img
             src={brandIcon}
-            alt="Logo Puskesmas"
-            className="block h-7 w-auto shrink-0 object-contain"
+            alt="Logo Puskesmas Trajeng"
+            className="block h-9 w-9 shrink-0 object-contain"
           />
+          {!collapsed ? (
+            <div className="min-w-0">
+              <div className="truncate text-[17px] font-bold leading-tight tracking-[-0.02em] text-ink-strong">
+                Puskesmas Trajeng
+              </div>
+              <div className="truncate text-xs text-muted">Kota Pasuruan</div>
+            </div>
+          ) : null}
+        </Link>
 
-          <div
-            className={cn(
-              'overflow-hidden whitespace-nowrap text-white font-extrabold leading-tight transition-all duration-200 ease-in-out',
-              collapsed ? 'w-0 opacity-0' : 'w-auto opacity-100',
-            )}
+        {!collapsed && onToggleCollapsed ? (
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label="Lipat menu samping"
+            title="Lipat menu samping"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-muted transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong"
           >
-            <h1 className="text-[0.65rem]">{APP_BRAND.name}</h1>
+            <PanelLeftClose size={17} strokeWidth={1.8} />
+          </button>
+        ) : null}
+      </div>
 
-            <p className="text-left text-[0.6rem]">{APP_BRAND.region}</p>
-          </div>
+      {collapsed && onToggleCollapsed ? (
+        <div className="flex justify-center px-3 pb-2">
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label="Perluas menu samping"
+            title="Perluas menu samping"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[6px] text-muted transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong"
+          >
+            <PanelLeftOpen size={17} strokeWidth={1.8} />
+          </button>
         </div>
-      </button>
+      ) : null}
 
       {/* Navigasi utama */}
       <nav
-        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4 pt-4"
+        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4 pt-2"
         aria-label="Navigasi utama"
         data-tour="nav-sidebar"
       >
         {items.map((item) => {
           if (item.isDropdownTrigger) {
             if (loadingForms) return null
-
             return (
               <FormulirDropdownTrigger
                 key="formulir"
@@ -588,7 +451,6 @@ export function Sidebar({
                 openDropdown={openDropdown}
                 setOpenDropdown={setOpenDropdown}
                 forms={navForms}
-                isDark={isDark}
               />
             )
           }
@@ -601,93 +463,98 @@ export function Sidebar({
                 collapsed={collapsed}
                 openDropdown={openDropdown}
                 setOpenDropdown={setOpenDropdown}
-                isDark={isDark}
               />
             )
           }
 
+          const isNotifikasi = item.to === '/notifikasi'
           return (
             <NavItemLink
               key={item.to}
               item={item}
               collapsed={collapsed}
-              isDark={isDark}
+              queueCount={isNotifikasi ? ringkasan.total : undefined}
+              queueCritical={isNotifikasi ? ringkasan.kritis > 0 : undefined}
             />
           )
         })}
       </nav>
 
-      {/* Logout */}
-      <div className="shrink-0 border-t border-line p-3">
+      {/* Utilitas di kaki menu samping agar kanvas bersih tanpa topbar ganda */}
+      <div className="shrink-0 space-y-1 border-t border-line p-3">
+        {adaTour ? (
+          <button
+            type="button"
+            onClick={mulaiTour}
+            aria-label="Panduan halaman ini"
+            title={collapsed ? 'Panduan halaman ini' : undefined}
+            className={cn(
+              LINK_KELAS,
+              'w-full cursor-pointer',
+              collapsed ? LINK_KELAS_TERLIPAT : 'gap-3',
+            )}
+          >
+            <SidebarIcon>
+              <HelpCircle size={18} strokeWidth={1.8} />
+            </SidebarIcon>
+            {!collapsed ? <span>Panduan</span> : null}
+          </button>
+        ) : null}
+
+        <ThemeToggle showLabel={!collapsed} fullWidth />
+
         <button
           type="button"
-          onClick={handleOpenLogoutModal}
+          onClick={openLogout}
           aria-label="Keluar"
           title={collapsed ? 'Keluar' : undefined}
           className={cn(
-            'flex min-h-10 w-full items-center rounded-lg py-2.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10',
-            collapsed ? 'justify-center' : 'gap-2.5 px-3',
+            'flex min-h-11 w-full cursor-pointer items-center rounded-[6px] text-sm font-medium text-danger transition-colors duration-180 hover:bg-danger-soft',
+            collapsed ? 'justify-center px-0' : 'gap-3 px-3',
           )}
         >
-          <SidebarSvgIcon>
-            <LogoutIconComponent
-              sx={{
-                fontSize: 18,
-                display: 'block',
-              }}
-            />
-          </SidebarSvgIcon>
-
-          <span
-            className={cn(
-              NAV_LABEL_KELAS,
-              'text-danger transition-opacity duration-200',
-              collapsed ? 'sr-only' : 'opacity-100',
-            )}
-          >
-            Keluar
-          </span>
+          <LogOut size={18} strokeWidth={1.8} aria-hidden="true" />
+          {!collapsed ? <span>Keluar</span> : null}
         </button>
       </div>
 
       <Modal
         opened={logoutOpened}
         onClose={closeLogout}
-        title="Konfirmasi Logout"
+        title="Keluar dari aplikasi?"
         centered
         size="sm"
         closeOnClickOutside={!isLoggingOut}
         closeOnEscape={!isLoggingOut}
         styles={{
-          // Mengubah background utama isi modal
           content: {
-            backgroundColor: 'var(--color-surface)', // atau gunakan variabel CSS: 'var(--mantine-color-dark-7)'
-            color: 'var(--color-ink)',
-          },
-          // Mengubah background bagian header modal agar warnanya menyatu
-          header: {
             backgroundColor: 'var(--color-surface)',
             color: 'var(--color-ink)',
-            fontWeight: 'bolder',
+            border: '1px solid var(--color-line)',
+          },
+          header: {
+            backgroundColor: 'var(--color-surface)',
+            color: 'var(--color-ink-strong)',
+            fontWeight: 600,
           },
         }}
-        // className='bg-surface!'
       >
-        <Text size="sm" c="dimmed">
-          Apakah kamu yakin ingin keluar dari aplikasi?
+        <Text size="sm" c="var(--color-muted)">
+          Anda perlu memasukkan PIN lagi saat membuka aplikasi kembali.
         </Text>
 
         <Group justify="flex-end" mt="lg">
           <Button
             variant="default"
+            size="md"
             onClick={closeLogout}
             disabled={isLoggingOut}
           >
             Batal
           </Button>
-
           <Button
             color="red"
+            size="md"
             onClick={() => void handleLogout()}
             loading={isLoggingOut}
           >

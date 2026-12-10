@@ -61,7 +61,7 @@ export function FieldCell({
           invalid={invalid}
           aria-describedby={invalid ? errorId : undefined}
         >
-          <option value="">— Pilih —</option>
+          <option value="">Pilih</option>
           {(field.options ?? []).map((o) => (
             <option key={o}>{o}</option>
           ))}

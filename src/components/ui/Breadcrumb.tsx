@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export interface BreadcrumbItem {
@@ -14,9 +15,9 @@ export interface BreadcrumbProps {
 export function Breadcrumb({ items, className }: BreadcrumbProps) {
   return (
     <nav
-      aria-label="Breadcrumb"
+      aria-label="Navigasi jejak"
       className={cn(
-        'mb-3 flex items-center gap-2 text-xs text-muted',
+        'mb-2 flex flex-wrap items-center gap-1.5 text-sm text-muted',
         className,
       )}
     >
@@ -25,13 +26,22 @@ export function Breadcrumb({ items, className }: BreadcrumbProps) {
         return (
           <Fragment key={`${item.label}-${i}`}>
             {isLast ? (
-              <span className="text-muted">{item.label}</span>
+              <span className="font-medium text-ink">{item.label}</span>
             ) : (
-              <a className="text-muted hover:text-accent" href={item.href}>
+              <a
+                className="text-muted transition-colors hover:text-accent"
+                href={item.href}
+              >
                 {item.label}
               </a>
             )}
-            {!isLast ? <span aria-hidden>›</span> : null}
+            {!isLast ? (
+              <ChevronRight
+                size={14}
+                className="text-muted"
+                aria-hidden="true"
+              />
+            ) : null}
           </Fragment>
         )
       })}

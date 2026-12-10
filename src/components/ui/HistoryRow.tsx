@@ -14,10 +14,8 @@ export function HistoryRow({
   return (
     <div
       className={cn(
-        'rounded-lg border border-line-2 bg-surface-2 px-2.5 py-2 text-xs',
-        layout === 'row'
-          ? 'flex flex-wrap items-center gap-2.5'
-          : 'grid gap-0.5',
+        'rounded-lg border border-line bg-surface-warm px-4 py-3 text-sm',
+        layout === 'row' ? 'flex flex-wrap items-center gap-3' : 'grid gap-1',
         className,
       )}
       {...props}

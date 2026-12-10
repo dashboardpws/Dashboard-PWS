@@ -94,7 +94,6 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
   const toast = useToast()
   const {
     form,
-    version,
     answers,
     setAnswer,
     autofillDariField,
@@ -196,10 +195,10 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
     <AppShell>
       <PageHeader
         title={form.nama}
-        description={`Versi ${version.version} · ${visibleSections.length} bagian · ${jumlahField} pertanyaan. ${
+        description={
           form.deskripsi ||
-          'Daftar pertanyaan, opsi jawaban, dan bagiannya ditentukan Admin di Kelola, lalu diisi di sini.'
-        }`}
+          `${visibleSections.length} bagian · ${jumlahField} pertanyaan`
+        }
       />
 
       <Stepper steps={steps} />
@@ -219,12 +218,11 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
         satu PIN global, jadi petugas tidak bisa diambil dari user yang sedang
         mengisi. Tanggal sudah terisi hari ini secara bawaan.
       */}
-      <div className="mt-3 flex flex-wrap items-end gap-3 rounded-[10px] border border-line bg-surface px-3.5 py-3">
+      <div className="mt-4 flex flex-wrap items-end gap-4 rounded-xl border border-line bg-surface p-4 max-md:grid max-md:grid-cols-1">
         <FormField
           label="Petugas pencatat"
           required
-          className="min-w-56"
-          hint="Disimpan bersama isian dan ikut ke rekap per petugas."
+          className="min-w-60"
           invalid={petugasKurang}
           error="Pilih petugas pencatat."
         >
@@ -235,22 +233,17 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
             invalid={petugasKurang}
           >
             <option value="">
-              {petugasLoading ? 'Memuat daftar petugas…' : '— Pilih petugas —'}
+              {petugasLoading ? 'Memuat daftar petugas…' : 'Pilih petugas'}
             </option>
             {petugasOpsi.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.nama} — {p.fasKes}
+                {p.nama} ({p.fasKes})
               </option>
             ))}
           </Select>
         </FormField>
 
-        <FormField
-          label="Tanggal isian"
-          required
-          className="min-w-44"
-          hint="Dipakai rekap harian dan bulanan."
-        >
+        <FormField label="Tanggal pengisian" required className="min-w-44">
           <Input
             type="date"
             value={tanggal}
@@ -353,34 +346,23 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
         </SectionCard>
       ) : null}
 
-      <SectionCard
-        title={`${visibleSections.length + 1}. Simpan`}
-        actions={
-          <SaveBar
-            onReset={reset}
-            onSubmit={onSimpan}
-            disabled={saving}
-            loading={saving}
-            submitLabel={saving ? 'Menyimpan…' : 'Simpan isian'}
-          />
-        }
-      >
-        <div className="grid gap-1.5">
-          <span className="text-xs text-muted">
-            Tanda bintang menandai pertanyaan wajib. Pemeriksaan terakhir tetap
-            dilakukan server saat menyimpan, dan pesan yang muncul berasal dari
-            sana.
-          </span>
-          {error ? (
-            <span className="text-xs font-semibold text-danger">{error}</span>
-          ) : null}
-        </div>
-      </SectionCard>
+      <div className="mt-6 rounded-xl border border-line bg-surface-warm p-4">
+        {error ? (
+          <p className="mb-3 text-sm font-medium text-danger">{error}</p>
+        ) : null}
+        <SaveBar
+          onReset={reset}
+          onSubmit={onSimpan}
+          disabled={saving}
+          loading={saving}
+          submitLabel={saving ? 'Menyimpan…' : 'Simpan Isian'}
+        />
+      </div>
 
       {saved ? (
         <SuccessPanel
-          title="Isian form tersimpan."
-          message={`${saved.jumlahJawaban} jawaban tercatat di database bersama petugas pencatat dan tanggal isian. Form dengan struktur sama bisa diisi lagi kapan saja.`}
+          title="Isian formulir tersimpan."
+          message={`${saved.jumlahJawaban} jawaban telah dicatat.`}
         >
           <Button
             variant="primary"
@@ -392,8 +374,8 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
           >
             Isi formulir ini lagi
           </Button>
-          <ButtonLink to="/form" search={{ jenis: '' }} variant="primary">
-            Isi formulir lain
+          <ButtonLink to="/form" search={{ jenis: '' }} variant="default">
+            Lihat formulir lain
           </ButtonLink>
         </SuccessPanel>
       ) : null}

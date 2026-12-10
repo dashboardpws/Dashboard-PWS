@@ -10,7 +10,7 @@ export function LogoEmblem({ children, className }: LogoEmblemProps) {
   return (
     <span
       className={cn(
-        'grid size-8 flex-none place-items-center rounded-full border-2 border-accent bg-surface text-[10px] font-bold text-accent',
+        'grid size-9 flex-none place-items-center rounded-full border-2 border-accent bg-surface text-xs font-bold text-accent',
         className,
       )}
     >

@@ -79,10 +79,8 @@ export function Angka({
 }) {
   return (
     <div className="rounded-lg border border-line bg-surface-2 px-2.5 py-2">
-      <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">
-        {label}
-      </div>
-      <div className="text-[15px] font-bold text-ink">{value}</div>
+      <div className="text-xs font-medium text-muted">{label}</div>
+      <div className="text-sm font-bold text-ink">{value}</div>
     </div>
   )
 }

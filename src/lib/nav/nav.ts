@@ -42,6 +42,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Kunjungan Rumah',
+    shortLabel: 'Kunjungan',
     to: '/kunjungan-rumah',
     Icon: AssignmentTurnedInOutlined,
     IconFilled: AssignmentTurnedIn,

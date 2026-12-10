@@ -8,6 +8,7 @@ import { KunjunganDrilldownDrawer } from './KunjunganDrilldownDrawer'
 interface KunjunganRumahTrendChartProps {
   data: MonthlyKunjunganRumahStat[]
   loading?: boolean
+  height?: number
 }
 
 function fillLast12Months(
@@ -55,6 +56,7 @@ function fillLast12Months(
 export function KunjunganRumahTrendChart({
   data = [],
   loading,
+  height = 260,
 }: KunjunganRumahTrendChartProps) {
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null)
 
@@ -62,23 +64,23 @@ export function KunjunganRumahTrendChart({
 
   if (loading) {
     return (
-      <Center h={280}>
-        <Loader size="sm" type="dots" />
-        <Text size="sm" c="dimmed" ml="xs">
-          Memuat tren kunjungan rumah…
+      <Center h={height}>
+        <Loader size="sm" color="var(--color-accent)" />
+        <Text size="sm" c="var(--color-muted)" ml="xs">
+          Memuat grafik kunjungan...
         </Text>
       </Center>
     )
   }
 
   const handleClick = (month: string) => setSelectedMonth(month)
-
   const maxKunjungan = Math.max(...chartData.map((d) => d.totalKunjungan), 1)
+  const yMax = Math.max(Math.ceil((maxKunjungan + 1) / 5) * 5, 5)
 
   return (
     <>
       <Box
-        h={280}
+        h={height}
         style={{ cursor: 'pointer' }}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect()
@@ -94,18 +96,18 @@ export function KunjunganRumahTrendChart({
         }}
       >
         <LineChart
-          h={280}
+          h={height}
           data={chartData}
           dataKey="label"
           yAxisProps={{
-            domain: [0, Math.max(maxKunjungan + 1, 5)],
+            domain: [0, yMax],
             allowDecimals: false,
             tickFormatter: (v) =>
               v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${v}`,
-            tick: { fill: 'var(--color-ink-2)', fontSize: 12 },
+            tick: { fill: 'var(--color-muted)', fontSize: 13 },
           }}
           xAxisProps={{
-            tick: { fill: 'var(--color-ink-2)', fontSize: 12 },
+            tick: { fill: 'var(--color-muted)', fontSize: 13 },
           }}
           series={[
             {
@@ -114,17 +116,11 @@ export function KunjunganRumahTrendChart({
               color: 'var(--color-accent)',
             },
           ]}
-          curveType="monotone"
-          strokeWidth={2.5}
-          withDots
-          dotProps={{
-            r: 4,
-            fill: 'var(--color-accent)',
-            stroke: 'var(--color-surface)',
-            strokeWidth: 2,
-          }}
+          curveType="linear"
+          strokeWidth={2}
+          withDots={false}
           activeDotProps={{
-            r: 6,
+            r: 5,
             fill: 'var(--color-accent)',
             stroke: 'var(--color-surface)',
             strokeWidth: 2,
@@ -141,7 +137,7 @@ export function KunjunganRumahTrendChart({
               />
             ),
           }}
-          gridAxis="x"
+          gridAxis="y"
         />
       </Box>
       {selectedMonth ? (

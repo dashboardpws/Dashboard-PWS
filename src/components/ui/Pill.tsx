@@ -1,5 +1,5 @@
 import type { HTMLAttributes } from 'react'
-import { cn, PILL_STYLES } from '@/lib/utils'
+import { cn, STATUS_DOT_CLASS, STATUS_TEXT_CLASS } from '@/lib/utils'
 import type { PillVariant } from '@/lib/utils'
 
 export interface PillProps extends HTMLAttributes<HTMLSpanElement> {
@@ -9,36 +9,35 @@ export interface PillProps extends HTMLAttributes<HTMLSpanElement> {
   bold?: boolean
 }
 
-const SHAPE_CLASS = {
-  md: 'rounded-md',
-  pill: 'rounded-full',
-} as const
-
-const SIZE_CLASS = {
-  xs: 'px-1.5 py-0.5 text-[10px]',
-  sm: 'px-[7px] py-[3px] text-[11px]',
-  md: 'px-2 py-0.5 text-[11px]',
-} as const
-
+/**
+ * Penanda status tipografis (titik semantik + teks berwarna, tanpa kapsul/kotak
+ * dekoratif agar daftar dan kartu tetap bersih dan tidak ramai bingkai).
+ */
 export function Pill({
   variant = 'pending',
-  shape = 'md',
-  size = 'sm',
-  bold,
+  bold = true,
   className,
+  children,
   ...props
 }: PillProps) {
   return (
     <span
       className={cn(
-        'inline-flex whitespace-nowrap border',
-        SHAPE_CLASS[shape],
-        SIZE_CLASS[size],
-        bold && 'font-bold',
-        PILL_STYLES[variant],
+        'inline-flex flex-none items-center gap-1.5 whitespace-nowrap text-xs leading-snug',
+        bold ? 'font-semibold' : 'font-medium',
+        STATUS_TEXT_CLASS[variant],
         className,
       )}
       {...props}
-    />
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'h-1.5 w-1.5 shrink-0 rounded-full',
+          STATUS_DOT_CLASS[variant],
+        )}
+      />
+      <span>{children}</span>
+    </span>
   )
 }

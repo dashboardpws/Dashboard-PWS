@@ -16,6 +16,11 @@ export interface ButtonProps
   className?: string
 }
 
+const SIZE_HEIGHT: Record<ButtonSize, string> = {
+  md: 'min-h-11! px-4! text-sm!',
+  sm: 'min-h-9.5! px-3! text-sm!',
+}
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
     { size = 'md', type = 'button', variant = 'default', className, ...props },
@@ -26,15 +31,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       type={type}
       size={size}
       variant={variant}
-      className={cn(
-        // Menjaga warna teks tetap gelap (atau sesuai variabel ink) saat hover pada variant ghost/subtle
-        'hover:text-ink-1 font-bold',
-        className,
-      )}
+      className={cn('font-semibold shadow-none', SIZE_HEIGHT[size], className)}
       classNames={{
-        // Memberikan gap antara ikon dan teks serta menyelaraskan posisi vertikalnya
         inner: 'gap-2',
-        label: 'flex items-center gap-2 font-bold hover:text-inherit',
+        label: 'flex items-center gap-2 font-semibold',
       }}
       {...props}
     />

@@ -58,17 +58,16 @@ function Kegiatan() {
   const steps: Step[] = [
     { label: 'Identitas', state: n > 1 ? 'done' : 'now' },
     { label: 'Peserta', state: n > 2 ? 'done' : n === 2 ? 'now' : 'todo' },
-    { label: 'Dokumentasi', state: n === 3 ? 'now' : 'todo' },
+    { label: 'Foto', state: n === 3 ? 'now' : 'todo' },
     { label: 'Simpan', state: 'todo' },
   ]
 
   const handleFiles = (files: File[]) => {
     const skipped = k.addFiles(files)
     if (skipped > 0) {
-      setFotoErr(
-        `${skipped} berkas dilewati — bukan foto, >2 MB, atau kuota 6 foto penuh.`,
-      )
-      toast(`${skipped} berkas dilewati (bukan foto / >2 MB / maks. 6 foto).`)
+      const msg = `${skipped} berkas dilewati (bukan foto, lebih dari 2 MB, atau melebihi batas 6 foto).`
+      setFotoErr(msg)
+      toast(msg)
     } else {
       setFotoErr('')
     }
@@ -81,7 +80,6 @@ function Kegiatan() {
       return
     }
     setSaving(true)
-    // Foto kegiatan (object-URL sementara) tidak persist — simpan peserta + caption + hitungan ke DB.
     void saveRecord({
       ...r,
       peserta: k.peserta.map((p) => ({ ...p })),
@@ -89,14 +87,12 @@ function Kegiatan() {
     })
       .then((row) => {
         setSaved(row)
-        toast(`Kegiatan ${r.nama} tersimpan di database.`)
+        toast(`Kegiatan ${r.nama} tersimpan.`)
       })
-      .catch(() => toast('Gagal menyimpan ke database. Coba lagi.'))
+      .catch(() => toast('Gagal menyimpan. Coba lagi.'))
       .finally(() => setSaving(false))
   }
 
-  // Simpan ditolak: tunjukkan field wajib pertama, atau bagian peserta jika kosong.
-  // `invalid` sengaja jadi dependency — identitasnya berubah tiap kali validate.
   useEffect(() => {
     if (typeof document === 'undefined') return
     if (k.firstMissingRequired) {
@@ -121,18 +117,14 @@ function Kegiatan() {
 
   return (
     <AppShell>
-      <PageHeader
-        title="Kegiatan Pemberdayaan"
-        description="Catat kegiatan pemberdayaan masyarakat, kehadiran peserta, dan dokumentasi foto."
-      />
+      <PageHeader title="Kegiatan Posyandu" />
 
       <Stepper steps={steps} />
-      <FillBar label="Kelengkapan form" pct={k.fillPercent} />
+      <FillBar label="Kelengkapan isian" pct={k.fillPercent} />
 
       <SectionCard
         title="1. Identitas Kegiatan"
-        sub="Data pokok kegiatan."
-        bodyClassName="grid grid-cols-2 gap-3 max-md:grid-cols-1"
+        bodyClassName="grid grid-cols-2 gap-4 max-md:grid-cols-1"
       >
         <FormField
           label="Nama kegiatan"
@@ -152,7 +144,6 @@ function Kegiatan() {
           required
           invalid={!!k.invalid.petugas}
           error="Wajib diisi."
-          hint="Dipilih dari daftar petugas. Nama dan fasilitas ikut ke database, jadi rekap bisa men-filter petugas ini."
         >
           <Select
             value={k.fields.petugas}
@@ -161,16 +152,16 @@ function Kegiatan() {
             disabled={petugasLoading}
           >
             <option value="">
-              {petugasLoading ? 'Memuat daftar petugas…' : '— Pilih petugas —'}
+              {petugasLoading ? 'Memuat daftar petugas…' : 'Pilih petugas'}
             </option>
             {petugasOpsi.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.nama} — {p.fasKes}
+                {p.nama} ({p.fasKes})
               </option>
             ))}
           </Select>
         </FormField>
-        <div className="grid grid-cols-3 gap-3 max-md:grid-cols-1">
+        <div className="grid grid-cols-3 gap-3 md:col-span-2 max-md:grid-cols-1">
           <FormField
             label="Tanggal"
             required
@@ -203,8 +194,7 @@ function Kegiatan() {
 
       <SectionCard
         title="2. Kelurahan & Lokasi"
-        sub="Lokasi pelaksanaan."
-        bodyClassName="grid grid-cols-3 gap-3 max-md:grid-cols-1"
+        bodyClassName="grid grid-cols-3 gap-4 max-md:grid-cols-1"
       >
         <FormField label="Jenis kegiatan">
           <Select value={k.jenis} onChange={(e) => k.setJenis(e.target.value)}>
@@ -224,7 +214,7 @@ function Kegiatan() {
             onChange={(e) => k.setField('kel', e.target.value)}
             invalid={!!k.invalid.kel}
           >
-            <option value="">— Pilih —</option>
+            <option value="">Pilih kelurahan</option>
             {KELS.map((x) => (
               <option key={x}>{x}</option>
             ))}
@@ -235,7 +225,7 @@ function Kegiatan() {
             value={k.fields.posy}
             onChange={(e) => k.setField('posy', e.target.value)}
           >
-            <option value="">— Pilih —</option>
+            <option value="">Pilih posyandu</option>
             {opsiPosyandu.map((p) => (
               <option key={p}>{p}</option>
             ))}
@@ -246,6 +236,7 @@ function Kegiatan() {
           required
           invalid={!!k.invalid.lokasi}
           error="Wajib diisi."
+          className="md:col-span-3"
         >
           <Input
             value={k.fields.lokasi}
@@ -254,11 +245,11 @@ function Kegiatan() {
             invalid={!!k.invalid.lokasi}
           />
         </FormField>
-        <FormField label="Deskripsi kegiatan" className="md:col-span-3">
+        <FormField label="Catatan kegiatan" className="md:col-span-3">
           <Textarea
             value={k.fields.deskripsi}
             onChange={(e) => k.setField('deskripsi', e.target.value)}
-            placeholder="Rencana singkat, materi, metode…"
+            placeholder="Ringkasan materi atau hasil kegiatan…"
           />
         </FormField>
       </SectionCard>
@@ -266,15 +257,13 @@ function Kegiatan() {
       <div id="peserta-section">
         <SectionCard
           title="3. Peserta & Kehadiran"
-          sub="Tambahkan peserta kegiatan."
+          actions={
+            <Badge variant="ok">
+              {k.hadirCount} hadir dari {k.peserta.length}
+            </Badge>
+          }
         >
-          <div className="grid gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <b className="text-[13px] text-ink">Daftar Peserta</b>
-              <Badge variant="ok">
-                {k.hadirCount} hadir dari {k.peserta.length}
-              </Badge>
-            </div>
+          <div className="grid gap-3">
             <PesertaPanel
               participants={k.peserta}
               onAdd={k.addPeserta}
@@ -282,7 +271,7 @@ function Kegiatan() {
               onRemove={k.removePeserta}
             />
             {k.pesertaEmpty ? (
-              <span className="text-[11px] font-semibold text-danger">
+              <span className="text-[13px] font-medium text-danger">
                 Tambahkan minimal 1 peserta.
               </span>
             ) : null}
@@ -290,7 +279,7 @@ function Kegiatan() {
         </SectionCard>
       </div>
 
-      <SectionCard title="4. Dokumentasi" sub="Min. 3 foto kegiatan, maks. 6.">
+      <SectionCard title="4. Foto Dokumentasi" sub="Min. 3 foto, maks. 6 foto.">
         <DokumentasiPanel
           fotos={k.fotos}
           onAddFiles={handleFiles}
@@ -298,66 +287,54 @@ function Kegiatan() {
           onRemoveFoto={k.removeFoto}
         />
         {fotoErr ? (
-          <span className="mt-2 block text-[11px] font-semibold text-danger">
+          <span className="mt-2 block text-[13px] font-medium text-danger">
             {fotoErr}
           </span>
         ) : null}
       </SectionCard>
 
-      <SectionCard
-        title="5. Simpan"
-        actions={
-          <SaveBar
-            onReset={k.clearAll}
-            onSubmit={handleSubmit}
-            disabled={saving}
-            loading={saving}
-            submitLabel={saving ? 'Menyimpan…' : 'Simpan kegiatan'}
-          >
-            <Button variant="ghost" onClick={k.loadDemo}>
-              Isi contoh
-            </Button>
-          </SaveBar>
-        }
-      >
-        <span className="text-xs text-muted">
-          Pastikan seluruh isian bercentang hijau sebelum menyimpan.
-        </span>
-      </SectionCard>
+      <div className="mt-6 rounded-xl border border-line bg-surface-warm p-4">
+        <SaveBar
+          onReset={k.clearAll}
+          onSubmit={handleSubmit}
+          disabled={saving}
+          loading={saving}
+          submitLabel={saving ? 'Menyimpan…' : 'Simpan Kegiatan'}
+        >
+          <Button variant="default" onClick={k.loadDemo}>
+            Isi contoh
+          </Button>
+        </SaveBar>
+      </div>
 
       {saved ? (
-        <SuccessPanel
-          title={`Kegiatan ${saved.nama} tersimpan.`}
-          message="Data tercatat di database; tim dapat menambah kegiatan lainnya."
-        >
+        <SuccessPanel title={`Kegiatan ${saved.nama} tersimpan.`}>
           <Button variant="primary" onClick={handleNext}>
             Catat kegiatan berikutnya
           </Button>
-          <ButtonLink to="/sasaran" variant="primary">
-            Lihat Data Sasaran
+          <ButtonLink to="/laporan" variant="default">
+            Lihat Laporan
           </ButtonLink>
         </SuccessPanel>
       ) : null}
 
       <SectionCard
         title="Riwayat Kegiatan"
-        sub={
-          recordsLoading
-            ? 'Memuat dari database…'
-            : 'Data tersimpan di database.'
-        }
+        sub={recordsLoading ? 'Memuat riwayat…' : undefined}
       >
         <HistoryPanel
           items={records.map((r, i) => (
             <HistoryRow key={i} layout="stack">
               <div className="flex flex-wrap items-center gap-2">
-                <b>{r.nama}</b>
+                <strong className="font-semibold text-ink-strong">
+                  {r.nama}
+                </strong>
                 <span className="text-muted">· {r.jenis}</span>
               </div>
-              <span className="text-muted">
+              <span className="text-[13px] text-muted">
                 {fmtDate(r.tgl)} {r.jam ? `pukul ${r.jam}` : ''} · {r.lokasi}
               </span>
-              <span className="text-muted">
+              <span className="num text-[13px] text-muted">
                 Kel. {r.kel} {r.posy ? `· Posyandu ${r.posy}` : ''} · {r.hadir}/
                 {r.total} hadir · {r.foto} foto
               </span>

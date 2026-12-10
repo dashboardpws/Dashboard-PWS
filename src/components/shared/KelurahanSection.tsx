@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { StatCard } from '@/components/ui/StatCard'
+import { ProgressBar } from '@/components/ui/ProgressBar'
+import { cn, formatAngka, formatNamaWilayah } from '@/lib/utils'
 
 export interface SummaryCardData {
   name: string
@@ -16,7 +18,7 @@ export interface SummaryCardData {
 export interface KelurahanSectionProps {
   items: SummaryCardData[]
   emptyMessage?: ReactNode
-  /** Kalau diisi, kartu menjadi tombol yang membuka detail kelurahan. */
+  /** Kalau diisi, tiap kolom kelurahan dapat ditekan untuk membuka detail prioritas. */
   onSelect?: (name: string) => void
 }
 
@@ -27,44 +29,85 @@ export function KelurahanSection({
 }: KelurahanSectionProps) {
   if (items.length === 0) {
     return (
-      <section className="mt-5">
+      <section className="mt-6">
+        <h2 className="mb-3 text-base font-semibold text-ink-strong">
+          Cakupan per Kelurahan
+        </h2>
         <EmptyState>
-          {emptyMessage ??
-            'Tidak ada kelurahan aktif — aktifkan di Atur Kelurahan.'}
+          {emptyMessage ?? 'Belum ada data kelurahan aktif.'}
         </EmptyState>
       </section>
     )
   }
+
   return (
-    <section className="mt-5">
-      <div className="grid grid-cols-4 gap-3.5 max-[1100px]:grid-cols-2 max-[600px]:grid-cols-1">
-        {items.map((d) => {
-          const card = (
-            <StatCard
-              caption={d.title}
-              value={`${d.pct}%`}
-              sub={d.sub}
-              progress={d.pct}
-              barColor={d.barColor}
-              className={
-                onSelect
-                  ? 'h-full transition-colors hover:border-accent'
-                  : undefined
-              }
-            />
+    <section className="mt-6">
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold text-ink-strong">
+          Cakupan per Kelurahan
+        </h2>
+      </div>
+
+      {/* Satu panel terbagi garis 1px agar tidak membentuk empat kotak berulang */}
+      <div className="grid grid-cols-4 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-lg:grid-cols-2 max-lg:divide-x-0 max-sm:grid-cols-1">
+        {items.map((d, idx) => {
+          const namaRapi = formatNamaWilayah(d.name)
+          const cellBorder = cn(
+            'max-lg:border-b max-lg:border-line max-lg:last:border-b-0',
+            idx % 2 === 0 && 'max-lg:border-r max-sm:border-r-0',
+            idx >= items.length - 2 && 'max-lg:border-b-0 max-sm:border-b',
+            idx === items.length - 1 && 'max-sm:border-b-0',
           )
+
+          const isi = (
+            <div className="flex h-full flex-col justify-between p-4 transition-colors duration-180 group-hover:bg-accent-light/55">
+              <div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-sm font-semibold text-ink-strong">
+                    Kel. {namaRapi}
+                  </span>
+                  <span className="num text-2xl font-semibold leading-none tracking-[-0.02em] text-ink-strong">
+                    {d.pct}%
+                  </span>
+                </div>
+                <ProgressBar
+                  value={d.pct}
+                  barColor={d.barColor}
+                  className="mt-3"
+                />
+              </div>
+
+              <div className="mt-3 flex items-center justify-between gap-2 text-xs">
+                <span className="num text-muted">
+                  {formatAngka(d.terlayani)} dari {formatAngka(d.jiwa)} warga
+                </span>
+                {onSelect ? (
+                  <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-[var(--color-accent-ink)]">
+                    <span>Prioritas</span>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          )
+
           return onSelect ? (
             <button
               key={d.name}
               type="button"
               onClick={() => onSelect(d.name)}
-              aria-label={`Lihat status prioritas ${d.title}`}
-              className="min-w-0 rounded-[10px] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              aria-label={`Lihat prioritas Kelurahan ${namaRapi}`}
+              className={cn(
+                'group min-w-0 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent',
+                cellBorder,
+              )}
             >
-              {card}
+              {isi}
             </button>
           ) : (
-            <div key={d.name}>{card}</div>
+            <div key={d.name} className={cellBorder}>
+              {isi}
+            </div>
           )
         })}
       </div>

@@ -266,7 +266,7 @@ export function KeluargaInfoSection({
               />
               Mengisi data keluarga…
             </p>
-            <p className="mt-1 text-[11px] text-muted">
+            <p className="mt-1 text-xs text-muted">
               Mencari anggota keluarga dan riwayat kesehatan.
             </p>
           </div>
@@ -389,7 +389,7 @@ export function KeluargaInfoSection({
                 }
                 aria-describedby={invalid ? errorId : undefined}
               >
-                <option value="">— Pilih —</option>
+                <option value="">Pilih</option>
                 {(f.options ?? []).map((o) => (
                   <option key={o}>{o}</option>
                 ))}
@@ -407,7 +407,7 @@ export function KeluargaInfoSection({
                 }
                 aria-describedby={invalid ? errorId : undefined}
               >
-                <option value="">— Pilih —</option>
+                <option value="">Pilih</option>
                 {val && !opsiFaskes.some((item) => item.nama === val) ? (
                   <option value={val}>{val}</option>
                 ) : null}

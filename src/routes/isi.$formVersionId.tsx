@@ -13,20 +13,6 @@ export const Route = createFileRoute('/isi/$formVersionId')({
   component: IsiFormulir,
 })
 
-/**
- * Halaman isi satu versi form.
- *
- * Definisi dimuat di dalam `useEffect`, bukan di `loader`, supaya kegagalan
- * `ambilFormulir` — versi sudah tidak tayang, form dinonaktifkan, id salah —
- * tampil sebagai pesan yang bisa dibaca petugas plus jalan kembali ke daftar,
- * bukan sebagai halaman error. Pola pemuatan dari server fn di_effect sudah dipakai
- * `src/hooks/kunjungan-rumah/use-kunjungan-rumah-template-db.ts`.
- *
- * Yang gagal dimuat TIDAK pernah diganti definisi bawaan: definisi form bukan
- * data konfigurasi frontend. Form tanpa definisi berarti tidak ada yang boleh
- * diisi, dan mengarang pertanyaan akan lebih berbahaya daripada menampilkan
- * halaman kosong.
- */
 function IsiFormulir() {
   const { formVersionId } = Route.useParams()
   const {
@@ -39,15 +25,15 @@ function IsiFormulir() {
     null,
     {
       mapError: (err: unknown) =>
-        pesanError(err, 'Form tidak bisa dimuat. Coba lagi dari daftar form.'),
+        pesanError(err, 'Formulir tidak dapat dimuat.'),
     },
   )
 
   if (loading) {
     return (
       <AppShell>
-        <PageHeader title="Formulir" description="Memuat definisi formulir." />
-        <p className="mt-3 text-[13px] text-muted">Memuat formulir…</p>
+        <PageHeader title="Formulir" />
+        <p className="mt-4 text-sm text-muted">Memuat formulir…</p>
       </AppShell>
     )
   }
@@ -55,19 +41,11 @@ function IsiFormulir() {
   if (error || !definisi) {
     return (
       <AppShell>
-        <PageHeader
-          title="Formulir"
-          description="Formulir tidak bisa dibuka."
-        />
-        <SectionCard title="Formulir tidak tersedia">
-          <div className="grid gap-2.5">
-            <p className="text-[12.5px] text-danger">
-              {error ?? 'Definisi form tidak ditemukan.'}
-            </p>
-            <p className="text-xs text-muted">
-              Form bisa berubah status setelah halamannya dibuka: versi yang
-              tayang bisa diganti atau formnya dinonaktifkan. Buka lagi dari
-              daftar form yang tersedia.
+        <PageHeader title="Formulir tidak tersedia" />
+        <SectionCard title="Tidak dapat dibuka">
+          <div className="grid gap-3">
+            <p className="text-sm font-medium text-danger">
+              {error ?? 'Formulir tidak ditemukan atau sudah dinonaktifkan.'}
             </p>
             <ButtonLink
               to="/form"

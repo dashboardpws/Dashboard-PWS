@@ -112,7 +112,7 @@ export function BuildOverlay({ isOpen, onClose, onBuild, saving }: Props) {
             return (
               <div
                 key={stage.key}
-                className={`flex items-center gap-3 px-2 py-2 rounded-lg transition-all ${
+                className={`flex items-center gap-3 px-2 py-2 rounded-[6px] transition-colors duration-180 ${
                   isCurrent
                     ? 'bg-accent-light/50 border-l-2 border-accent'
                     : isDone

@@ -12,7 +12,7 @@ export function TandaTangan({
   nama,
   jabatan,
   containerClassName = 'mt-6 grid justify-items-end',
-  boxClassName = 'text-center text-[11px]',
+  boxClassName = 'text-center text-xs',
   namaClassName = 'mt-9 font-semibold text-ink',
 }: TandaTanganProps) {
   return (

@@ -15,9 +15,9 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-[10px] bg-surface',
-        bordered && 'border border-line-2 shadow-card',
-        padded && 'p-4',
+        'rounded-xl bg-surface',
+        bordered && 'border border-line',
+        padded && 'p-5 max-md:p-4',
         className,
       )}
       {...props}
