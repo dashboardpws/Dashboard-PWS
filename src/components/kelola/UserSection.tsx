@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { AdminModal } from './AdminModal'
+import { PANJANG_PASSWORD_MIN, emailValid } from '@/lib/auth/login-attempt'
 import type { BarisPengguna, OpsiFasilitas } from '@/lib/petugas/user-registry'
 import type { DraftPengguna } from '@/hooks/petugas/use-user-registry'
 
@@ -26,6 +27,8 @@ interface FormDlg {
   lama: string | null
   form: {
     nama: string
+    email: string
+    password: string
     fasKesId: string
     phone: string
     on: boolean
@@ -61,6 +64,7 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
             String(p.fasKesId) === filterFasilitas) &&
           (!q ||
             p.nama.toLowerCase().includes(q.toLowerCase()) ||
+            (p.email ?? '').toLowerCase().includes(q.toLowerCase()) ||
             p.fasKes.toLowerCase().includes(q.toLowerCase())),
       ),
     [pengguna, filter, filterFasilitas, q],
@@ -84,6 +88,8 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
       lama: edit?.nama ?? null,
       form: {
         nama: edit?.nama ?? '',
+        email: edit?.email ?? '',
+        password: '',
         fasKesId: edit ? String(edit.fasKesId) : defaultFas,
         phone: edit?.phone ?? '',
         on: edit?.aktif ?? true,
@@ -95,28 +101,38 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
   const simpanDlg = () => {
     if (!dlg) return
     const nama = dlg.form.nama.trim()
+    const email = dlg.form.email.trim()
+    const password = dlg.form.password
     const fasKesId = Number(dlg.form.fasKesId)
+    const errs: Record<string, string> = {}
 
-    if (!nama) {
-      setDlg((d) =>
-        d ? { ...d, errs: { ...d.errs, nama: 'Wajib isi nama.' } } : d,
-      )
-      return
+    if (!nama) errs.nama = 'Wajib isi nama.'
+    if (!email) errs.email = 'Wajib isi email.'
+    else if (!emailValid(email)) errs.email = 'Format email tidak valid.'
+
+    if (!dlg.lama && password.length < PANJANG_PASSWORD_MIN) {
+      errs.password = `Kata sandi minimal ${PANJANG_PASSWORD_MIN} karakter.`
+    } else if (
+      dlg.lama &&
+      password.length > 0 &&
+      password.length < PANJANG_PASSWORD_MIN
+    ) {
+      errs.password = `Kata sandi minimal ${PANJANG_PASSWORD_MIN} karakter.`
     }
+
     if (!dlg.form.fasKesId || !Number.isInteger(fasKesId)) {
-      setDlg((d) =>
-        d
-          ? {
-              ...d,
-              errs: { ...d.errs, fasKesId: 'Wajib pilih fasilitas kesehatan.' },
-            }
-          : d,
-      )
+      errs.fasKesId = 'Wajib pilih fasilitas kesehatan.'
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setDlg((d) => (d ? { ...d, errs } : d))
       return
     }
 
     void save(dlg.lama, {
       nama,
+      email,
+      password: password || undefined,
       fasKesId,
       phone: dlg.form.phone.trim(),
       on: dlg.form.on,
@@ -150,7 +166,7 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
     <>
       <SectionCard
         title="Kader"
-        sub="Kader di sini yang bisa dipilih sebagai petugas pencatat. Menonaktifkan tidak menghapus riwayat pencatatan."
+        sub="Akun kader untuk login dan dipilih sebagai petugas pencatat. Menonaktifkan akan mencabut sesi tanpa menghapus riwayat pencatatan."
       >
         <Toolbar>
           <Button size="sm" variant="primary" onClick={() => bukaDlg()}>
@@ -159,7 +175,7 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Cari nama atau fasilitas…"
+            placeholder="Cari nama, email, atau fasilitas…"
             aria-label="Cari kader"
             className="max-w-55 max-md:max-w-none"
           />
@@ -206,6 +222,9 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
             <Tr key={p.id}>
               <Td className="truncate">
                 <div className="font-semibold text-ink">{p.nama}</div>
+                <div className="text-[11px] text-muted">
+                  {p.email ?? 'Belum ada email'}
+                </div>
               </Td>
               <Td>Kel. {p.kel}</Td>
               <Td>{p.fasKes}</Td>
@@ -241,7 +260,7 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
                 />
               </div>
               <div className="mt-1 text-[11px] text-muted">
-                {p.phone ?? '—'}
+                {p.email ?? 'Belum ada email'} · {p.phone ?? '—'}
               </div>
               <div className="mt-2 flex gap-2">
                 <Button size="sm" onClick={() => bukaDlg(p)}>
@@ -278,6 +297,42 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
               onChange={(e) => setForm('nama', e.target.value)}
               invalid={!!dlg.errs.nama}
               placeholder="cth. Ibu Warsini"
+            />
+          </FormField>
+
+          <FormField
+            label="Email login"
+            required
+            error={dlg.errs.email}
+            invalid={!!dlg.errs.email}
+          >
+            <Input
+              type="email"
+              value={dlg.form.email}
+              onChange={(e) => setForm('email', e.target.value)}
+              invalid={!!dlg.errs.email}
+              placeholder="cth. siti.aminah@puskesmas.go.id"
+            />
+          </FormField>
+
+          <FormField
+            label={dlg.lama ? 'Kata sandi baru' : 'Kata sandi'}
+            required={!dlg.lama}
+            error={dlg.errs.password}
+            invalid={!!dlg.errs.password}
+            hint={
+              dlg.lama
+                ? 'Kosongkan jika tidak ingin mengubah kata sandi.'
+                : `Minimal ${PANJANG_PASSWORD_MIN} karakter.`
+            }
+          >
+            <Input
+              type="password"
+              value={dlg.form.password}
+              onChange={(e) => setForm('password', e.target.value)}
+              invalid={!!dlg.errs.password}
+              placeholder={dlg.lama ? '••••••••' : 'Masukkan kata sandi'}
+              autoComplete="new-password"
             />
           </FormField>
 

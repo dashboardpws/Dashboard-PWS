@@ -9,6 +9,7 @@
  * peringatan yang berbeda.
  */
 
+import type { AuthUser } from '@/lib/auth/auth'
 import type { NotifikasiData } from '@/lib/notifikasi/types'
 import {
   deriveJadwal,
@@ -16,13 +17,19 @@ import {
   keVisitRecord,
 } from '@/lib/notifikasi/sumber-warning'
 import { queryKelurahanStats } from '@/lib/server/dashboard.server'
-import { listKunjunganRumahRecords } from '@/lib/server/kunjungan-rumah.server'
+import {
+  listKunjunganRumahRecords,
+  queryMetrikKunjunganKader,
+} from '@/lib/server/kunjungan-rumah.server'
 
-export async function ambilNotifikasiData(): Promise<NotifikasiData> {
-  const [kelurahan, records] = await Promise.all([
+export async function ambilNotifikasiData(
+  user?: AuthUser,
+): Promise<NotifikasiData> {
+  const [kelurahan, records, targetKader] = await Promise.all([
     queryKelurahanStats(),
     // Diabaikan saat migrasi belum lengkap; lihat catatan di `getNotifikasiData`.
     listKunjunganRumahRecords().catch(() => [] as Record<string, unknown>[]),
+    user ? queryMetrikKunjunganKader(user).catch(() => null) : null,
   ])
   const visits = keVisitRecord(records)
   return {
@@ -33,6 +40,7 @@ export async function ambilNotifikasiData(): Promise<NotifikasiData> {
     })),
     jadwal: deriveJadwal(visits),
     tindakLanjut: deriveTindakLanjutDari(visits),
+    targetKader,
     ringkasan: {
       warga: kelurahan.reduce((a, k) => a + k.total, 0),
       kunjungan: records.length,

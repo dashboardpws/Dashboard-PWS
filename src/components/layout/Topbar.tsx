@@ -18,7 +18,7 @@ export function Topbar() {
   const [logoutOpened, { open: openLogout, close: closeLogout }] =
     useDisclosure(false)
 
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   const { mulaiTour, tersedia: adaTour } = useTour()
   const navigate = useNavigate()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -62,7 +62,7 @@ export function Topbar() {
       await logout()
       closeLogout()
       closeDrawer()
-      await navigate({ to: '/pin', replace: true })
+      await navigate({ to: '/login', replace: true })
     } catch (error) {
       console.error('Gagal logout:', error)
     } finally {
@@ -180,8 +180,18 @@ export function Topbar() {
             </Link>
           </div>
 
-          {/* Footer Drawer (Aksi Keluar dengan Modal Mantine) */}
+          {/* Footer Drawer (Info kader & Aksi Keluar dengan Modal Mantine) */}
           <div className="border-t border-line pt-3">
+            {user ? (
+              <div className="mb-2 rounded-lg bg-surface-2 px-2.5 py-2">
+                <div className="truncate text-xs font-semibold text-ink">
+                  {user.name}
+                </div>
+                <div className="truncate text-[11px] text-muted">
+                  {user.fasKes} · Kec. {user.kecamatan}
+                </div>
+              </div>
+            ) : null}
             <button
               type="button"
               onClick={openLogout}

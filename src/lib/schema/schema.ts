@@ -133,19 +133,16 @@ export const prioritasProgram = pgTable.withRLS('prioritas_program', {
 })
 
 /**
- * Daftar kader — bukan tabel akun.
+ * Akun kader / petugas pencatat.
  *
- * Dulunya tabel ini punya kolom `role` (enum 'admin'/'kader') dan `pinHash`.
- * Keduanya dihapus: login memakai satu PIN global dari environment
- * (`isValidPin` di `src/lib/auth/session.server.ts`), jadi tidak ada hash per-akun yang
- * perlu diverifikasi, dan `role` tidak pernah membatasi apa pun — semua sesi
- * valid setara (lihat `src/lib/auth/auth.ts`). Yang tersisa adalah data referensi:
- * siapa saja yang boleh dipilih sebagai petugas pencatat.
+ * Setiap kader login memakai kredensial akun sendiri (saat ini `email` dan
+ * `passwordHash`; kolom autentikasi dibuat terpisah agar mudah diubah jika
+ * metode login berganti). Baris ini sekaligus menjadi sumber daftar petugas
+ * pencatat di form dan rekap.
  *
- * `pinHash` dihapus, bukan dibiarkan terisi penanda. Kolom itu tidak pernah
- * dibaca, dan kolom yang terlihat seperti kredensial tapi tidak pernah dipakai
- * hanya menimbulkan pertanyaan "ini kredensial atau bukan" bagi siapa pun yang
- * nanti membaca basis data.
+ * `email` dan `passwordHash` sengaja nullable di level tabel supaya baris lama
+ * hasil migrasi tetap aman sebelum kredensial diisi; akun tanpa keduanya
+ * otomatis ditolak saat login.
  */
 export const users = pgTable.withRLS(
   'users',
@@ -161,15 +158,20 @@ export const users = pgTable.withRLS(
         onUpdate: 'cascade',
       }),
     nama: varchar({ length: 255 }).notNull(),
+    email: varchar({ length: 255 }),
+    passwordHash: text('password_hash'),
     phone: varchar({ length: 20 }),
     aktif: boolean().notNull().default(true),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    // Login selalu menyaring lewat fasKesId untuk membatasi petugas ke fasilitas
-    // nya sendiri. Index ini sudah ada di database, cuma belum dicatat di sini.
+    // Login dan daftar kader menyaring lewat fasKesId untuk mengelompokkan petugas
+    // ke fasilitasnya. Index ini sudah ada di database.
     index('users_fas_kes_id_idx').on(t.fasKesId),
+    // Email unik untuk lookup cepat saat login; Postgres mengizinkan banyak NULL
+    // sehingga akun lama yang belum diisi email tidak melanggar constraint.
+    uniqueIndex('users_email_idx').on(t.email),
   ],
 )
 
@@ -315,24 +317,29 @@ export const auditLogs = pgTable.withRLS(
   ],
 )
 
-export const validSession = pgTable.withRLS('valid_session', {
-  uid: uuid().primaryKey().defaultRandom(),
-  token: text().notNull().unique(),
-  expiresAt: timestamp({ withTimezone: true }).notNull(),
-})
+export const validSession = pgTable.withRLS(
+  'valid_session',
+  {
+    uid: uuid().primaryKey().defaultRandom(),
+    // Tautan sesi ke akun kader supaya sesi bisa dicabut saat kader dinonaktifkan
+    // atau kata sandinya diganti. Nullable agar baris lama pra-migrasi tidak gagal.
+    userId: uuid('user_id').references(() => users.id, {
+      onDelete: 'cascade',
+    }),
+    token: text().notNull().unique(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index('valid_session_user_id_idx').on(t.userId)],
+)
 
 /**
  * Penghitung kegagalan login per alamat IP.
  *
- * Satu-satunya gerbang aplikasi adalah satu PIN global (lihat `isValidPin`),
- * jadi ini yang menjaga PIN itu tidak bisa ditebak. Tanpa tabel ini, rate limit
- * hanya bisa hidup di memory proses — di Vercel tiap instance punya memory
- * sendiri dan restart saat cold start, jadi penghitungnya bisa direset dengan
- * mengirim request ke instance berbeda. Disimpan di DB karena satu-satunya
- * tempat yang benar-benar shared antar-instance.
+ * Menjaga endpoint login dari brute-force. Disimpan di DB karena di serverless
+ * (Vercel) tiap instance punya memory sendiri dan restart saat cold start, jadi
+ * penghitung in-memory mudah direset.
  *
- * `ip` adalah kunci: tidak ada tabel user karena tidak ada user per-akun.
- * Baris dihapus setelah tidak ada lock (lihat `bersihkanKedaluwarsa`).
+ * Baris dihapus setelah login berhasil atau kedaluwarsa (lihat `bersihkanKedaluwarsa`).
  */
 export const pinAttempts = pgTable.withRLS('pin_attempts', {
   ip: varchar({ length: 64 }).primaryKey(),

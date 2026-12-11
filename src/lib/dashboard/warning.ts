@@ -1,5 +1,7 @@
 import { WARNING_CONFIG } from './warning.config'
 import type { WarningConfig } from './warning.config'
+import { evaluasiPeringatanTargetKader } from '@/lib/kunjungan-rumah/target-kunjungan'
+import type { MetrikKunjunganKader } from '@/lib/kunjungan-rumah/target-kunjungan'
 
 /* ───────────── Domain model ───────────── */
 
@@ -11,6 +13,7 @@ export type WarningType =
   | 'periode_mendekati_akhir'
   | 'cakupan_wilayah_rendah'
   | 'tindak_lanjut_belum_selesai'
+  | 'target_kunjungan_kader'
 
 export interface Warning {
   id: string
@@ -88,6 +91,8 @@ export interface WarningInput {
   regions: CoverageRegion[]
   jadwal?: JadwalItem[]
   tindakLanjut?: TindakLanjutItem[]
+  /** Metrik target tahunan milik kader yang sedang login. */
+  targetKader?: MetrikKunjunganKader | null
 }
 
 export interface BuildOptions {
@@ -411,6 +416,30 @@ export function buildWarnings(
     )
   }
 
+  // 6. Target kunjungan rumah kader mendekati batas waktu dengan sisa banyak
+  if (input.targetKader) {
+    const evaluasi = evaluasiPeringatanTargetKader(
+      input.targetKader,
+      cfg.targetKader,
+    )
+    if (evaluasi.perluNotifikasi) {
+      out.push(
+        mk({
+          id: `target-kunjungan:${input.targetKader.userId}:${input.targetKader.tahun}`,
+          type: 'target_kunjungan_kader',
+          severity: evaluasi.severity,
+          title: evaluasi.title,
+          description: evaluasi.description,
+          // Region null supaya pengingat target pribadi kader tidak pernah
+          // tersembunyi saat filter kelurahan sedang aktif.
+          region: null,
+          source: 'kader',
+          sourceId: input.targetKader.userId,
+        }),
+      )
+    }
+  }
+
   return sortWarnings(out)
 }
 
@@ -458,7 +487,7 @@ export function selectTopWarnings(list: Warning[], limit: number) {
  *
  *  Halaman `/sasaran` membaca `status` dan `kel` lewat `validateSearch`. */
 export function warningTarget(w: Warning): {
-  to: '/sasaran' | '/laporan' | '/notifikasi'
+  to: '/sasaran' | '/laporan' | '/notifikasi' | '/kunjungan-rumah'
   search: Record<string, string>
   hash?: string
 } {
@@ -471,6 +500,8 @@ export function warningTarget(w: Warning): {
       }
     case 'jadwal_terlambat':
       return { to: '/notifikasi', search: {}, hash: 'jadwal-terlewat' }
+    case 'target_kunjungan_kader':
+      return { to: '/kunjungan-rumah', search: {} }
     default:
       return { to: '/laporan', search: w.region ? { kel: w.region } : {} }
   }

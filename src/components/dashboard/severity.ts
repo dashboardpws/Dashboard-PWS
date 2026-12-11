@@ -1,6 +1,7 @@
 import {
   CalendarClock,
   ClipboardList,
+  Home,
   Hourglass,
   MapPin,
   UserX,
@@ -44,6 +45,7 @@ export const WARNING_TYPE_LABEL: Record<WarningType, string> = {
   periode_mendekati_akhir: 'Periode monitoring',
   cakupan_wilayah_rendah: 'Cakupan wilayah',
   tindak_lanjut_belum_selesai: 'Tindak lanjut',
+  target_kunjungan_kader: 'Target kunjungan saya',
 }
 
 /** Ikon per jenis warning di lonceng, dari lucide yang sudah dipakai nav. */
@@ -53,4 +55,5 @@ export const WARNING_TYPE_ICON: Record<WarningType, LucideIcon> = {
   periode_mendekati_akhir: Hourglass,
   cakupan_wilayah_rendah: MapPin,
   tindak_lanjut_belum_selesai: ClipboardList,
+  target_kunjungan_kader: Home,
 }

@@ -25,7 +25,7 @@ describe('Kontrak batas keamanan dan arsitektur', () => {
   it('setiap route terproteksi memasang requireAuth pada beforeLoad', () => {
     const publicOrSpecial = new Set([
       'src/routes/__root.tsx',
-      'src/routes/pin.tsx',
+      'src/routes/login.tsx',
       'src/routes/cron.notifikasi.tsx',
       // Route lama tanpa guard sebelum audit ini.
       'src/routes/form-designer.tsx',
@@ -74,7 +74,7 @@ describe('Kontrak batas keamanan dan arsitektur', () => {
   })
 
   it('semua createServerFn selain auth publik memakai middleware authSessionToken dan method eksplisit', () => {
-    const publicFns = new Set(['pinLogin', 'getSessionToken', 'logoutSession'])
+    const publicFns = new Set(['login', 'getSessionToken', 'logoutSession'])
     const content = fs.readFileSync(
       path.join(ROOT, 'src/lib/api/server-fns.ts'),
       'utf8',

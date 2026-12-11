@@ -11,6 +11,9 @@ import type { BarisPengguna, OpsiFasilitas } from '@/lib/petugas/user-registry'
 /** Bentuk baris yang dikirim ke server saat menyimpan. */
 export interface DraftPengguna {
   nama: string
+  email: string
+  /** Wajib saat buat akun baru; kosongkan saat ubah jika kata sandi tetap. */
+  password?: string
   /** `fasilitas_kesehatan.id`; wajib karena `users.fasKesId` NOT NULL. */
   fasKesId: number | null
   phone: string

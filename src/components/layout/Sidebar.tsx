@@ -446,7 +446,7 @@ export function Sidebar({
   collapsed = false,
   onToggleCollapsed,
 }: SidebarProps) {
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [logoutOpened, { open: openLogout, close: closeLogout }] =
     useDisclosure(false)
@@ -465,7 +465,7 @@ export function Sidebar({
       await logout()
       closeLogout()
       await navigate({
-        to: '/pin',
+        to: '/login',
         replace: true,
       })
     } catch (error) {
@@ -617,8 +617,18 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Logout */}
+      {/* Profil kader aktif & Logout */}
       <div className="shrink-0 border-t border-line p-3">
+        {user && !collapsed ? (
+          <div className="mb-2 rounded-lg bg-surface-2 px-3 py-2">
+            <div className="truncate text-xs font-semibold text-ink">
+              {user.name}
+            </div>
+            <div className="truncate text-[11px] text-muted">
+              {user.fasKes} · {user.kelurahan}
+            </div>
+          </div>
+        ) : null}
         <button
           type="button"
           onClick={handleOpenLogoutModal}

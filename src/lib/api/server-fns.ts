@@ -1,9 +1,10 @@
 import { createMiddleware, createServerFn } from '@tanstack/react-start'
 import { getCookie } from '@tanstack/react-start/server'
-import type { HasilPin } from '@/lib/auth/pin-attempt'
+import type { LoginCredentials } from '@/lib/auth/auth'
+import type { HasilLogin } from '@/lib/auth/login-attempt'
 import {
   destroySession,
-  isValidPin,
+  loginDenganKredensial,
   touchSession,
 } from '@/lib/auth/session.server'
 import {
@@ -13,10 +14,13 @@ import {
   queryKunjunganPrioritas,
   queryKunjunganRumahDashboardPage,
   queryKunjunganRumahMonthlyStats,
+  queryMetrikKunjunganKader,
   removeKunjunganRumahRecord,
   saveKunjunganRumahRecord,
   updateKunjunganRumahRecord,
 } from '@/lib/server/kunjungan-rumah.server'
+import { hitungMetrikKunjunganKader } from '@/lib/kunjungan-rumah/target-kunjungan'
+import type { MetrikKunjunganKader } from '@/lib/kunjungan-rumah/target-kunjungan'
 import { muatAturanForm } from '@/lib/server/form-builder/runtime-extend.server'
 import {
   querySurveyors,
@@ -116,20 +120,18 @@ import {
 } from '@/lib/server/faskes/fasilitas.server'
 
 /* ALUR LOGIN
-1. cek sessionToken pake beforeLoad di /laporan (form)
-2. sessionToken di crosscheck ke validSessions di DB
-3. kalo gk ada kredensial redirect ke pin
-4. pin valid redirect ke /laporan
-5. update expireTime sessionToken kalo akses /laporan
+1. cek sessionToken lewat beforeLoad di setiap route terproteksi
+2. sessionToken dicocokkan ke valid_session dan users.aktif di DB
+3. kalau tidak ada sesi valid redirect ke /login
+4. email & password valid → buat sesi → redirect ke /
+5. perpanjang expiresAt sliding saat sesi mendekati habis
 */
 
-// ganti method GET → POST — expect: login tak bisa dipicu lewat link/GET
-export const pinLogin = createServerFn({ method: 'POST' })
-  .validator((data: { pin: string }) => data)
-  .handler(async ({ data }): Promise<HasilPin> => {
-    // Selalu menolak: bentuk hasil hanya membedakan "terkunci" dari
-    // "PIN salah" supaya halaman login bisa memberi tahu sisa waktu.
-    return await isValidPin(data.pin)
+// method POST agar login tidak bisa dipicu lewat link/GET
+export const login = createServerFn({ method: 'POST' })
+  .validator((data: LoginCredentials) => data)
+  .handler(async ({ data }): Promise<HasilLogin> => {
+    return await loginDenganKredensial(data)
   })
 
 export const getSessionToken = createServerFn({ method: 'GET' }).handler(
@@ -211,6 +213,8 @@ export interface SurveyRow {
 
 export interface DashboardData {
   totals: { warga: number; dikunjungi: number; kunjunganRumah: number }
+  /** Progres kunjungan rumah tahunan milik kader yang sedang login. */
+  metrikKader: MetrikKunjunganKader
   kelurahan: KelurahanStat[]
   /** Ringkasan prioritas program per kelurahan untuk drawer kartu dashboard. */
   prioritasKelurahan: PrioritasKelurahan[]
@@ -331,10 +335,10 @@ export const getSasaranDetail = createServerFn({ method: 'GET' })
 
 export const getDashboardData = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
-  .handler(async (): Promise<DashboardData> => {
-    // Prioritas berasal dari payload kunjungan rumah. Kalau query itu gagal
-    // (mis. form kunjungan belum di-seed), dashboard tetap tampil tanpa data
-    // prioritas — jangan sampai satu widget menjatuhkan seluruh halaman.
+  .handler(async ({ context }): Promise<DashboardData> => {
+    // Prioritas dan metrik kader berasal dari data kunjungan rumah. Kalau query
+    // tersebut gagal (mis. form kunjungan belum di-seed), dashboard tetap tampil
+    // dengan fallback aman — jangan sampai satu widget menjatuhkan seluruh halaman.
     const [
       warga,
       wargaImport,
@@ -342,6 +346,7 @@ export const getDashboardData = createServerFn({ method: 'GET' })
       recent,
       prioritasKunjungan,
       daftarPrioritas,
+      metrikKader,
     ] = await Promise.all([
       queryWargaList(),
       queryWargaImportUntukCakupan(),
@@ -349,6 +354,16 @@ export const getDashboardData = createServerFn({ method: 'GET' })
       querySurveysWithWarga(50),
       queryKunjunganPrioritas().catch(() => []),
       queryPrioritas().catch(() => []),
+      queryMetrikKunjunganKader(context.profile).catch(() =>
+        hitungMetrikKunjunganKader({
+          userId: context.profile.id,
+          nama: context.profile.name,
+          kecamatan: context.profile.kecamatan,
+          kelurahan: context.profile.kelurahan,
+          fasKes: context.profile.fasKes,
+          selesai: 0,
+        }),
+      ),
     ])
     const visited = new Set(stats.map((s) => s.nik))
     const kelurahan = kelurahanStatDari(wargaImport, stats)
@@ -369,6 +384,7 @@ export const getDashboardData = createServerFn({ method: 'GET' })
         dikunjungi: visited.size,
         kunjunganRumah: stats.reduce((a, s) => a + s.total, 0),
       },
+      metrikKader,
       kelurahan,
       prioritasKelurahan,
       recent,
@@ -407,10 +423,11 @@ export const getJumlahWargaTerdata = createServerFn({ method: 'GET' })
  */
 export const getNotifikasiData = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
-  // Query-nya di `data.server.ts`, dipakai bersama cron. Catatan di atas tetap
-  // berlaku: duplikasi query di dua tempat membuat lonceng dan push bisa beda
-  // angka, jadi sumbernya harus satu.
-  .handler(async (): Promise<NotifikasiData> => ambilNotifikasiData())
+  // Query-nya di `data.server.ts`, dipakai bersama cron. Saat dipanggil dari
+  // aplikasi, profil kader diteruskan agar peringatan target pribadi ikut dihitung.
+  .handler(async ({ context }): Promise<NotifikasiData> =>
+    ambilNotifikasiData(context.profile),
+  )
 
 export const simpanPushSubscriptionFn = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
@@ -753,11 +770,11 @@ export const buatFormBuilder = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: { nama: string; deskripsi?: string }) => data)
   .handler(
-    async ({ data }) =>
+    async ({ data, context }) =>
       await buatFormBaru({
         nama: data.nama,
         deskripsi: data.deskripsi,
-        actorId: null,
+        actorId: context.profile.id,
       }),
   )
 
@@ -776,8 +793,10 @@ export const terbitkanVersiBuilder = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: { formVersionId: string }) => data)
   .handler(
-    async ({ data }) =>
-      await terbitkanVersiForm(data.formVersionId, { actorId: null }),
+    async ({ data, context }) =>
+      await terbitkanVersiForm(data.formVersionId, {
+        actorId: context.profile.id,
+      }),
   )
 
 /**
@@ -803,8 +822,10 @@ export const hapusDraftBuilder = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: { formVersionId: string }) => data)
   .handler(
-    async ({ data }) =>
-      await hapusDraftVersiForm(data.formVersionId, { actorId: null }),
+    async ({ data, context }) =>
+      await hapusDraftVersiForm(data.formVersionId, {
+        actorId: context.profile.id,
+      }),
   )
 
 /**
@@ -834,12 +855,12 @@ export const hapusFormBuilder = createServerFn({ method: 'POST' })
     }) => data,
   )
   .handler(
-    async ({ data }) =>
+    async ({ data, context }) =>
       await hapusForm({
         formId: data.formId,
         hapusPermanent: data.hapusPermanent,
         konfirmasiNama: data.konfirmasiNama ?? null,
-        actorId: null,
+        actorId: context.profile.id,
       }),
   )
 
@@ -892,5 +913,6 @@ export const simpanFormulir = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: Omit<SimpanFormulirInput, 'actorId'>) => data)
   .handler(
-    async ({ data }) => await simpanFormulirRuntime({ ...data, actorId: null }),
+    async ({ data, context }) =>
+      await simpanFormulirRuntime({ ...data, actorId: context.profile.id }),
   )

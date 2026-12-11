@@ -1,64 +1,46 @@
 /**
- * Login PIN dan sesi server: verifikasi PIN, cookie JWT, dan baris `valid_session`.
+ * Login akun kader dan sesi server: verifikasi kredensial ke tabel `users`,
+ * cookie JWT httpOnly, dan baris `valid_session`.
  * Dipanggil lewat `src/lib/api/server-fns.ts`, bukan langsung dari route atau client.
  */
 
-import type { AuthUser } from './auth'
-import type { HasilPin, StatusLockout } from './pin-attempt'
-import {
-  BATAS_GAGAL,
-  hitungCooldown,
-  pinBenar as pinBenarKebijakan,
-} from './pin-attempt'
-import {
-  SESSION_IDLE_MS,
-  SESSION_PROFILE,
-  SESSION_TTL_MS,
-} from '@/lib/constants'
+import type { AuthUser, LoginCredentials } from './auth'
+import type { HasilLogin, StatusLockout } from './login-attempt'
+import { BATAS_GAGAL, hitungCooldown, normalkanEmail } from './login-attempt'
+import { verifyPassword } from './password.server'
+import { SESSION_IDLE_MS, SESSION_TTL_MS } from '@/lib/constants'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { db } from '@/lib/server/db.server'
 import { jwtVerify, SignJWT } from 'jose'
-import { pinAttempts, validSession } from '@/lib/schema/schema'
+import {
+  fasilitasKesehatan,
+  pinAttempts,
+  users,
+  validSession,
+  wilayahKerja,
+} from '@/lib/schema/schema'
 import { setCookie } from '@tanstack/react-start/server'
 
-/* ALUR SESI (hasil merge)
-1. pinLogin → isValidPin → cookie httpOnly "session" (JWT, exp 12 jam) + row valid_session
-2. tiap akses: touchSession = verify JWT + cek row + geser expiresAt (sliding 1 jam idle)
-3. logout: destroySession = hapus row + kosongkan cookie → token lama langsung mati
+/* ALUR SESI
+1. login → verifikasiKredensial → cookie httpOnly "session" (JWT, exp 12 jam) + row valid_session(userId)
+2. tiap akses: touchSession = verify JWT + cek row valid_session & users.aktif + geser expiresAt (sliding 1 jam idle)
+3. logout / nonaktif / ganti password: hapus row valid_session + bersihkan cache → token lama langsung mati
 */
 
 function getSecretKey(): Buffer {
-  const secret = process.env.SECRET_KEY // ganti agar tidak ada risiko secret ikut terbundel ke client
+  const secret = process.env.SECRET_KEY // agar secret tidak ikut terbundel ke client
   if (!secret) throw new Error('SECRET_KEY belum diisi di .env')
   return Buffer.from(secret, 'base64')
 }
 
 function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex') // generate token dengan hash SHA-256
+  return createHash('sha256').update(token).digest('hex')
 }
 
-// tambahkan jeda tetap 1 detik per percobaan PIN untuk menangani bruteforce
+// Jeda kecil per percobaan login untuk menahan brute-force otomatis.
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-/**
- * Bandingkan PIN dengan waktu tetap.
- *
- * `===` keluar lebih awal begitu byte pertama beda. Untuk PIN pendek itu
- * memberi oracle: penyerang bisa mengukur selisih waktu dan memperpendek
- * tebakan. `timingSafeEqual` membandingkan seluruh isi tanpa jalur keluar
- * dini, tapi hanya aman kalau panjang kedua buffer sama — makanya normalisasi
- * dan pengecekan panjang dilakukan lebih dulu.
- *
- * Normalisasi dan politiknya ada di `src/lib/auth/pin-attempt.ts` supaya bisa
- * diuji tanpa database.
- */
-function pinBenar(dariUser: string, dariEnv: string): boolean {
-  return pinBenarKebijakan(dariUser, dariEnv, (a, b) =>
-    timingSafeEqual(Buffer.from(a), Buffer.from(b)),
-  )
 }
 
 function isSecureCookie(): boolean {
@@ -73,9 +55,7 @@ const USIA_BARIS_MS = 24 * 60 * 60_000
  * IP pemohon untuk keperluan rate limit.
  *
  * `x-forwarded-for` berisi rantai proxy; yang pertama adalah klien asli. Kalau
- * header tidak ada (mis. dev tanpa proxy), jatuh ke satu nilai tetap supaya
- * semua permintaan lokal terhitung satu IP — untuk kiosk satu lokasi itu justru
- * perilaku yang benar, bukan degrade yang berbahaya.
+ * header tidak ada (mis. dev tanpa proxy), jatuh ke satu nilai tetap.
  */
 async function ipPemohon(): Promise<string> {
   try {
@@ -95,11 +75,9 @@ async function ipPemohon(): Promise<string> {
 /**
  * Apakah IP ini sedang dalam masa lockout?
  *
- * Fail-OPEN dengan sengaja: kalau tabel `pin_attempts` tidak bisa dibaca, ini
- * mengembalikan `false` sehingga login tetap dicoba. Untuk kios puskesmas,
- * terkunci total karena Supabase DOWN jauh lebih buruk daripada tidak adanya
- * rate limit sementara. Konsekuensinya jelas dan dicatat di sini: selama DB
- * tidak terbaca, attacker mendapat laju 1 percobaan/detik tanpa lockout.
+ * Fail-OPEN dengan sengaja: kalau tabel `pin_attempts` tidak bisa dibaca,
+ * login tetap dicoba agar outage sementara pada tabel rate-limit tidak mengunci
+ * seluruh kader.
  */
 async function sudahTerkunci(ip: string): Promise<StatusLockout> {
   try {
@@ -109,7 +87,7 @@ async function sudahTerkunci(ip: string): Promise<StatusLockout> {
     return { terkunci: sisa > 0, sisaMs: Math.max(0, sisa) }
   } catch (err) {
     console.error(
-      '[pin] gagal cek status lockout, lanjut tanpa rate limit',
+      '[auth] gagal cek status lockout, lanjut tanpa rate limit',
       err,
     )
     return { terkunci: false, sisaMs: 0 }
@@ -154,14 +132,6 @@ async function resetPercobaan(ip: string): Promise<void> {
   await db.delete(pinAttempts).where(eq(pinAttempts.ip, ip))
 }
 
-/**
- * Hapus baris basi supaya tabel tidak tumbuh tanpa batas.
- *
- * Dipanggil sesekali, bukan tiap percobaan (1 dari 20), supaya tidak
- * menambah query di jalur login. Baris yang dihapus
- * hanya yang `terkunciSampai`-nya sudah lewat DAN lebih lama dari sehari, jadi
- * sedang terkunci tidak pernah terhapus di tengah masa jeda.
- */
 async function bersihkanKedaluwarsa(): Promise<void> {
   const batas = new Date(Date.now() - USIA_BARIS_MS)
   await db
@@ -177,33 +147,90 @@ async function bersihkanKedaluwarsa(): Promise<void> {
     )
 }
 
-export async function isValidPin(pin: string): Promise<HasilPin> {
-  await sleep(1000)
+/**
+ * Verifikasi kredensial kader terhadap tabel `users`.
+ *
+ * Dipisah dari `loginDenganKredensial` supaya kalau skema kredensial berubah
+ * (mis. bukan email+password lagi), cukup mengganti strategi lookup dan
+ * verifikasi di fungsi ini.
+ */
+async function verifikasiKredensial(
+  credentials: LoginCredentials,
+): Promise<AuthUser | null> {
+  const email = normalkanEmail(credentials.email)
+  const password = credentials.password
+  if (!email || !password) {
+    // Tetap jalankan verifikasi dummy agar durasi respons seragam.
+    await verifyPassword(password || 'x', null)
+    return null
+  }
+
+  const [row] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      nama: users.nama,
+      aktif: users.aktif,
+      passwordHash: users.passwordHash,
+      fasKesId: users.fasKesId,
+      fasKes: fasilitasKesehatan.nama,
+      kelurahan: wilayahKerja.kelurahan,
+      kecamatan: wilayahKerja.kecamatan,
+    })
+    .from(users)
+    .innerJoin(fasilitasKesehatan, eq(users.fasKesId, fasilitasKesehatan.id))
+    .innerJoin(
+      wilayahKerja,
+      eq(fasilitasKesehatan.wilayahKerjaId, wilayahKerja.id),
+    )
+    .where(eq(users.email, email))
+    .limit(1)
+
+  // Selalu jalankan `verifyPassword` walaupun email tidak ada atau akun
+  // nonaktif, supaya waktu respons tidak membocorkan status email.
+  const cocok = await verifyPassword(password, row?.passwordHash)
+  if (!row || !row.aktif || !row.email || !cocok) {
+    return null
+  }
+
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.nama,
+    fasKesId: row.fasKesId,
+    fasKes: row.fasKes,
+    kelurahan: row.kelurahan,
+    kecamatan: row.kecamatan,
+  }
+}
+
+export async function loginDenganKredensial(
+  credentials: LoginCredentials,
+): Promise<HasilLogin> {
+  await sleep(400)
   const ip = await ipPemohon()
 
-  // Pembersian bersifat sesekali dan tidak boleh menunda login: sengaja tidak
-  // di-await, cukup dijadwalkan supaya error-nya tidak menimpa jawaban.
+  // Pembersihan bersifat sesekali dan tidak boleh menunda login.
   void bersihkanKedaluwarsa().catch((err) =>
-    console.error('[pin] gagal bersihkan baris basi', err),
+    console.error('[auth] gagal bersihkan baris basi', err),
   )
 
   const { terkunci, sisaMs } = await sudahTerkunci(ip)
-  // Dikembalikan apa adanya supaya halaman login bisa memberi tahu sisa
-  // waktunya. Tidak membocorkan apa pun soal PIN: pengguna bisa mengamatinya
-  // sendiri dengan cara mencoba, dan dijawabnya hanya "belum terkunci" atau
-  // "sudah terkunci" — bukan apakah PIN-nya benar.
   if (terkunci) return { ok: false, sisaLockoutMs: sisaMs }
 
-  if (!pinBenar(pin, process.env.PIN ?? '')) {
+  const profile = await verifikasiKredensial(credentials)
+  if (!profile) {
     void catatGagal(ip).catch((err) =>
-      console.error('[pin] gagal mencatat percobaan gagal', err),
+      console.error('[auth] gagal mencatat percobaan gagal', err),
     )
     return { ok: false, sisaLockoutMs: 0 }
   }
+
   await resetPercobaan(ip).catch((err) =>
-    console.error('[pin] gagal reset percobaan', err),
+    console.error('[auth] gagal reset percobaan', err),
   )
-  setCookie('session', await createSessionHelper(), {
+
+  setCookie('session', await createSessionHelper(profile), {
     httpOnly: true,
     secure: isSecureCookie(),
     path: '/',
@@ -212,11 +239,11 @@ export async function isValidPin(pin: string): Promise<HasilPin> {
   return { ok: true }
 }
 
-async function createSessionHelper() {
+async function createSessionHelper(profile: AuthUser) {
   const tokenPayload = {
     clientUUID: randomBytes(32).toString('base64url'), // mastiin sessionnya unique per client
     loggedInAt: new Date().toISOString(),
-    profile: SESSION_PROFILE,
+    profile,
   }
 
   const secretKey = getSecretKey()
@@ -225,16 +252,12 @@ async function createSessionHelper() {
     .setExpirationTime(Math.floor(Date.now() / 1000) + SESSION_TTL_MS / 1000)
     .sign(secretKey)
 
-  // Penulisan sesi tidak dibungkus catch: tanpa baris ini, cookie tidak
-  // pernah terpasang dan login selalu gagal. Kegagalan di sini sering berarti
-  // database tidak bisa ditulis, jadi dicatat agar penyebabnya terlihat di
-  // log — `pin.tsx` hanya menampilkan "Gagal masuk. Coba lagi." dan tidak
-  // boleh menyebut apa pun soal infrastruktur.
   await db
     .insert(validSession)
     .values({
-      token: hashToken(token), // token session
-      expiresAt: new Date(Date.now() + SESSION_IDLE_MS), // pastikan session hanya 1 jam
+      userId: profile.id,
+      token: hashToken(token),
+      expiresAt: new Date(Date.now() + SESSION_IDLE_MS),
     })
     .catch((err) => {
       console.error('[auth] gagal menulis baris sesi', err)
@@ -245,27 +268,19 @@ async function createSessionHelper() {
 
 const EXTEND_BEFORE_MS = 5 * 60 * 1000
 
-// hanya extend session sebelum 5 menit session habis
-
-// Satu page view memanggil `touchSession` tiga kali: `beforeLoad` route, middleware
-// `authSessionToken` tiap server fn, lalu `AuthProvider` setelah hydration. Ketiganya
-// query yang sama ke `valid_session`, dan RTT ke DB sekitar 150 ms — jadi yang mahal
-// jumlah hop-nya, bukan biaya query (mean eksekusi CTE-nya cuma 0,25 ms).
-//
-// Cache ini memangkas hop kedua dan ketiga. Aman karena `profile` dibaca dari payload
-// JWT dan `SESSION_PROFILE` konstan, bukan kolom per-user: hasil cache identik dengan
-// hasil query. Yang tetap ke DB: sesi yang mau segera di-extend, supaya sliding 1 jam
-// tidak tertunda.
-type CacheSesi = { expiresAtMs: number; diisiPukul: number }
+// Cache pendek untuk memangkas hop berulang ke DB pada satu page view
+// (`beforeLoad` + beberapa server fn berurutan). Menyimpan `profile` terbaru
+// hasil join `users`, dan dibersihkan otomatis saat logout / revoke user.
+type CacheSesi = {
+  expiresAtMs: number
+  diisiPukul: number
+  profile: AuthUser
+}
 
 const cacheSesi = new Map<string, CacheSesi>()
 
 const CACHE_SESI_TTL_MS = 30_000
-
-// sesi idle 1 jam, jadi 30 detik masih aman
 const CACHE_SESI_MAKS = 500
-
-// token dari login lama tidak boleh menumpuk tanpa batas
 
 function cacheSesiAmbil(tokenHash: string): CacheSesi | null {
   const e = cacheSesi.get(tokenHash)
@@ -278,15 +293,36 @@ function cacheSesiAmbil(tokenHash: string): CacheSesi | null {
   return e
 }
 
-function cacheSesiSimpan(tokenHash: string, expiresAtMs: number) {
+function cacheSesiSimpan(
+  tokenHash: string,
+  expiresAtMs: number,
+  profile: AuthUser,
+) {
   if (cacheSesi.size >= CACHE_SESI_MAKS) {
     const palingLama = cacheSesi.keys().next().value
     if (palingLama !== undefined) cacheSesi.delete(palingLama)
   }
-  cacheSesi.set(tokenHash, { expiresAtMs, diisiPukul: Date.now() })
+  cacheSesi.set(tokenHash, { expiresAtMs, diisiPukul: Date.now(), profile })
 }
 
-// session hanya 1 jam. token palsu/kedaluwarsa/sudah dihapus = logout
+/**
+ * Cabut seluruh sesi milik satu kader (dipanggil saat kader dinonaktifkan atau
+ * kata sandinya diubah agar perangkat lama langsung keluar).
+ */
+export async function revokeUserSessions(userId: string): Promise<void> {
+  for (const [key, entry] of cacheSesi.entries()) {
+    if (entry.profile.id === userId) cacheSesi.delete(key)
+  }
+  await db.delete(validSession).where(eq(validSession.userId, userId))
+}
+
+function isAuthUserShape(v: unknown): v is AuthUser {
+  if (!v || typeof v !== 'object') return false
+  const o = v as Record<string, unknown>
+  return typeof o.id === 'string' && o.id.length > 0
+}
+
+// Session hanya 1 jam idle. Token palsu / kedaluwarsa / sesi PIN lama tanpa userId / akun nonaktif = logout.
 export async function touchSession(
   sessionToken: string,
 ): Promise<{ profile: AuthUser; expiresAt: Date }> {
@@ -294,42 +330,85 @@ export async function touchSession(
     const { payload } = await jwtVerify(sessionToken, getSecretKey(), {
       algorithms: ['HS256'],
     })
-    const profile = payload.profile as AuthUser | undefined
-    if (!profile) throw new Error('Unauthorized')
+    const jwtProfile = payload.profile
+    if (!isAuthUserShape(jwtProfile)) throw new Error('Unauthorized')
 
     const tokenHash = hashToken(sessionToken)
     const cached = cacheSesiAmbil(tokenHash)
-    if (cached) return { profile, expiresAt: new Date(cached.expiresAtMs) }
+    if (cached) {
+      return {
+        profile: cached.profile,
+        expiresAt: new Date(cached.expiresAtMs),
+      }
+    }
 
     const rows = await db.execute(sql`
-            WITH extend AS (
-                UPDATE valid_session
-                SET "expiresAt" = now() + ${SESSION_IDLE_MS / 1000} * interval '1 second'
-                WHERE token = ${tokenHash}
-                  AND "expiresAt" > now()
-                  AND "expiresAt" < now() + ${EXTEND_BEFORE_MS / 1000} * interval '1 second'
-                RETURNING "expiresAt"
-            )
-            SELECT COALESCE(
-                (SELECT extract(epoch from "expiresAt") FROM extend),
-                (SELECT extract(epoch from "expiresAt") FROM valid_session
-                 WHERE token = ${tokenHash} AND "expiresAt" > now())
-            ) AS exp
-        `)
-    const exp = (rows as unknown as Array<{ exp: number | null }>)[0]?.exp
-    if (!exp) {
-      cacheSesi.delete(tokenHash) // jangan biarkan token yang ditolak tetap di cache
-      await db.delete(validSession).where(eq(validSession.token, tokenHash)) // buang baris kedaluwarsa saat token ditolak
+      WITH extend AS (
+        UPDATE valid_session
+        SET "expiresAt" = now() + ${SESSION_IDLE_MS / 1000} * interval '1 second'
+        WHERE token = ${tokenHash}
+          AND user_id = ${jwtProfile.id}
+          AND "expiresAt" > now()
+          AND "expiresAt" < now() + ${EXTEND_BEFORE_MS / 1000} * interval '1 second'
+        RETURNING "expiresAt", user_id
+      ),
+      aktif AS (
+        SELECT
+          COALESCE(
+            (SELECT extract(epoch FROM "expiresAt") FROM extend),
+            (SELECT extract(epoch FROM "expiresAt") FROM valid_session
+             WHERE token = ${tokenHash} AND user_id = ${jwtProfile.id} AND "expiresAt" > now())
+          ) AS exp
+      )
+      SELECT
+        aktif.exp AS exp,
+        u.id AS id,
+        u.email AS email,
+        u.nama AS nama,
+        u."fasKesId" AS "fasKesId",
+        f.nama AS "fasKes",
+        w.kelurahan AS kelurahan,
+        w.kecamatan AS kecamatan
+      FROM aktif
+      INNER JOIN users u ON u.id = ${jwtProfile.id} AND u.aktif = true
+      INNER JOIN fasilitas_kesehatan f ON f.id = u."fasKesId"
+      INNER JOIN wilayah_kerja w ON w.id = f."wilayahKerjaId"
+      WHERE aktif.exp IS NOT NULL
+      LIMIT 1
+    `)
+
+    const row = (
+      rows as unknown as Array<{
+        exp: number | string | null
+        id: string
+        email: string | null
+        nama: string
+        fasKesId: number
+        fasKes: string
+        kelurahan: string
+        kecamatan: string
+      }>
+    )[0]
+
+    if (!row?.exp || !row.email) {
+      cacheSesi.delete(tokenHash)
+      await db.delete(validSession).where(eq(validSession.token, tokenHash))
       throw new Error('Unauthorized')
     }
-    const expiresAtMs = Number(exp) * 1000
-    cacheSesiSimpan(tokenHash, expiresAtMs)
-    return { profile, expiresAt: new Date(expiresAtMs) }
+
+    const freshProfile: AuthUser = {
+      id: row.id,
+      email: row.email,
+      name: row.nama,
+      fasKesId: Number(row.fasKesId),
+      fasKes: row.fasKes,
+      kelurahan: row.kelurahan,
+      kecamatan: row.kecamatan,
+    }
+    const expiresAtMs = Number(row.exp) * 1000
+    cacheSesiSimpan(tokenHash, expiresAtMs, freshProfile)
+    return { profile: freshProfile, expiresAt: new Date(expiresAtMs) }
   } catch (err) {
-    // Tanpa ini, outage database terlihat sama dengan PIN salah: pengguna
-    // mencoba login berulang sepanjang DB belum pulih, dan tidak ada jejak
-    // di server untuk membedakan keduanya. Detail tetap TIDAK dikirim ke
-    // client — fail-closed, `Unauthorized` seperti biasa.
     console.error('[auth] gagal verifikasi sesi', err)
     throw new Error('Unauthorized')
   }

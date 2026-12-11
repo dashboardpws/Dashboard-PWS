@@ -4,8 +4,10 @@ import {
   computePeriod,
   deriveTindakLanjut,
   filterJadwalTerlambat,
+  warningTarget,
 } from './warning'
 import type { CoverageRegion, JadwalItem } from './warning'
+import { hitungMetrikKunjunganKader } from '@/lib/kunjungan-rumah/target-kunjungan'
 
 // Pakai Date lokal supaya batas hari tidak bergantung timezone mesin CI.
 const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 10, 0, 0)
@@ -165,6 +167,29 @@ describe('buildWarnings', () => {
       },
     )
     expect(byPeriod.some((w) => w.type === 'jadwal_terlambat')).toBe(false)
+  })
+
+  it('memunculkan peringatan target kunjungan kader saat mendekati batas waktu dengan banyak rumah tersisa', () => {
+    const targetKader = hitungMetrikKunjunganKader({
+      userId: 'kader-1',
+      nama: 'Siti Aminah',
+      kecamatan: 'PANGGUNGREJO',
+      kelurahan: 'Trajeng',
+      fasKes: 'Melati 1',
+      selesai: 20,
+      target: 120,
+      now: at(2026, 12, 11),
+    })
+
+    const list = buildWarnings(
+      { regions: regions([['Trajeng', 100, 100]]), targetKader },
+      { now: at(2026, 12, 11), region: 'Trajeng' },
+    )
+    const w = list.find((item) => item.type === 'target_kunjungan_kader')
+    expect(w).toBeDefined()
+    expect(w?.severity).toBe('critical')
+    expect(w?.region).toBeNull()
+    expect(warningTarget(w!).to).toBe('/kunjungan-rumah')
   })
 })
 

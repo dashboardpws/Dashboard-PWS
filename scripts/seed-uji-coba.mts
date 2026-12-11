@@ -20,6 +20,7 @@
  */
 import { eq, inArray, sql } from 'drizzle-orm'
 import { db } from '../src/lib/server/db.server'
+import { hashPassword } from '../src/lib/auth/password.server'
 import {
   dataWargaTable,
   fasilitasKesehatan,
@@ -36,14 +37,17 @@ const NIK_DUMMY = ['9000000000000001', '9000000000000002'] as const
 const PENGGUNA_UJI = [
   {
     nama: 'Bidan Uji',
+    email: 'bidan.uji@pws.local',
     fasilitas: 'Kenanga',
   },
   {
     nama: 'Kader Uji Melati',
+    email: 'kader.melati@pws.local',
     fasilitas: 'Melati 1',
   },
   {
     nama: 'Kader Uji Flamboyan',
+    email: 'kader.flamboyan@pws.local',
     fasilitas: 'Flamboyan',
   },
 ] as const
@@ -77,15 +81,20 @@ async function utama(): Promise<void> {
     .where(inArray(dataWargaTable.nik, [...NIK_DUMMY]))
   await db.delete(users)
 
+  const defaultPassword = process.env.SEED_DEFAULT_PASSWORD || 'kader123'
   const penggunaBaru = await db
     .insert(users)
     .values(
-      PENGGUNA_UJI.map((p) => ({
-        nama: p.nama,
-        phone: null,
-        aktif: true,
-        fasKesId: fasilitasId.get(p.fasilitas)!,
-      })),
+      await Promise.all(
+        PENGGUNA_UJI.map(async (p) => ({
+          nama: p.nama,
+          email: p.email,
+          passwordHash: await hashPassword(defaultPassword),
+          phone: null,
+          aktif: true,
+          fasKesId: fasilitasId.get(p.fasilitas)!,
+        })),
+      ),
     )
     .returning({ id: users.id, nama: users.nama })
   const idPengguna = new Map(penggunaBaru.map((p) => [p.nama, p.id]))

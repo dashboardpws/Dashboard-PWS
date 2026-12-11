@@ -34,6 +34,9 @@ import type {
 } from '@/lib/kunjungan-rumah/dashboard'
 import { sanitizeRecord } from '@/lib/kunjungan-rumah/types'
 import type { KunjunganPrioritas } from '@/lib/dashboard/prioritas-kelurahan'
+import type { AuthUser } from '@/lib/auth/auth'
+import { hitungMetrikKunjunganKader } from '@/lib/kunjungan-rumah/target-kunjungan'
+import type { MetrikKunjunganKader } from '@/lib/kunjungan-rumah/target-kunjungan'
 
 export // ---- kunjungan rumah langsung ke DB — pengganti localStorage `pws-kunjungan-rumah` ----
 type JsonRecord = Record<string, unknown>
@@ -748,4 +751,44 @@ export async function updateKunjunganRumahRecord(id: string, payload: unknown) {
 export async function removeKunjunganRumahRecord(id: string) {
   // `survey_entries` cascade dari `surveys`, jadi cukup hapus header.
   await db.delete(surveys).where(eq(surveys.id, id))
+}
+
+/**
+ * Hitung progres kunjungan rumah tahunan milik satu kader terhadap target
+ * kecamatannya.
+ *
+ * Hanya menghitung submission form kunjungan rumah bawaan (`forms.kode`)
+ * milik `user.id` sepanjang tahun kalender berjalan.
+ */
+export async function queryMetrikKunjunganKader(
+  user: AuthUser,
+  now = new Date(),
+): Promise<MetrikKunjunganKader> {
+  const tahun = now.getFullYear()
+  const awalTahun = `${tahun}-01-01`
+  const awalTahunDepan = `${tahun + 1}-01-01`
+
+  const [row] = await db
+    .select({ total: count() })
+    .from(surveys)
+    .innerJoin(formVersions, eq(surveys.formVersionId, formVersions.id))
+    .innerJoin(forms, eq(formVersions.formId, forms.id))
+    .where(
+      and(
+        eq(forms.kode, KODE_FORM_BAWAAN.kunjunganRumah),
+        eq(surveys.petugasId, user.id),
+        gte(surveys.tanggal, awalTahun),
+        lt(surveys.tanggal, awalTahunDepan),
+      ),
+    )
+
+  return hitungMetrikKunjunganKader({
+    userId: user.id,
+    nama: user.name,
+    kecamatan: user.kecamatan,
+    kelurahan: user.kelurahan,
+    fasKes: user.fasKes,
+    selesai: Number(row?.total ?? 0),
+    now,
+  })
 }

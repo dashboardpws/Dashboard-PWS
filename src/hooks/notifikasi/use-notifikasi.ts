@@ -80,10 +80,11 @@ export function useNotifikasi(filter: FilterNotifikasi = TANPA_FILTER) {
           regions: data.regions,
           jadwal: data.jadwal,
           tindakLanjut: data.tindakLanjut,
+          targetKader: data.targetKader,
         },
         { region: region === 'all' ? undefined : region },
       ),
-    [data.regions, data.jadwal, data.tindakLanjut, region],
+    [data.regions, data.jadwal, data.tindakLanjut, data.targetKader, region],
   )
 
   const warnings = useMemo(

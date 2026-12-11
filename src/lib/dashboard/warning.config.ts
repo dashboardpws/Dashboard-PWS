@@ -1,4 +1,6 @@
 import type { HASIL_KUNJUNGAN_RUMAH } from '@/lib/constants'
+import { DEFAULT_TARGET_KADER_ALERT_CONFIG } from '@/lib/kunjungan-rumah/target-kunjungan'
+import type { TargetKaderAlertConfig } from '@/lib/kunjungan-rumah/target-kunjungan'
 import type { WarningSeverity } from './warning'
 
 /** Hasil kunjungan (nilai yang SUDAH ada di form) yang berarti butuh tindak lanjut.
@@ -27,6 +29,7 @@ export interface WarningConfig {
     /** Severity bila semua item masih lebih muda dari band terendah. */
     defaultSeverity: WarningSeverity
   }
+  targetKader: TargetKaderAlertConfig
   display: { maxItems: number }
 }
 
@@ -50,5 +53,6 @@ export const WARNING_CONFIG: WarningConfig = {
     ],
     defaultSeverity: 'info',
   },
+  targetKader: DEFAULT_TARGET_KADER_ALERT_CONFIG,
   display: { maxItems: 5 },
 }

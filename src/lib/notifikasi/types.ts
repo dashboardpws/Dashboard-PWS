@@ -3,6 +3,7 @@ import type {
   JadwalItem,
   TindakLanjutItem,
 } from '@/lib/dashboard/warning'
+import type { MetrikKunjunganKader } from '@/lib/kunjungan-rumah/target-kunjungan'
 
 /**
  * Bentuk data yang dikirim server ke halaman notifikasi dan lonceng Topbar.
@@ -18,6 +19,8 @@ export interface NotifikasiData {
   jadwal: JadwalItem[]
   /** Kunjungan yang hasil terakhirnya butuh tindak lanjut. */
   tindakLanjut: TindakLanjutItem[]
+  /** Metrik target kunjungan rumah milik kader yang sedang login (null di cron). */
+  targetKader?: MetrikKunjunganKader | null
   ringkasan: {
     warga: number
     kunjungan: number

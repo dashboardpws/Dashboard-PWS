@@ -16,8 +16,8 @@ import { Route as KegiatanRouteImport } from './routes/kegiatan'
 import { Route as KelolaRouteImport } from './routes/kelola'
 import { Route as KunjunganRumahRouteImport } from './routes/kunjungan-rumah'
 import { Route as LaporanRouteImport } from './routes/laporan'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as NotifikasiRouteImport } from './routes/notifikasi'
-import { Route as PinRouteImport } from './routes/pin'
 import { Route as SasaranRouteImport } from './routes/sasaran'
 import { Route as CronNotifikasiRouteImport } from './routes/cron.notifikasi'
 import { Route as IsiFormVersionIdRouteImport } from './routes/isi.$formVersionId'
@@ -61,14 +61,14 @@ const LaporanRoute = LaporanRouteImport.update({
   path: '/laporan',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NotifikasiRoute = NotifikasiRouteImport.update({
   id: '/notifikasi',
   path: '/notifikasi',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PinRoute = PinRouteImport.update({
-  id: '/pin',
-  path: '/pin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SasaranRoute = SasaranRouteImport.update({
@@ -115,8 +115,8 @@ export interface FileRoutesByFullPath {
   '/kelola': typeof KelolaRoute
   '/kunjungan-rumah': typeof KunjunganRumahRoute
   '/laporan': typeof LaporanRoute
+  '/login': typeof LoginRoute
   '/notifikasi': typeof NotifikasiRoute
-  '/pin': typeof PinRoute
   '/sasaran': typeof SasaranRouteWithChildren
   '/cron/notifikasi': typeof CronNotifikasiRoute
   '/isi/$formVersionId': typeof IsiFormVersionIdRoute
@@ -133,8 +133,8 @@ export interface FileRoutesByTo {
   '/kelola': typeof KelolaRoute
   '/kunjungan-rumah': typeof KunjunganRumahRoute
   '/laporan': typeof LaporanRoute
+  '/login': typeof LoginRoute
   '/notifikasi': typeof NotifikasiRoute
-  '/pin': typeof PinRoute
   '/cron/notifikasi': typeof CronNotifikasiRoute
   '/isi/$formVersionId': typeof IsiFormVersionIdRoute
   '/kunjungan-rumah/$id': typeof KunjunganRumahIdRoute
@@ -151,8 +151,8 @@ export interface FileRoutesById {
   '/kelola': typeof KelolaRoute
   '/kunjungan-rumah': typeof KunjunganRumahRoute
   '/laporan': typeof LaporanRoute
+  '/login': typeof LoginRoute
   '/notifikasi': typeof NotifikasiRoute
-  '/pin': typeof PinRoute
   '/sasaran': typeof SasaranRouteWithChildren
   '/cron/notifikasi': typeof CronNotifikasiRoute
   '/isi/$formVersionId': typeof IsiFormVersionIdRoute
@@ -171,8 +171,8 @@ export interface FileRouteTypes {
     | '/kelola'
     | '/kunjungan-rumah'
     | '/laporan'
+    | '/login'
     | '/notifikasi'
-    | '/pin'
     | '/sasaran'
     | '/cron/notifikasi'
     | '/isi/$formVersionId'
@@ -189,8 +189,8 @@ export interface FileRouteTypes {
     | '/kelola'
     | '/kunjungan-rumah'
     | '/laporan'
+    | '/login'
     | '/notifikasi'
-    | '/pin'
     | '/cron/notifikasi'
     | '/isi/$formVersionId'
     | '/kunjungan-rumah/$id'
@@ -206,8 +206,8 @@ export interface FileRouteTypes {
     | '/kelola'
     | '/kunjungan-rumah'
     | '/laporan'
+    | '/login'
     | '/notifikasi'
-    | '/pin'
     | '/sasaran'
     | '/cron/notifikasi'
     | '/isi/$formVersionId'
@@ -225,8 +225,8 @@ export interface RootRouteChildren {
   KelolaRoute: typeof KelolaRoute
   KunjunganRumahRoute: typeof KunjunganRumahRoute
   LaporanRoute: typeof LaporanRoute
+  LoginRoute: typeof LoginRoute
   NotifikasiRoute: typeof NotifikasiRoute
-  PinRoute: typeof PinRoute
   SasaranRoute: typeof SasaranRouteWithChildren
   CronNotifikasiRoute: typeof CronNotifikasiRoute
   IsiFormVersionIdRoute: typeof IsiFormVersionIdRoute
@@ -285,18 +285,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LaporanRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/notifikasi': {
       id: '/notifikasi'
       path: '/notifikasi'
       fullPath: '/notifikasi'
       preLoaderRoute: typeof NotifikasiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pin': {
-      id: '/pin'
-      path: '/pin'
-      fullPath: '/pin'
-      preLoaderRoute: typeof PinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sasaran': {
@@ -372,8 +372,8 @@ const rootRouteChildren: RootRouteChildren = {
   KelolaRoute: KelolaRoute,
   KunjunganRumahRoute: KunjunganRumahRoute,
   LaporanRoute: LaporanRoute,
+  LoginRoute: LoginRoute,
   NotifikasiRoute: NotifikasiRoute,
-  PinRoute: PinRoute,
   SasaranRoute: SasaranRouteWithChildren,
   CronNotifikasiRoute: CronNotifikasiRoute,
   IsiFormVersionIdRoute: IsiFormVersionIdRoute,

@@ -24,6 +24,7 @@ import {
 import { paginate } from '@/lib/laporan/report-shared'
 import { useKunjunganRumahTrend } from '@/hooks/dashboard/use-kunjungan-rumah-trend'
 import { KunjunganRumahTrendChart } from '@/components/dashboard/KunjunganRumahTrendChart'
+import { MetrikKaderCard } from '@/components/dashboard/MetrikKaderCard'
 import { PrioritasKelurahanDrawer } from '@/components/dashboard/PrioritasKelurahanDrawer'
 import { buildWarnings, computePeriod } from '@/lib/dashboard/warning'
 
@@ -96,16 +97,16 @@ function Dashboard() {
   // Dependency kosong: objek stabil, tidak memicu recompute tiap render
   const period = useMemo(() => computePeriod(), [])
 
-  // Hanya cakupan yang dihitung di dashboard. Jadwal & tindak lanjut membutuhkan
-  // seluruh record kunjungan, jadi tidak ditarik di halaman ini — keduanya
-  // ditangani di /notifikasi (lihat lib/notifikasi/sumber-warning.ts).
+  // Cakupan wilayah + target pribadi kader dihitung di dashboard. Jadwal &
+  // tindak lanjut membutuhkan seluruh record kunjungan, jadi ditangani di
+  // /notifikasi (lihat lib/notifikasi/sumber-warning.ts).
   const warnings = useMemo(
     () =>
       buildWarnings(
-        { regions: data.kelurahan },
+        { regions: data.kelurahan, targetKader: data.metrikKader },
         { region: wilayahF === 'all' ? undefined : wilayahF },
       ),
-    [data.kelurahan, wilayahF],
+    [data.kelurahan, data.metrikKader, wilayahF],
   )
 
   const filtered = useMemo(() => {
@@ -162,6 +163,8 @@ function Dashboard() {
           sub="baris surveys yang menunjuk warga"
         />
       </div>
+
+      <MetrikKaderCard metrik={data.metrikKader} />
 
       <KelurahanSection
         items={items}

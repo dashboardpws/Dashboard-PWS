@@ -45,6 +45,7 @@
  */
 import { and, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/server/db.server'
+import { hashPassword } from '@/lib/auth/password.server'
 import { fasilitasKesehatan, users, wilayahKerja } from '@/lib/schema/schema'
 
 /** `kecamatan` tunggal, dari `data_warga_import`. */
@@ -77,36 +78,42 @@ const FASILITAS_AWAL: ReadonlyArray<{ nama: string; kelurahan: string }> = [
  */
 const PENGGUNA_AWAL: ReadonlyArray<{
   nama: string
+  email: string
   phone: string | null
   aktif: boolean
   fasilitas: string
 }> = [
   {
     nama: 'Siti Aminah',
+    email: 'siti.aminah@pws.local',
     phone: '0812-0000-02',
     aktif: true,
     fasilitas: 'Melati 1',
   },
   {
     nama: 'Siti Nurhaliza',
+    email: 'siti.nurhaliza@pws.local',
     phone: '0812-0000-03',
     aktif: true,
     fasilitas: 'Kenanga',
   },
   {
     nama: 'Budi Santoso',
+    email: 'budi.santoso@pws.local',
     phone: '0812-0000-04',
     aktif: true,
     fasilitas: 'Mawar 2',
   },
   {
     nama: 'Dewi Lestari',
+    email: 'dewi.lestari@pws.local',
     phone: '0812-0000-05',
     aktif: true,
     fasilitas: 'Flamboyan',
   },
   {
     nama: 'Agus Wijaya',
+    email: 'agus.wijaya@pws.local',
     phone: '0812-0000-06',
     aktif: false,
     fasilitas: 'Flamboyan',
@@ -208,6 +215,7 @@ async function seedPengguna(
 ): Promise<{ dibuat: string[]; dilewati: string[] }> {
   const dibuat: string[] = []
   const dilewati: string[] = []
+  const defaultPassword = process.env.SEED_DEFAULT_PASSWORD || 'kader123'
 
   for (const p of PENGGUNA_AWAL) {
     const fasKesId = fasilitasId.get(p.fasilitas)
@@ -222,8 +230,11 @@ async function seedPengguna(
       dilewati.push(p.nama)
       continue
     }
+    const passwordHash = await hashPassword(defaultPassword)
     await db.insert(users).values({
       nama: p.nama,
+      email: p.email,
+      passwordHash,
       phone: p.phone,
       aktif: p.aktif,
       fasKesId,

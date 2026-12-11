@@ -1,36 +1,21 @@
 /**
- * Registry kader.
+ * Registry kader dan manajemen akun login per kader.
  *
- * Sumber data tunggal untuk siapa saja yang boleh jadi petugas pencatat
- * (dropdown petugas di Form Kunjungan Rumah, dropdown petugas di Form Kegiatan
- * Pemberdayaan, dan daftar kader di Rekap Kunjungan Rumah). Semuanya membaca
- * tabel `users`, bukan tabel `admin_staff` yang sudah dihapus.
- *
- * CATATAN PENTING SOAL AUTENTIKASI
- * --------------------------------
- * Modul ini BUKAN sumber autentikasi, dan tabel `users` BUKAN tabel akun. Login
- * aplikasi memakai satu PIN global dari environment (`isValidPin` membandingkan
- * dengan `process.env.PIN`). Akibatnya:
- *
- *   - Tidak ada kredensial per-kader yang perlu disimpan. Kolom `pinHash` yang
- *     dulu hanya berisi penanda sudah dihapus, karena tidak pernah dibaca.
- *   - Tidak ada penjaga akses berbasis peran. Semua route dilindungi
- *     `requireAuth` (punya sesi valid) dan itu saja; kolom `role` yang dulu
- *     hanya mengklasifikasi jenis petugas juga sudah dihapus dari skema, karena
- *     tidak pernah membatasi halaman mana yang boleh dibuka.
- *   - Tidak ada pemetaan sesi -> `users.id`, jadi `surveys.petugasId` tidak
- *     bisa diisi "otomatis dari siapa yang login".
- *   - Tidak ada scoping data per wilayah. Kolom `kel`/`posy` yang muncul di
- *     tabel /kelola berasal dari join `wilayah_kerja` untuk tampilan saja, dan
- *     tidak pernah membatasi baris data yang bisa dilihat.
- *
- * Petugas selalu dipilih manual di form. Mengganti PIN global dengan login
- * per-akun adalah pekerjaan tersendiri yang belum dikerjakan; lihat catatan di
- * `src/lib/auth/auth.ts`.
+ * Sumber data tunggal untuk akun kader (`users`): dipakai untuk login,
+ * dropdown petugas pencatat di form, daftar kader di Rekap, dan metrik
+ * kunjungan per kader. `passwordHash` tidak pernah diproyeksikan keluar
+ * modul ini.
  */
 import { eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/server/db.server'
 import { fasilitasKesehatan, users, wilayahKerja } from '@/lib/schema/schema'
+import {
+  PANJANG_PASSWORD_MIN,
+  emailValid,
+  normalkanEmail,
+} from '@/lib/auth/login-attempt'
+import { hashPassword } from '@/lib/auth/password.server'
+import { revokeUserSessions } from '@/lib/auth/session.server'
 import type { Staff } from '@/lib/petugas/staff'
 import type {
   BarisPengguna,
@@ -41,6 +26,7 @@ import type {
 const SELECT_PENGGUNA = {
   id: users.id,
   nama: users.nama,
+  email: users.email,
   phone: users.phone,
   aktif: users.aktif,
   fasKesId: users.fasKesId,
@@ -100,9 +86,7 @@ export function keStaff(u: BarisPengguna): Staff {
     kel: u.kel,
     posy: u.fasKes,
     hp: u.phone ?? '',
-    // Tidak ada kolom username di `users`; login memakai PIN global.
-    // Field ini di UI hanya ditampilkan kalau diisi manual.
-    username: '',
+    username: u.email ?? '',
     on: u.aktif,
   }
 }
@@ -184,21 +168,26 @@ async function namaSudahDipakai(
   return baris.length > 0 && baris[0]!.id !== kecualiId
 }
 
+/** True bila email sudah dipakai akun kader lain. */
+async function emailSudahDipakai(
+  email: string,
+  kecualiId?: string,
+): Promise<boolean> {
+  const baris = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, email))
+    .limit(1)
+  return baris.length > 0 && baris[0]!.id !== kecualiId
+}
+
 /**
- * Simpan kader baru atau ubah yang lama.
+ * Simpan kader baru atau ubah yang lama beserta kredensial loginnya.
  *
- * `namaLama` = nama sebelum diubah; null berarti baris baru. Pencocokan pakai
- * nama karena form Kader tidak menyimpan id, sama seperti implementasi
- * `admin_staff` sebelumnya.
- *
- * `users.nama` tidak punya constraint unique, jadi nama yang sama dicek manual di
- * sini. Alasannya nama jadi kunci praktis: `listKaderAktif()` memproyeksikan ke
- * `Staff` dan `kaderNameOf()` mencocokkan lewat `s.nama`, jadi dua kader dengan
- * nama sama akan menggabungkan rekap dua kader berbeda.
- *
- * `rec.peran` sengaja diabaikan tanpa error. Kolom `role` sudah dihapus dari
- * skema, jadi payload lama yang masih mengirim `peran` tidak boleh menggagalkan
- * penyimpanan — pemanggil yang mengirimnya diperbaiki, bukan datanya.
+ * `namaLama` = nama sebelum diubah; null berarti baris baru. Kata sandi wajib
+ * untuk kader baru; saat mengubah kader lama, kata sandi boleh dikosongkan
+ * supaya hash lama tetap dipertahankan. Jika kata sandi diganti, sesi aktif
+ * kader dicabut agar perangkat lama wajib login ulang.
  */
 export async function simpanPengguna(
   namaLama: string | null,
@@ -208,6 +197,13 @@ export async function simpanPengguna(
 
   const nama = teks(rec.nama)
   if (!nama) throw new Error('Field "nama" wajib diisi.')
+
+  const emailMentah = teks(rec.email)
+  if (!emailMentah) throw new Error('Email wajib diisi.')
+  if (!emailValid(emailMentah)) throw new Error('Format email tidak valid.')
+  const email = normalkanEmail(emailMentah)
+
+  const passwordMentah = typeof rec.password === 'string' ? rec.password : ''
 
   const fasKesId = Number(rec.fasKesId)
   if (!Number.isInteger(fasKesId) || fasKesId <= 0) {
@@ -220,8 +216,9 @@ export async function simpanPengguna(
     .limit(1)
   if (!fas) throw new Error('Fasilitas kesehatan yang dipilih tidak ditemukan.')
 
-  const values = {
+  const baseValues = {
     nama,
+    email,
     phone: teks(rec.phone) || null,
     aktif: rec.on !== false,
     fasKesId,
@@ -239,20 +236,53 @@ export async function simpanPengguna(
       if (await namaSudahDipakai(nama, existing.id)) {
         throw new Error(`Kader dengan nama "${nama}" sudah ada.`)
       }
-      await db.update(users).set(values).where(eq(users.id, existing.id))
+      if (await emailSudahDipakai(email, existing.id)) {
+        throw new Error(`Email "${email}" sudah dipakai kader lain.`)
+      }
+
+      const updateValues: typeof baseValues & { passwordHash?: string } = {
+        ...baseValues,
+      }
+      if (passwordMentah.length > 0) {
+        if (passwordMentah.length < PANJANG_PASSWORD_MIN) {
+          throw new Error(
+            `Kata sandi minimal ${PANJANG_PASSWORD_MIN} karakter.`,
+          )
+        }
+        updateValues.passwordHash = await hashPassword(passwordMentah)
+      }
+
+      await db.update(users).set(updateValues).where(eq(users.id, existing.id))
+      if (updateValues.passwordHash || !baseValues.aktif) {
+        await revokeUserSessions(existing.id)
+      }
       const hasil = await ambilSatu(existing.id)
       if (!hasil) throw new Error('Gagal menyimpan kader.')
       return hasil
     }
   }
 
+  if (passwordMentah.length < PANJANG_PASSWORD_MIN) {
+    throw new Error(
+      `Kata sandi wajib diisi minimal ${PANJANG_PASSWORD_MIN} karakter.`,
+    )
+  }
+
   if (await namaSudahDipakai(nama)) {
     throw new Error(`Kader dengan nama "${nama}" sudah ada.`)
   }
+  if (await emailSudahDipakai(email)) {
+    throw new Error(`Email "${email}" sudah dipakai kader lain.`)
+  }
 
-  const [inserted] = await db.insert(users).values(values).returning({
-    id: users.id,
-  })
+  const passwordHash = await hashPassword(passwordMentah)
+
+  const [inserted] = await db
+    .insert(users)
+    .values({ ...baseValues, passwordHash })
+    .returning({
+      id: users.id,
+    })
   if (!inserted) throw new Error('Gagal menyimpan kader.')
   const hasil = await ambilSatu(inserted.id)
   if (!hasil) throw new Error('Gagal menyimpan kader.')
@@ -263,7 +293,7 @@ export async function simpanPengguna(
  * Nonaktifkan / aktifkan kader.
  *
  * Soft delete: barisnya tetap ada karena `audit_logs.userId` menunjuk ke sana.
- * Menghapus kader akan membuat jejak audit lama berantai jadi NULL.
+ * Saat dinonaktifkan, seluruh sesi aktif kader langsung dicabut.
  */
 export async function setPenggunaAktif(
   nama: string,
@@ -275,6 +305,9 @@ export async function setPenggunaAktif(
     .where(eq(users.nama, nama))
     .returning({ id: users.id })
   if (ada.length === 0) throw new Error('Kader tidak ditemukan.')
+  if (!aktif) {
+    await revokeUserSessions(ada[0]!.id)
+  }
 }
 
 async function ambilSatu(id: string): Promise<BarisPengguna | null> {

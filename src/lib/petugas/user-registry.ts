@@ -1,21 +1,16 @@
 /**
- * Bentuk data registry pengguna yang aman dipakai client.
+ * Bentuk data registry kader yang aman dipakai client.
  *
  * File ini tidak boleh mengimpor database, server function, atau modul
- * `*.server.ts`. Tujuannya satu: komponen seperti tab Kader di `/kelola` boleh
- * membaca tipe data tanpa menarik kode server ke bundle browser. Kalau ada nilai
- * baru yang dibutuhkan client, pindahkan ke sini; logika yang menyentuh
- * database tetap di `src/lib/server/petugas/user-registry.server.ts`.
- *
- * Tidak ada `PeranPengguna` di sini. Kolom `users.role` sudah dihapus dari
- * skema: aplikasi memakai satu PIN global, jadi peran tidak pernah membatasi
- * akses apa pun. Yang tersisa dari registry hanyalah data kader.
+ * `*.server.ts`. Kredensial rahasia (`passwordHash`) tidak pernah dikirim ke
+ * client — hanya `email` yang ditampilkan di halaman /kelola.
  */
 
 /** Bentuk baris `users` yang sudah digabung dengan nama fasilitas dan wilayah. */
 export interface BarisPengguna {
   id: string
   nama: string
+  email: string | null
   phone: string | null
   aktif: boolean
   fasKesId: number
