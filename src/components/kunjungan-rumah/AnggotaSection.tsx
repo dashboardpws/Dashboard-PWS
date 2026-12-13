@@ -79,7 +79,7 @@ export function AnggotaSection({ state, templates, dispatch }: Props) {
                   <X size={17} />
                 </button>
               </div>
-              <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2 max-sm:grid-cols-1">
+              <div className="grid grid-cols-4 items-start gap-x-3 gap-y-4 max-md:grid-cols-2 max-sm:grid-cols-1">
                 {anggotaFields.map((f) => {
                   const val = m[f.id] ?? ''
                   const invalid = !!state.invalid[`${f.id}:${m.id}`]

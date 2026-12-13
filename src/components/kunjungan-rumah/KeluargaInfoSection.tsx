@@ -376,7 +376,7 @@ export function KeluargaInfoSection({
   }
 
   return (
-    <div className="grid grid-cols-3 gap-3 max-md:grid-cols-2 max-sm:grid-cols-1">
+    <div className="grid grid-cols-3 items-start gap-x-3 gap-y-4 max-md:grid-cols-2 max-sm:grid-cols-1">
       {mengisiOtomatis ? (
         <div
           className="col-span-full fixed inset-0 z-50 grid place-items-center bg-[var(--color-ink)]/45"

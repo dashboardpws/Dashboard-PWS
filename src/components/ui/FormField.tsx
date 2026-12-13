@@ -30,7 +30,9 @@ export function FormField({
       aria-invalid={invalid}
       aria-describedby={invalid && errorId ? errorId : undefined}
       className={cn(
-        'grid gap-2 text-sm font-medium text-ink',
+        // `content-start self-start` menjaga label & input tetap rata atas
+        // saat field sebelahnya di satu baris grid menampilkan pesan galat.
+        'grid content-start self-start gap-2 text-sm font-medium text-ink',
         invalid &&
           '[&>input]:border-[var(--color-danger)] [&>select]:border-[var(--color-danger)] [&>textarea]:border-[var(--color-danger)]',
         className,
@@ -50,7 +52,7 @@ export function FormField({
           id={errorId}
           role={invalid ? 'alert' : undefined}
           className={cn(
-            'text-xs font-medium text-danger',
+            '-mt-1 text-xs font-medium leading-snug text-danger',
             !invalid && 'hidden',
           )}
         >
