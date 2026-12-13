@@ -4,10 +4,17 @@ import type {
   KunjunganRumahTemplateField,
 } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-templates'
 
+export interface SubbagianKelompok {
+  key: string
+  title: string
+  fields: KunjunganRumahTemplateField[]
+}
+
 export interface SubbagianIsian {
   key: string
   title: string
   fields: KunjunganRumahTemplateField[]
+  subgroups: SubbagianKelompok[]
   checks: KunjunganRumahTemplateField[]
 }
 
@@ -21,6 +28,9 @@ interface AturanSubbagian {
   key: string
   title: string
   order: number
+  subKey?: string
+  subTitle?: string
+  subOrder?: number
 }
 
 // Label tampilan dirapikan per field ID agar label bawaan seperti "tempat" atau
@@ -88,24 +98,24 @@ const LABEL_TAMPILAN: Record<string, string> = {
   ptmGdCek: 'Periksa gula darah setahun terakhir',
   anemiaTanggal: 'Tanggal skrining (1 tahun terakhir)',
   tdDiagnosaTgl: 'Tanggal terdiagnosa hipertensi',
-  tdPeriksaSetahunTanggal: 'Tanggal periksa (1 thn terakhir)',
-  tdPeriksaSetahunTempat: 'Tempat periksa (1 thn terakhir)',
-  tdPeriksaSetahunHasil: 'Hasil periksa (1 thn terakhir)',
+  tdPeriksaSetahunTanggal: 'Tanggal',
+  tdPeriksaSetahunTempat: 'Tempat',
+  tdPeriksaSetahunHasil: 'Hasil',
   tdAdaObat: 'Ada obat hipertensi',
   tdMinum24: 'Minum obat 24 jam terakhir',
   gdDiagnosaTgl: 'Tanggal terdiagnosa DM',
-  gdPeriksaSetahunTanggal: 'Tanggal periksa (1 thn terakhir)',
-  gdPeriksaSetahunTempat: 'Tempat periksa (1 thn terakhir)',
-  gdPeriksaSetahunHasil: 'Hasil periksa (1 thn terakhir)',
-  gdPeriksaSebulanTanggal: 'Tanggal periksa (1 bln terakhir)',
-  gdPeriksaSebulanTempat: 'Tempat periksa (1 bln terakhir)',
-  gdPeriksaSebulanHasil: 'Hasil periksa (1 bln terakhir)',
+  gdPeriksaSetahunTanggal: 'Tanggal',
+  gdPeriksaSetahunTempat: 'Tempat',
+  gdPeriksaSetahunHasil: 'Hasil',
+  gdPeriksaSebulanTanggal: 'Tanggal',
+  gdPeriksaSebulanTempat: 'Tempat',
+  gdPeriksaSebulanHasil: 'Hasil',
   gdAdaObat: 'Ada obat DM',
   gdMinum24: 'Minum obat 24 jam terakhir',
-  aksTempat: 'AKS - Tempat',
-  aksTanggal: 'AKS - Tanggal',
-  skilasTempat: 'SKILAS - Tempat',
-  skilasTanggal: 'SKILAS - Tanggal',
+  aksTempat: 'Tempat',
+  aksTanggal: 'Tanggal',
+  skilasTempat: 'Tempat',
+  skilasTanggal: 'Tanggal',
   tglDiagnosa: 'Tanggal terdiagnosa TBC',
   tempatDiagnosa: 'Tempat diagnosa',
   periksaTgl: 'Tanggal pemeriksaan terakhir',
@@ -312,8 +322,35 @@ function aturanUntukField(
   }
 
   if (sasaran === 'dewasa' || sasaran === 'lansia') {
+    if (fieldId.startsWith('tdPeriksaSetahun'))
+      return {
+        key: 'tekanan-darah',
+        title: 'Tekanan Darah (TD)',
+        order: 1,
+        subKey: 'td-1-thn',
+        subTitle: 'Pemeriksaan 1 tahun terakhir',
+        subOrder: 1,
+      }
     if (fieldId.startsWith('td'))
       return { key: 'tekanan-darah', title: 'Tekanan Darah (TD)', order: 1 }
+    if (fieldId.startsWith('gdPeriksaSetahun'))
+      return {
+        key: 'gula-darah',
+        title: 'Gula Darah (DM)',
+        order: 2,
+        subKey: 'gd-1-thn',
+        subTitle: 'Pemeriksaan 1 tahun terakhir',
+        subOrder: 1,
+      }
+    if (fieldId.startsWith('gdPeriksaSebulan'))
+      return {
+        key: 'gula-darah',
+        title: 'Gula Darah (DM)',
+        order: 2,
+        subKey: 'gd-1-bln',
+        subTitle: 'Pemeriksaan 1 bulan terakhir',
+        subOrder: 2,
+      }
     if (fieldId.startsWith('gd'))
       return { key: 'gula-darah', title: 'Gula Darah (DM)', order: 2 }
     if (fieldId.startsWith('skriningJiwa'))
@@ -322,11 +359,23 @@ function aturanUntukField(
         title: 'Skrining Kesehatan Jiwa',
         order: 3,
       }
-    if (fieldId.startsWith('aks') || fieldId.startsWith('skilas'))
+    if (fieldId.startsWith('aks'))
       return {
         key: 'skrining-geriatri',
-        title: 'Skrining Geriatri (AKS & SKILAS)',
+        title: 'Skrining Geriatri',
         order: 4,
+        subKey: 'geriatri-aks',
+        subTitle: 'AKS (Aktivitas Kehidupan Sehari-hari)',
+        subOrder: 1,
+      }
+    if (fieldId.startsWith('skilas'))
+      return {
+        key: 'skrining-geriatri',
+        title: 'Skrining Geriatri',
+        order: 4,
+        subKey: 'geriatri-skilas',
+        subTitle: 'SKILAS',
+        subOrder: 2,
       }
     if (
       fieldId === 'merokok' ||
@@ -402,6 +451,10 @@ export function kelompokkanIsianSasaran(
       title: string
       order: number
       fields: KunjunganRumahTemplateField[]
+      subgroups: Map<
+        string,
+        { title: string; order: number; fields: KunjunganRumahTemplateField[] }
+      >
       checks: KunjunganRumahTemplateField[]
     }
   >()
@@ -409,7 +462,16 @@ export function kelompokkanIsianSasaran(
   const ambilAtauBuat = (key: string, title: string, order: number) => {
     const ada = map.get(key)
     if (ada) return ada
-    const baru = { title, order, fields: [], checks: [] }
+    const baru = {
+      title,
+      order,
+      fields: [],
+      subgroups: new Map<
+        string,
+        { title: string; order: number; fields: KunjunganRumahTemplateField[] }
+      >(),
+      checks: [],
+    }
     map.set(key, baru)
     return baru
   }
@@ -418,7 +480,19 @@ export function kelompokkanIsianSasaran(
     const rapi = rapikanLabelField(field)
     const aturan = aturanUntukField(sasaran, field.id)
     if (aturan) {
-      ambilAtauBuat(aturan.key, aturan.title, aturan.order).fields.push(rapi)
+      const target = ambilAtauBuat(aturan.key, aturan.title, aturan.order)
+      if (aturan.subKey && aturan.subTitle) {
+        const subAda = target.subgroups.get(aturan.subKey)
+        if (subAda) subAda.fields.push(rapi)
+        else
+          target.subgroups.set(aturan.subKey, {
+            title: aturan.subTitle,
+            order: aturan.subOrder ?? 0,
+            fields: [rapi],
+          })
+      } else {
+        target.fields.push(rapi)
+      }
       continue
     }
     const groupKey = field.layoutGroup ?? ''
@@ -445,12 +519,25 @@ export function kelompokkanIsianSasaran(
   }
 
   const subbagian = [...map.entries()]
-    .filter(([, item]) => item.fields.length > 0 || item.checks.length > 0)
+    .filter(
+      ([, item]) =>
+        item.fields.length > 0 ||
+        item.subgroups.size > 0 ||
+        item.checks.length > 0,
+    )
     .sort((a, b) => a[1].order - b[1].order)
     .map(([key, item]) => ({
       key,
       title: item.title,
       fields: item.fields,
+      subgroups: [...item.subgroups.entries()]
+        .filter(([, sub]) => sub.fields.length > 0)
+        .sort((a, b) => a[1].order - b[1].order)
+        .map(([subKey, sub]) => ({
+          key: subKey,
+          title: sub.title,
+          fields: sub.fields,
+        })),
       checks: item.checks,
     }))
 

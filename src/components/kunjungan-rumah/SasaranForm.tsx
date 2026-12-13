@@ -241,6 +241,23 @@ export function SasaranForm({
                 {bagian.fields.map(renderValue)}
               </div>
             ) : null}
+            {bagian.subgroups.length > 0 ? (
+              <div className="grid gap-3">
+                {bagian.subgroups.map((sub) => (
+                  <div
+                    key={sub.key}
+                    className="grid gap-2.5 rounded-[6px] bg-surface-2 px-3.5 py-3"
+                  >
+                    <span className="text-[13px] font-semibold text-ink-strong">
+                      {sub.title}
+                    </span>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {sub.fields.map(renderValue)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
             {bagian.checks.length > 0 ? (
               <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
                 {renderChecks(bagian.checks)}

@@ -52,16 +52,39 @@ describe('kelompokkanIsianSasaran', () => {
       'Tekanan Darah (TD)',
       'Gula Darah (DM)',
       'Skrining Kesehatan Jiwa',
-      'Skrining Geriatri (AKS & SKILAS)',
+      'Skrining Geriatri',
       'Perilaku & Edukasi',
+    ])
+    expect(subbagian[0]?.fields.map((f) => f.id)).toEqual(['tdDiagnosaTgl'])
+    expect(subbagian[0]?.subgroups.map((g) => g.title)).toEqual([
+      'Pemeriksaan 1 tahun terakhir',
+    ])
+    expect(subbagian[0]?.subgroups[0]?.fields.map((f) => f.label)).toEqual([
+      'Tanggal',
+      'Tempat',
+      'Hasil',
     ])
     expect(subbagian[0]?.checks.map((c) => c.id)).toEqual([
       'tdAdaObat',
       'tdMinum24',
     ])
+    expect(subbagian[1]?.fields.map((f) => f.id)).toEqual(['gdDiagnosaTgl'])
+    expect(subbagian[1]?.subgroups.map((g) => g.title)).toEqual([
+      'Pemeriksaan 1 tahun terakhir',
+      'Pemeriksaan 1 bulan terakhir',
+    ])
+    expect(subbagian[1]?.subgroups[1]?.fields.map((f) => f.label)).toEqual([
+      'Tanggal',
+      'Tempat',
+      'Hasil',
+    ])
     expect(subbagian[1]?.checks.map((c) => c.id)).toEqual([
       'gdAdaObat',
       'gdMinum24',
+    ])
+    expect(subbagian[3]?.subgroups.map((g) => g.title)).toEqual([
+      'AKS (Aktivitas Kehidupan Sehari-hari)',
+      'SKILAS',
     ])
     expect(sisaBools.map((b) => b.id)).toEqual(['suhu'])
   })
