@@ -1,4 +1,11 @@
-import { Fragment, useMemo, useState, useEffect, useRef } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useMemo,
+  useState,
+  useEffect,
+  useRef,
+} from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Skeleton } from '@mantine/core'
@@ -42,6 +49,8 @@ import {
   Tab,
 } from '@/components/ui'
 import { requireAuth } from '@/lib/auth/auth'
+import { DataSasaranSection } from '@/components/laporan/DataSasaranSection'
+import type { FilterSasaran } from '@/components/laporan/DataSasaranSection'
 import { RiwayatSubmitSection } from '@/components/laporan/RiwayatSubmitSection'
 import { AnggotaSubmitDetail } from '@/components/laporan/AnggotaSubmitDetail'
 import type { AnggotaRingkas } from '@/lib/laporan/anggota-submit'
@@ -52,16 +61,42 @@ import { KopTable } from '@/components/laporan/KopTable'
 import { paginate } from '@/lib/laporan/report-shared'
 import { cetakElemen } from '@/lib/laporan/cetak'
 
-type TabLaporan = 'kunjungan' | 'kegiatan' | 'riwayat'
+type TabLaporan = 'kunjungan' | 'kegiatan' | 'riwayat' | 'sasaran'
 
-function opsiSearch(search: Record<string, unknown>): {
-  period: string
-  section: string
-} {
-  return {
-    period: typeof search.period === 'string' ? search.period : '',
-    section: typeof search.section === 'string' ? search.section : '',
-  }
+interface SearchLaporan {
+  period?: string
+  section?: string
+  q?: string
+  status?: string
+  kel?: string
+  page?: number
+}
+
+function opsiSearch(search: Record<string, unknown>): SearchLaporan {
+  const period =
+    typeof search.period === 'string' && search.period.trim()
+      ? search.period
+      : undefined
+  const section =
+    typeof search.section === 'string' && search.section.trim()
+      ? search.section
+      : undefined
+  const q =
+    typeof search.q === 'string' && search.q.trim() ? search.q : undefined
+  const status =
+    typeof search.status === 'string' && search.status.trim()
+      ? search.status
+      : undefined
+  const kel =
+    typeof search.kel === 'string' && search.kel.trim() ? search.kel : undefined
+  const pageNum =
+    typeof search.page === 'number'
+      ? search.page
+      : typeof search.page === 'string'
+        ? Number(search.page)
+        : NaN
+  const page = Number.isInteger(pageNum) && pageNum > 0 ? pageNum : undefined
+  return { period, section, q, status, kel, page }
 }
 
 export const Route = createFileRoute('/laporan')({
@@ -121,7 +156,10 @@ function Laporan() {
     ]),
   ]
   const toast = useToast()
-  const { period, section } = Route.useSearch()
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const period = search.period ?? ''
+  const section = search.section ?? ''
 
   const hasPeriod = period !== ''
   const tahunIni = new Date().getFullYear()
@@ -140,13 +178,62 @@ function Laporan() {
         })()
       : defaultSampai
 
-  const tabAwal: TabLaporan =
-    section === 'kegiatan'
+  const tabDariSection = (nilai: string): TabLaporan =>
+    nilai === 'kegiatan'
       ? 'kegiatan'
-      : section === 'riwayat'
+      : nilai === 'riwayat'
         ? 'riwayat'
-        : 'kunjungan'
-  const [activeTab, setActiveTab] = useState<TabLaporan>(tabAwal)
+        : nilai === 'sasaran'
+          ? 'sasaran'
+          : 'kunjungan'
+  const [activeTab, setActiveTab] = useState<TabLaporan>(() =>
+    tabDariSection(section),
+  )
+
+  useEffect(() => {
+    if (section) setActiveTab(tabDariSection(section))
+  }, [section])
+
+  const pilihTab = (tab: TabLaporan) => {
+    setActiveTab(tab)
+    void navigate({
+      search: (prev) => ({
+        ...prev,
+        section: tab === 'kunjungan' ? undefined : tab,
+      }),
+      replace: true,
+    })
+  }
+
+  const sasaranQ = search.q ?? ''
+  const sasaranStatus = search.status ?? 'all'
+  const sasaranKel = search.kel ?? 'all'
+  const sasaranPage = search.page ?? 1
+
+  const ubahFilterSasaran = useCallback(
+    (patch: Partial<FilterSasaran>) => {
+      const ubahFilter =
+        patch.q !== undefined ||
+        patch.status !== undefined ||
+        patch.kel !== undefined
+      const nextQ = patch.q ?? sasaranQ
+      const nextStatus = patch.status ?? sasaranStatus
+      const nextKel = patch.kel ?? sasaranKel
+      const nextPage = ubahFilter ? 1 : (patch.page ?? sasaranPage)
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          section: 'sasaran',
+          q: nextQ || undefined,
+          status: nextStatus === 'all' ? undefined : nextStatus,
+          kel: nextKel === 'all' ? undefined : nextKel,
+          page: nextPage > 1 ? nextPage : undefined,
+        }),
+        replace: true,
+      })
+    },
+    [navigate, sasaranQ, sasaranStatus, sasaranKel, sasaranPage],
+  )
 
   const [dari, setDari] = useState(periodDari)
   const [sampai, setSampai] = useState(periodSampai)
@@ -393,7 +480,7 @@ function Laporan() {
           role="tab"
           aria-selected={activeTab === 'kunjungan'}
           active={activeTab === 'kunjungan'}
-          onClick={() => setActiveTab('kunjungan')}
+          onClick={() => pilihTab('kunjungan')}
         >
           Kunjungan
         </Tab>
@@ -401,7 +488,7 @@ function Laporan() {
           role="tab"
           aria-selected={activeTab === 'kegiatan'}
           active={activeTab === 'kegiatan'}
-          onClick={() => setActiveTab('kegiatan')}
+          onClick={() => pilihTab('kegiatan')}
         >
           Kegiatan
         </Tab>
@@ -409,14 +496,22 @@ function Laporan() {
           role="tab"
           aria-selected={activeTab === 'riwayat'}
           active={activeTab === 'riwayat'}
-          onClick={() => setActiveTab('riwayat')}
+          onClick={() => pilihTab('riwayat')}
         >
           Riwayat
+        </Tab>
+        <Tab
+          role="tab"
+          aria-selected={activeTab === 'sasaran'}
+          active={activeTab === 'sasaran'}
+          onClick={() => pilihTab('sasaran')}
+        >
+          Data Sasaran
         </Tab>
       </div>
 
       {/* Filter umum langsung di bawah tab untuk Kunjungan & Kegiatan */}
-      {activeTab !== 'riwayat' ? (
+      {activeTab === 'kunjungan' || activeTab === 'kegiatan' ? (
         <div
           className="no-print mt-4 flex flex-wrap items-center gap-2.5 max-md:grid max-md:grid-cols-2"
           data-tour="laporan-filter"
@@ -928,6 +1023,17 @@ function Laporan() {
           defaultDari={dari}
           defaultSampai={sampai}
           defaultKel={kel}
+        />
+      ) : null}
+
+      {/* TAB 4: DATA SASARAN */}
+      {activeTab === 'sasaran' ? (
+        <DataSasaranSection
+          q={sasaranQ}
+          status={sasaranStatus}
+          kel={sasaranKel}
+          page={sasaranPage}
+          onFilterChange={ubahFilterSasaran}
         />
       ) : null}
     </AppShell>

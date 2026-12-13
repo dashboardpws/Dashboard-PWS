@@ -20,7 +20,7 @@ function SasaranDetailPending() {
       <DetailHeader
         breadcrumb={[
           { label: 'Dashboard', href: '/' },
-          { label: 'Data Sasaran', href: '/sasaran' },
+          { label: 'Laporan', href: '/laporan' },
           { label: 'Memuat…' },
         ]}
         title="Detail Warga"
@@ -55,7 +55,9 @@ function SasaranDetail() {
     return (
       <>
         <DetailHeader
-          onBack={() => navigate({ to: '/sasaran' })}
+          onBack={() =>
+            navigate({ to: '/laporan', search: { section: 'sasaran' } })
+          }
           title="Warga tidak ditemukan"
         />
         <div className="mt-5 rounded-xl border border-line bg-surface-warm p-6 text-center">
@@ -65,9 +67,11 @@ function SasaranDetail() {
           <div className="mt-4">
             <Button
               variant="primary"
-              onClick={() => navigate({ to: '/sasaran' })}
+              onClick={() =>
+                navigate({ to: '/laporan', search: { section: 'sasaran' } })
+              }
             >
-              Kembali ke Data Sasaran
+              Kembali ke Laporan
             </Button>
           </div>
         </div>
@@ -97,10 +101,12 @@ function SasaranDetail() {
       <DetailHeader
         breadcrumb={[
           { label: 'Dashboard', href: '/' },
-          { label: 'Data Sasaran', href: '/sasaran' },
+          { label: 'Laporan', href: '/laporan' },
           { label: namaWarga },
         ]}
-        onBack={() => navigate({ to: '/sasaran' })}
+        onBack={() =>
+          navigate({ to: '/laporan', search: { section: 'sasaran' } })
+        }
         title={namaWarga}
         meta={`NIK ${row.nik} · Kel. ${namaKelurahan}`}
         actions={<StatusBadge value={status} size="md" />}

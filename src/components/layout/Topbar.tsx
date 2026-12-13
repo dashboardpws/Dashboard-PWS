@@ -9,7 +9,6 @@ import {
   LogOut,
   Menu,
   Settings,
-  Users,
 } from 'lucide-react'
 import { NotifikasiBell } from '@/components/notifikasi/NotifikasiBell'
 import ThemeToggle from '@/components/ui/ThemeToggle'
@@ -141,15 +140,6 @@ export function Topbar() {
             <span className="px-3 pb-1 pt-2 text-xs font-medium text-muted">
               Menu utama
             </span>
-
-            <Link
-              to="/sasaran"
-              onClick={closeDrawer}
-              className="flex min-h-12 items-center gap-3 rounded-[6px] px-3 text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
-            >
-              <Users size={18} className="text-muted" aria-hidden="true" />
-              <span>Data Sasaran</span>
-            </Link>
 
             <Link
               to="/kunjungan-rumah"

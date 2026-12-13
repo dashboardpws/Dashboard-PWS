@@ -523,7 +523,11 @@ export function KunjunganRumahFormScene({ record }: Props) {
           <Button variant="primary" onClick={handleNext}>
             Catat keluarga berikutnya
           </Button>
-          <ButtonLink to="/sasaran" variant="default">
+          <ButtonLink
+            to="/laporan"
+            search={{ section: 'sasaran' }}
+            variant="default"
+          >
             Lihat Data Sasaran
           </ButtonLink>
         </SuccessPanel>

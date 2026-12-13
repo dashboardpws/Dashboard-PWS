@@ -1,8 +1,6 @@
 import {
   DashboardOutlined,
   Dashboard,
-  DescriptionOutlined,
-  Description,
   AssignmentTurnedInOutlined,
   AssignmentTurnedIn,
   AssignmentOutlined,
@@ -33,12 +31,6 @@ export const NAV_ITEMS: NavItem[] = [
     to: '/',
     Icon: DashboardOutlined,
     IconFilled: Dashboard,
-  },
-  {
-    label: 'Data Sasaran',
-    to: '/sasaran',
-    Icon: DescriptionOutlined,
-    IconFilled: Description,
   },
   {
     label: 'Kunjungan Rumah',
@@ -85,12 +77,7 @@ export function bottomNavItemsForUser(): NavItem[] {
   // Notifikasi sudah punya lonceng di header atas HP, jadi slot nav bawah
   // dipakai untuk kedua form utama kader (Kunjungan Rumah & Kegiatan).
   return navItemsForUser()
-    .filter(
-      (item) =>
-        item.to !== '/notifikasi' &&
-        item.label !== 'Data Sasaran' &&
-        item.label !== 'Kelola',
-    )
+    .filter((item) => item.to !== '/notifikasi' && item.label !== 'Kelola')
     .slice(0, 5)
     .map((item) => ({ ...item, children: undefined }))
 }
