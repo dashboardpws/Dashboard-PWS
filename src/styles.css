@@ -442,3 +442,23 @@ pre code {
   background-color: var(--color-danger-soft);
   color: var(--color-danger);
 }
+
+/* Di HP, angkat toast di atas nav bawah agar tidak menutupi tombol maupun header. */
+@media (max-width: 767px) {
+  .mantine-Notifications-root {
+    bottom: 5rem !important;
+  }
+}
+
+/* Tombol tur onboarding dibesarkan minimal 44px agar mudah ditekan kader di HP. */
+.mantine-Tour-footer button,
+.mantine-Tour-controls button {
+  min-height: 44px;
+  padding-inline: 14px;
+  font-size: 14px;
+}
+
+.mantine-Tour-closeButton {
+  min-width: 40px;
+  min-height: 40px;
+}

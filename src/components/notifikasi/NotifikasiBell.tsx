@@ -47,7 +47,7 @@ export function NotifikasiBell() {
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[6px] px-2 text-sm font-medium text-ink-2 transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent"
+        className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] px-2 text-sm font-medium text-ink-2 transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent"
       >
         <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
         {total > 0 ? (

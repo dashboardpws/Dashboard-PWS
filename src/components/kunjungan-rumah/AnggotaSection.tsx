@@ -207,8 +207,11 @@ export function AnggotaSection({ state, templates, dispatch }: Props) {
               <div className="mt-4 border-t border-line pt-3.5">
                 <div className="mb-2 flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
                   Sasaran yang diperiksa <span className="text-danger">*</span>
-                  <span className="num ml-auto text-[13px] font-normal text-muted">
-                    {memberPeni.length} dipilih
+                  <span className="ml-auto text-[13px] font-normal text-muted">
+                    {memberPeni[0]
+                      ? (SASARAN_LABEL_SHORT[memberPeni[0].sasaran] ??
+                        templates.sasaran[memberPeni[0].sasaran].label)
+                      : 'Pilih satu'}
                   </span>
                 </div>
                 <ChipGroup

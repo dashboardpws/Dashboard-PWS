@@ -35,7 +35,7 @@ const LINK_KELAS_TERLIPAT = 'justify-center px-0'
 const AKTIF_INDUK =
   'bg-nav-active text-[var(--color-accent-ink)] font-semibold hover:bg-nav-active hover:text-[var(--color-accent-ink)]'
 
-const NAV_LABEL_KELAS = 'block min-w-0 truncate leading-snug'
+const NAV_LABEL_KELAS = 'block min-w-0 leading-snug'
 
 function SidebarIcon({
   children,
@@ -187,7 +187,7 @@ export function Sidebar({
         <Link
           to="/"
           className={cn(
-            'flex min-w-0 items-center gap-3 rounded-[6px] focus-visible:outline-2 focus-visible:outline-accent',
+            'flex min-w-0 items-center gap-2.5 rounded-[6px] focus-visible:outline-2 focus-visible:outline-accent',
             collapsed && 'justify-center',
           )}
           title="Puskesmas Trajeng"
@@ -195,11 +195,11 @@ export function Sidebar({
           <img
             src={brandIcon}
             alt="Logo Puskesmas Trajeng"
-            className="block h-9 w-9 shrink-0 object-contain"
+            className="block h-8 w-8 shrink-0 object-contain"
           />
           {!collapsed ? (
             <div className="min-w-0">
-              <div className="truncate text-[17px] font-bold leading-tight tracking-[-0.02em] text-ink-strong">
+              <div className="truncate text-[15px] font-bold leading-tight tracking-[-0.02em] text-ink-strong">
                 Puskesmas Trajeng
               </div>
               <div className="truncate text-xs text-muted">Kota Pasuruan</div>
@@ -213,7 +213,7 @@ export function Sidebar({
             onClick={onToggleCollapsed}
             aria-label="Lipat menu samping"
             title="Lipat menu samping"
-            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-muted transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong"
+            className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-muted transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong"
           >
             <PanelLeftClose size={17} strokeWidth={1.8} />
           </button>

@@ -69,12 +69,12 @@ export default function ThemeToggle({
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex min-h-10 cursor-pointer items-center rounded-[6px] text-sm font-medium text-ink-2 transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent',
+        'inline-flex min-h-11 cursor-pointer items-center rounded-[6px] text-sm font-medium text-ink-2 transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent',
         fullWidth
           ? showLabel
             ? 'min-h-11 w-full justify-start gap-3 px-3'
             : 'min-h-11 w-full justify-center px-0'
-          : 'w-10 justify-center',
+          : 'w-11 justify-center',
         plain && 'border border-control bg-surface hover:bg-surface-2',
       )}
     >

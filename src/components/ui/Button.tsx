@@ -18,7 +18,7 @@ export interface ButtonProps
 
 const SIZE_HEIGHT: Record<ButtonSize, string> = {
   md: 'min-h-11! px-4! text-sm!',
-  sm: 'min-h-9.5! px-3! text-sm!',
+  sm: 'min-h-11! px-3.5! text-sm!',
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(

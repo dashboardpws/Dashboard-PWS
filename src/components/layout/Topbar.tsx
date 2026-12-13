@@ -88,7 +88,7 @@ export function Topbar() {
           <button
             type="button"
             onClick={openDrawer}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[6px] border border-control bg-surface px-2.5 text-sm font-semibold text-ink transition-colors duration-180 hover:bg-surface-2"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[6px] border border-control bg-surface px-3 text-sm font-semibold text-ink transition-colors duration-180 hover:bg-surface-2"
             aria-label="Buka menu navigasi"
           >
             <Menu size={18} strokeWidth={2} aria-hidden="true" />

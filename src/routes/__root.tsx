@@ -84,7 +84,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body className="font-sans antialiased wrap-anywhere">
         <AuthProvider>
           <MantineProvider theme={mantineTheme}>
-            <Notifications position="top-right" limit={2} zIndex={1000} />
+            <Notifications position="bottom-right" limit={2} zIndex={1000} />
             <TourProvider>
               <ServiceWorkerRegistration />
               {children}

@@ -67,7 +67,11 @@ export function KelurahanSection({
                     Kel. {namaRapi}
                   </span>
                   <span className="num text-2xl font-semibold leading-none tracking-[-0.02em] text-ink-strong">
-                    {d.pct}%
+                    {d.pct === 0 && d.terlayani > 0 && d.jiwa > 0
+                      ? `${Math.max(0.1, (d.terlayani / d.jiwa) * 100)
+                          .toFixed(1)
+                          .replace('.', ',')}%`
+                      : `${d.pct}%`}
                   </span>
                 </div>
                 <ProgressBar

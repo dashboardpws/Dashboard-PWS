@@ -82,10 +82,12 @@ export function navItemsForUser(): NavItem[] {
 }
 
 export function bottomNavItemsForUser(): NavItem[] {
+  // Notifikasi sudah punya lonceng di header atas HP, jadi slot nav bawah
+  // dipakai untuk kedua form utama kader (Kunjungan Rumah & Kegiatan).
   return navItemsForUser()
     .filter(
       (item) =>
-        item.to !== '/kegiatan' &&
+        item.to !== '/notifikasi' &&
         item.label !== 'Data Sasaran' &&
         item.label !== 'Kelola',
     )
