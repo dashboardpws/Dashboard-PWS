@@ -16,25 +16,28 @@ export function ProgressBar({
   className,
   ...props
 }: ProgressBarProps) {
+  const clamped = Math.min(100, Math.max(0, value))
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-full bg-line-2',
+        'overflow-hidden rounded-full bg-[var(--color-accent-track)]',
         size === 'sm' ? 'h-1.5' : 'h-2',
         className,
       )}
       {...props}
     >
-      <i
-        className={cn(
-          'block h-full rounded-full bg-accent transition-[width]',
-          barClassName,
-        )}
-        style={{
-          width: `${Math.min(100, Math.max(0, value))}%`,
-          ...(barColor ? { background: barColor } : {}),
-        }}
-      />
+      {clamped > 0 ? (
+        <i
+          className={cn(
+            'block h-full rounded-full bg-accent transition-[width] duration-200',
+            barClassName,
+          )}
+          style={{
+            width: `${clamped}%`,
+            ...(barColor ? { background: barColor } : {}),
+          }}
+        />
+      ) : null}
     </div>
   )
 }

@@ -39,6 +39,8 @@ import {
 import type { Step } from '@/components/ui'
 import { useToast } from '@/providers/toast'
 import { nilaiKosong, useFormRuntime } from '@/hooks/survey/use-form-runtime'
+import { SECTION_PENYIMPANAN } from '@/lib/form-builder/kode-bawaan'
+import { formatNamaSection } from '@/lib/utils'
 import { DynamicField, fieldAnchorId } from './DynamicField'
 import { SaranWargaDropdown } from './SaranWargaDropdown'
 import type {
@@ -62,12 +64,14 @@ export interface FormulirSceneProps {
  */
 function BarisField({
   field,
+  formId,
   value,
   setAnswer,
   autofillDariField,
   invalid,
 }: {
   field: FieldRuntime
+  formId: number
   value: unknown
   setAnswer: (fieldId: string, value: unknown) => void
   autofillDariField: (triggerFieldId: string, row: SasaranSuggestion) => void
@@ -81,6 +85,7 @@ function BarisField({
     <div id={fieldAnchorId(field.id)}>
       <DynamicField
         field={field}
+        formId={formId}
         value={value}
         onChange={onChange}
         onWargaDipilih={(row) => autofillDariField(field.id, row)}
@@ -94,7 +99,6 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
   const toast = useToast()
   const {
     form,
-    version,
     answers,
     setAnswer,
     autofillDariField,
@@ -143,7 +147,7 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
   const onSimpan = () => {
     void submit().then((hasil) => {
       if (hasil) {
-        toast('Isian form tersimpan di database.')
+        toast('Isian formulir tersimpan.')
         return
       }
       // Gagal kirim karena ada yang belum terisi: perlihat petugas mana duluan.
@@ -160,28 +164,31 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
     })
   }
 
-  const jumlahField = visibleSections.reduce((n, s) => n + s.fields.length, 0)
+  // Section `penyimpanan` adalah wadah data internal backend, tidak pernah diisi kader.
+  const sectionsTampil = visibleSections.filter(
+    (s) => s.nama.trim().toLowerCase() !== SECTION_PENYIMPANAN,
+  )
 
   /** Satu section dianggap selesai kalau setiap field wajibnya sudah terisi. */
-  const sectionLengkap = (section: (typeof visibleSections)[number]): boolean =>
+  const sectionLengkap = (section: (typeof sectionsTampil)[number]): boolean =>
     section.fields.every((f) => !f.wajib || !nilaiKosong(answers[f.id]))
 
   /**
    * Angka langkah untuk `Stepper`: semua yang selesai sebelum bagian pertama
    * yang belum lengkap berstatus "done", yang pertama itu "now", sisanya "todo".
    */
-  const langkahSekarang = visibleSections.findIndex((s) => !sectionLengkap(s))
+  const langkahSekarang = sectionsTampil.findIndex((s) => !sectionLengkap(s))
   const metaLengkap = petugasId.trim() !== '' && !nilaiKosong(tanggal)
   /**
-   * Langkah "Simpan" baru hijau kalau tidak ada satu pun yang tertinggal —
+   * Langkah "Simpan" baru hijau kalau tidak ada satu pun yang tertinggal:
    * petugas, tanggal, dan seluruh pertanyaan wajib.
    */
   const belumAdaSisa =
     metaLengkap && langkahSekarang === -1 && kosongWajib === 0
 
   const steps: Step[] = [
-    ...visibleSections.map((section, i): Step => ({
-      label: section.nama,
+    ...sectionsTampil.map((section, i): Step => ({
+      label: formatNamaSection(section.nama),
       state:
         langkahSekarang === -1 || i < langkahSekarang
           ? 'done'
@@ -194,13 +201,7 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
 
   return (
     <AppShell>
-      <PageHeader
-        title={form.nama}
-        description={`Versi ${version.version} · ${visibleSections.length} bagian · ${jumlahField} pertanyaan. ${
-          form.deskripsi ||
-          'Daftar pertanyaan, opsi jawaban, dan bagiannya ditentukan Admin di Kelola, lalu diisi di sini.'
-        }`}
-      />
+      <PageHeader title={form.nama} />
 
       <Stepper steps={steps} />
       <FillBar
@@ -219,12 +220,11 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
         satu PIN global, jadi petugas tidak bisa diambil dari user yang sedang
         mengisi. Tanggal sudah terisi hari ini secara bawaan.
       */}
-      <div className="mt-3 flex flex-wrap items-end gap-3 rounded-[10px] border border-line bg-surface px-3.5 py-3">
+      <div className="mt-4 flex flex-wrap items-end gap-4 rounded-xl border border-line bg-surface p-4 max-md:grid max-md:grid-cols-1">
         <FormField
           label="Petugas pencatat"
           required
-          className="min-w-56"
-          hint="Disimpan bersama isian dan ikut ke rekap per petugas."
+          className="min-w-60"
           invalid={petugasKurang}
           error="Pilih petugas pencatat."
         >
@@ -235,22 +235,17 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
             invalid={petugasKurang}
           >
             <option value="">
-              {petugasLoading ? 'Memuat daftar petugas…' : '— Pilih petugas —'}
+              {petugasLoading ? 'Memuat daftar petugas…' : 'Pilih petugas'}
             </option>
             {petugasOpsi.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.nama} — {p.fasKes}
+                {p.nama} ({p.fasKes})
               </option>
             ))}
           </Select>
         </FormField>
 
-        <FormField
-          label="Tanggal isian"
-          required
-          className="min-w-44"
-          hint="Dipakai rekap harian dan bulanan."
-        >
+        <FormField label="Tanggal pengisian" required className="min-w-44">
           <Input
             type="date"
             value={tanggal}
@@ -274,11 +269,11 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
         submission, jadi tidak ada apa pun soal warga di sana.
       */}
       {subjekWargaWajib ? (
-        <div className="mt-3 rounded-[10px] border border-line bg-surface px-3.5 py-3">
+        <div className="mt-4 rounded-[8px] border border-line bg-surface p-4">
           <FormField
             label="Warga sasaran"
             required
-            hint="Ketik nama, KK, atau NIK (minimal 3 huruf) lalu pilih dari Data Sasaran. NIK juga bisa diketik langsung kalau sudah diketahui; NIK yang tidak ada di Data Sasaran ditolak saat menyimpan."
+            hint="Ketik nama, KK, atau NIK (minimal 3 huruf) lalu pilih dari Data Sasaran."
             invalid={wargaKurang}
             error="Pilih warga dari Data Sasaran."
           >
@@ -286,16 +281,18 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
               <Input
                 value={cariWarga}
                 onChange={(e) => setCariWarga(e.target.value)}
-                placeholder="cari nama, KK, atau NIK…"
+                placeholder="Cari nama, KK, atau NIK..."
                 autoComplete="off"
                 invalid={wargaKurang}
               />
-              <SaranWargaDropdown
-                rows={saranWarga}
-                busy={mencariWarga}
-                onPilih={pilihWarga}
-                tampilkanKelurahan
-              />
+              {mencariWarga || saranWarga.length > 0 ? (
+                <SaranWargaDropdown
+                  rows={saranWarga}
+                  busy={mencariWarga}
+                  onPilih={pilihWarga}
+                  tampilkanKelurahan
+                />
+              ) : null}
             </div>
             <Input
               value={wargaNik}
@@ -306,26 +303,26 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
               invalid={wargaKurang}
               aria-label="NIK warga"
             />
-            <span className="text-[11px] font-normal text-muted">
+            <span className="num text-xs font-normal text-muted">
               {warga
-                ? `${warga.namaArt || warga.namaKk || 'Warga'} · NIK ${warga.nik} · ${warga.kelurahan ?? 'kelurahan belum ada'}`
+                ? `${warga.namaArt || warga.namaKk || 'Warga'} · NIK ${warga.nik} · ${warga.kelurahan ?? 'Kelurahan belum ada'}`
                 : 'Belum ada warga yang dipilih.'}
             </span>
           </FormField>
           {saranError ? (
-            <p className="mt-2 text-[11px] font-semibold text-danger">
+            <p className="mt-2 text-xs font-semibold text-danger">
               {saranError}
             </p>
           ) : null}
         </div>
       ) : null}
 
-      {visibleSections.map((section, index) => (
+      {sectionsTampil.map((section, index) => (
         <SectionCard
           key={section.id}
           title={
             <span>
-              {index + 1}. {section.nama}
+              {index + 1}. {formatNamaSection(section.nama)}
             </span>
           }
           sub={section.deskripsi}
@@ -335,6 +332,7 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
             <BarisField
               key={field.id}
               field={field}
+              formId={form.id}
               value={answers[field.id]}
               setAnswer={setAnswer}
               autofillDariField={autofillDariField}
@@ -344,43 +342,31 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
         </SectionCard>
       ))}
 
-      {visibleSections.length === 0 ? (
+      {sectionsTampil.length === 0 ? (
         <SectionCard title="Belum ada pertanyaan">
-          <p className="text-[12.5px] text-muted">
-            Form ini belum punya pertanyaan aktif. Admin belum menyusunnya di
-            Kelola.
+          <p className="text-sm text-muted">
+            Form ini belum punya pertanyaan aktif.
           </p>
         </SectionCard>
       ) : null}
 
-      <SectionCard
-        title={`${visibleSections.length + 1}. Simpan`}
-        actions={
-          <SaveBar
-            onReset={reset}
-            onSubmit={onSimpan}
-            disabled={saving}
-            loading={saving}
-            submitLabel={saving ? 'Menyimpan…' : 'Simpan isian'}
-          />
-        }
-      >
-        <div className="grid gap-1.5">
-          <span className="text-xs text-muted">
-            Tanda bintang menandai pertanyaan wajib. Pemeriksaan terakhir tetap
-            dilakukan server saat menyimpan, dan pesan yang muncul berasal dari
-            sana.
-          </span>
-          {error ? (
-            <span className="text-xs font-semibold text-danger">{error}</span>
-          ) : null}
-        </div>
-      </SectionCard>
+      <div className="mt-6 rounded-[8px] border border-line bg-surface p-4">
+        {error ? (
+          <p className="mb-3 text-sm font-medium text-danger">{error}</p>
+        ) : null}
+        <SaveBar
+          onReset={reset}
+          onSubmit={onSimpan}
+          disabled={saving}
+          loading={saving}
+          submitLabel={saving ? 'Menyimpan…' : 'Simpan Isian'}
+        />
+      </div>
 
       {saved ? (
         <SuccessPanel
-          title="Isian form tersimpan."
-          message={`${saved.jumlahJawaban} jawaban tercatat di database bersama petugas pencatat dan tanggal isian. Form dengan struktur sama bisa diisi lagi kapan saja.`}
+          title="Isian formulir tersimpan."
+          message={`${saved.jumlahJawaban} jawaban telah dicatat.`}
         >
           <Button
             variant="primary"
@@ -392,8 +378,8 @@ export function FormulirScene({ formVersionId, definisi }: FormulirSceneProps) {
           >
             Isi formulir ini lagi
           </Button>
-          <ButtonLink to="/form" search={{ jenis: '' }} variant="primary">
-            Isi formulir lain
+          <ButtonLink to="/form" search={{ jenis: '' }} variant="default">
+            Lihat formulir lain
           </ButtonLink>
         </SuccessPanel>
       ) : null}

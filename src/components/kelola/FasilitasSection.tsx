@@ -43,10 +43,8 @@ export function FasilitasSection({ onChanged }: { onChanged?: () => void }) {
     })
   return (
     <SectionCard
-      title="Fasilitas kesehatan"
-      sub="Menghapus fasilitas yang dipakai kader akan ditolak. Data kunjungan lama tetap menyimpan nama saat dicatat."
-    >
-      <div className="mb-3">
+      title="Fasilitas Kesehatan"
+      actions={
         <Button
           size="sm"
           variant="primary"
@@ -58,21 +56,23 @@ export function FasilitasSection({ onChanged }: { onChanged?: () => void }) {
         >
           + Tambah fasilitas
         </Button>
-      </div>
+      }
+    >
       {loading ? (
-        <p className="text-sm">Memuat fasilitas…</p>
+        <p className="text-sm text-muted">Memuat fasilitas…</p>
       ) : (
-        <div className="grid gap-2">
+        <div className="divide-y divide-line-2">
           {rows.map((f) => (
             <div
               key={f.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3"
+              className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
             >
               <div>
-                <b className="text-sm">{f.nama}</b>
-                <div className="text-xs text-muted">
-                  {f.tipe} | {f.kelurahan} | {f.kecamatan} | {f.alamat}{' '}
-                  {f.jumlahKader} kader
+                <strong className="text-sm font-semibold text-ink-strong">
+                  {f.nama}
+                </strong>
+                <div className="mt-0.5 text-[13px] text-muted">
+                  {f.tipe} · Kel. {f.kelurahan} · {f.jumlahKader} kader
                 </div>
               </div>
               <div className="flex gap-2">
@@ -161,7 +161,7 @@ export function FasilitasSection({ onChanged }: { onChanged?: () => void }) {
                     })
                   }
                 >
-                  <option value={0}>— Pilih —</option>
+                  <option value={0}>Pilih</option>
                   {wilayah.map((w) => (
                     <option key={w.id} value={w.id}>
                       {w.kelurahan}, {w.kecamatan}

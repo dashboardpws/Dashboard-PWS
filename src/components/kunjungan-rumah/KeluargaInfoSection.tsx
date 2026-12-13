@@ -17,6 +17,7 @@ import {
   patchSanitasiDariRiwayat,
 } from '@/lib/kunjungan-rumah/sasaran/sanitasi-dari-riwayat'
 import type { SasaranSuggestion } from '@/lib/kunjungan-rumah/sasaran/warga-row'
+import { KELS, POSY } from '@/lib/constants'
 import { cn, normalkanNik } from '@/lib/utils'
 import type {
   KunjunganRumahAction,
@@ -29,6 +30,130 @@ const PLACEHOLDER: Partial<Record<string, string>> = {
   hpKK: 'cth. 62812xxxx',
   posyandu: 'cth. Melati 1',
   puskesmas: 'cth. Puskesmas Trajeng',
+}
+
+// Opsi wilayah default diprioritaskan untuk area kerja Puskesmas Trajeng agar
+// kader langsung memilih tanpa salah ketik, sambil tetap menampung nilai lama
+// dari data impor.
+const PUSTU_DEFAULT = [
+  'Pustu Trajeng',
+  'Pustu Ngemplakrejo',
+  'Pustu Tambaan',
+  'Pustu Mayangan',
+] as const
+
+const KECAMATAN_DEFAULT = [
+  'Panggungrejo',
+  'Bugulkidul',
+  'Gadingrejo',
+  'Purworejo',
+] as const
+
+const KAB_KOTA_DEFAULT = [
+  'Kota Pasuruan',
+  'Kabupaten Pasuruan',
+  'Kota Probolinggo',
+  'Kabupaten Probolinggo',
+  'Kabupaten Sidoarjo',
+  'Kota Surabaya',
+  'Kota Malang',
+  'Kabupaten Malang',
+  'Kota Mojokerto',
+  'Kabupaten Mojokerto',
+  'Kota Batu',
+] as const
+
+const PROVINSI_DEFAULT = [
+  'Jawa Timur',
+  'Aceh',
+  'Bali',
+  'Banten',
+  'Bengkulu',
+  'DI Yogyakarta',
+  'DKI Jakarta',
+  'Gorontalo',
+  'Jambi',
+  'Jawa Barat',
+  'Jawa Tengah',
+  'Kalimantan Barat',
+  'Kalimantan Selatan',
+  'Kalimantan Tengah',
+  'Kalimantan Timur',
+  'Kalimantan Utara',
+  'Kepulauan Bangka Belitung',
+  'Kepulauan Riau',
+  'Lampung',
+  'Maluku',
+  'Maluku Utara',
+  'Nusa Tenggara Barat',
+  'Nusa Tenggara Timur',
+  'Papua',
+  'Papua Barat',
+  'Papua Barat Daya',
+  'Papua Pegunungan',
+  'Papua Selatan',
+  'Papua Tengah',
+  'Riau',
+  'Sulawesi Barat',
+  'Sulawesi Selatan',
+  'Sulawesi Tengah',
+  'Sulawesi Tenggara',
+  'Sulawesi Utara',
+  'Sumatera Barat',
+  'Sumatera Selatan',
+  'Sumatera Utara',
+] as const
+
+function gabungOpsiUnik(...daftar: ReadonlyArray<readonly string[]>): string[] {
+  const hasil: string[] = []
+  const sudah = new Set<string>()
+  for (const sumber of daftar) {
+    for (const item of sumber) {
+      const bersih = item.trim()
+      if (!bersih) continue
+      const kunci = bersih.toLowerCase()
+      if (sudah.has(kunci)) continue
+      sudah.add(kunci)
+      hasil.push(bersih)
+    }
+  }
+  return hasil
+}
+
+function opsiDropdownWilayah(
+  fieldId: string,
+  fasilitas: OpsiFasilitas[],
+): string[] | null {
+  switch (fieldId) {
+    case 'posyandu': {
+      const posyanduDb = fasilitas
+        .filter((item) => item.tipe === 'Posyandu')
+        .map((item) => item.nama)
+      return posyanduDb.length > 0 ? gabungOpsiUnik(posyanduDb) : [...POSY]
+    }
+    case 'pustu': {
+      const pustuDb = fasilitas
+        .filter((item) => item.tipe === 'Pustu')
+        .map((item) => item.nama)
+      return pustuDb.length > 0 ? gabungOpsiUnik(pustuDb) : [...PUSTU_DEFAULT]
+    }
+    case 'kelurahan':
+      return gabungOpsiUnik(
+        fasilitas.map((item) => item.kel),
+        KELS,
+      )
+    case 'kecamatan':
+      return gabungOpsiUnik(
+        fasilitas.map((item) => item.kecamatan),
+        KECAMATAN_DEFAULT,
+      )
+    case 'kabKota':
+      return [...KAB_KOTA_DEFAULT]
+    case 'provinsi':
+      return [...PROVINSI_DEFAULT]
+    default:
+      return null
+  }
 }
 
 /** Panjang ketikan minimum sebelum server mencari suggestion — 3 huruf sudah
@@ -251,7 +376,7 @@ export function KeluargaInfoSection({
   }
 
   return (
-    <div className="grid grid-cols-3 gap-3 max-md:grid-cols-2 max-sm:grid-cols-1">
+    <div className="grid grid-cols-3 gap-x-3 gap-y-4 max-md:grid-cols-2 max-sm:grid-cols-1">
       {mengisiOtomatis ? (
         <div
           className="col-span-full fixed inset-0 z-50 grid place-items-center bg-[var(--color-ink)]/45"
@@ -266,7 +391,7 @@ export function KeluargaInfoSection({
               />
               Mengisi data keluarga…
             </p>
-            <p className="mt-1 text-[11px] text-muted">
+            <p className="mt-1 text-xs text-muted">
               Mencari anggota keluarga dan riwayat kesehatan.
             </p>
           </div>
@@ -338,13 +463,7 @@ export function KeluargaInfoSection({
           )
         }
         const val = state.info[f.id] ?? ''
-        const opsiFaskes = fasilitas.filter((item) =>
-          f.id === 'posyandu'
-            ? item.tipe === 'Posyandu'
-            : f.id === 'pustu'
-              ? item.tipe === 'Pustu'
-              : false,
-        )
+        const opsiDropdown = opsiDropdownWilayah(f.id, fasilitas)
         const invalid =
           !!state.invalid[f.id] ||
           (f.id === 'tglPengumpulan'
@@ -387,15 +506,15 @@ export function KeluargaInfoSection({
                     value: e.target.value,
                   })
                 }
+                invalid={invalid}
                 aria-describedby={invalid ? errorId : undefined}
               >
-                <option value="">— Pilih —</option>
+                <option value="">Pilih</option>
                 {(f.options ?? []).map((o) => (
                   <option key={o}>{o}</option>
                 ))}
               </Select>
-            ) : (f.id === 'posyandu' || f.id === 'pustu') &&
-              opsiFaskes.length > 0 ? (
+            ) : opsiDropdown ? (
               <Select
                 value={val}
                 onChange={(e) =>
@@ -405,14 +524,17 @@ export function KeluargaInfoSection({
                     value: e.target.value,
                   })
                 }
+                invalid={invalid}
                 aria-describedby={invalid ? errorId : undefined}
               >
-                <option value="">— Pilih —</option>
-                {val && !opsiFaskes.some((item) => item.nama === val) ? (
+                <option value="">Pilih</option>
+                {val && !opsiDropdown.includes(val) ? (
                   <option value={val}>{val}</option>
                 ) : null}
-                {opsiFaskes.map((item) => (
-                  <option key={item.id}>{item.nama}</option>
+                {opsiDropdown.map((opsi) => (
+                  <option key={opsi} value={opsi}>
+                    {opsi}
+                  </option>
                 ))}
               </Select>
             ) : (

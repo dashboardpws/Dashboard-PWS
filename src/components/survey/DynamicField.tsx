@@ -33,6 +33,7 @@
  * tidak pernah menahan submit.
  */
 import { memo, useCallback, useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import {
   Button,
   Checkbox,
@@ -64,6 +65,8 @@ export function fieldAnchorId(fieldId: string): string {
 
 export interface DynamicFieldProps {
   field: FieldRuntime
+  /** ID form induk agar tautan opsi kosong mengarah langsung ke editor formnya. */
+  formId?: number
   /** Nilai terakhir di state hook; bentuknya sudah mengikuti `validasiNilaiField`. */
   value: unknown
   onChange: (value: unknown) => void
@@ -215,12 +218,26 @@ function PeringatanOpsi({ pesan }: { pesan: string }) {
  * tetap menerima jawaban kosong untuk field seperti ini, jadi catatan ini tidak
  * memblokir penyimpanan.
  */
-function CatatanOpsiKosong() {
+function CatatanOpsiKosong({ formId }: { formId?: number }) {
   return (
-    <p className="rounded-lg border border-dashed border-line bg-surface-2 px-3 py-2 text-[11px] text-muted">
-      Belum ada pilihan jawaban untuk pertanyaan ini. Admin perlu menambahkannya
-      di Kelola.
-    </p>
+    <div className="rounded-[6px] border border-dashed border-line bg-surface-2 px-3 py-2 text-xs text-muted">
+      {formId ? (
+        <Link
+          to="/kelola/form-builder/$formId"
+          params={{ formId: String(formId) }}
+          className="font-medium text-[var(--color-accent-ink)] underline underline-offset-2 transition-colors duration-180 hover:text-accent"
+        >
+          Tambahkan di menu Kelola terlebih dahulu
+        </Link>
+      ) : (
+        <Link
+          to="/kelola"
+          className="font-medium text-[var(--color-accent-ink)] underline underline-offset-2 transition-colors duration-180 hover:text-accent"
+        >
+          Tambahkan di menu Kelola terlebih dahulu
+        </Link>
+      )}
+    </div>
   )
 }
 
@@ -346,6 +363,7 @@ export function saranDatalistId(fieldId: string): string {
 
 function DynamicFieldImpl({
   field,
+  formId,
   value,
   onChange,
   invalid = false,
@@ -719,7 +737,7 @@ function DynamicFieldImpl({
             <PeringatanOpsi pesan={pesanSumberTidakDikenali} />
           ) : null}
           {opsi.length === 0 && !field.sumberOpsiTidakDikenali ? (
-            <CatatanOpsiKosong />
+            <CatatanOpsiKosong formId={formId} />
           ) : null}
           <Select
             value={teksNilai(value)}
@@ -727,7 +745,7 @@ function DynamicFieldImpl({
             invalid={invalid}
             disabled={readOnly || opsi.length === 0}
           >
-            <option value="">— Pilih —</option>
+            <option value="">Pilih</option>
             {opsi.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -752,7 +770,7 @@ function DynamicFieldImpl({
             <PeringatanOpsi pesan={pesanSumberTidakDikenali} />
           ) : null}
           {opsi.length === 0 && !field.sumberOpsiTidakDikenali ? (
-            <CatatanOpsiKosong />
+            <CatatanOpsiKosong formId={formId} />
           ) : null}
           <div className="grid gap-1.5 max-md:grid-cols-1 sm:grid-cols-2">
             {opsi.map((o) => (
@@ -789,7 +807,7 @@ function DynamicFieldImpl({
             <PeringatanOpsi pesan={pesanSumberTidakDikenali} />
           ) : null}
           {opsi.length === 0 && !field.sumberOpsiTidakDikenali ? (
-            <CatatanOpsiKosong />
+            <CatatanOpsiKosong formId={formId} />
           ) : null}
           <div className="grid gap-1.5">
             {opsi.map((o) => (

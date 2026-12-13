@@ -30,33 +30,38 @@ export function FormField({
       aria-invalid={invalid}
       aria-describedby={invalid && errorId ? errorId : undefined}
       className={cn(
-        'grid gap-1.5 text-xs font-semibold text-ink',
+        // Pesan galat diletakkan di bawah judul dan di atas kotak input, dengan
+        // `grid-rows-[1fr_auto]` + `content-end` pada bagian kepala agar semua
+        // kotak input dalam satu baris tetap sejajar tanpa bergeser.
+        'grid h-full grid-rows-[1fr_auto] gap-1.5 text-sm font-medium text-ink',
         invalid &&
-          '[&>input]:border-[var(--color-danger-border)] [&>select]:border-[var(--color-danger-border)] [&>textarea]:border-[var(--color-danger-border)]',
+          '[&>input]:border-[var(--color-danger)] [&>select]:border-[var(--color-danger)] [&>textarea]:border-[var(--color-danger)]',
         className,
       )}
       {...props}
     >
-      <span className="flex items-start gap-1">
-        <span>
-          {label}
-          {required ? <span className="text-danger"> *</span> : null}
+      <span className="grid content-end gap-0.5">
+        <span className="flex items-center gap-1.5">
+          <span>
+            {label}
+            {required ? <span className="text-danger"> *</span> : null}
+          </span>
+          {hint ? <FieldHint text={hint} /> : null}
         </span>
-        {hint ? <FieldHint text={hint} /> : null}
+        {error ? (
+          <span
+            id={errorId}
+            role={invalid ? 'alert' : undefined}
+            className={cn(
+              'text-xs font-medium leading-snug text-danger',
+              !invalid && 'hidden',
+            )}
+          >
+            {error}
+          </span>
+        ) : null}
       </span>
       {children}
-      {error ? (
-        <span
-          id={errorId}
-          role={invalid ? 'alert' : undefined}
-          className={cn(
-            'text-[11px] font-semibold text-danger',
-            !invalid && 'hidden',
-          )}
-        >
-          {error}
-        </span>
-      ) : null}
     </label>
   )
 }

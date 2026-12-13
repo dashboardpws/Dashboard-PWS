@@ -1,5 +1,5 @@
 import type { TooltipPayloadEntry } from 'recharts'
-import { cn } from '@/lib/utils'
+import { formatAngka } from '@/lib/utils'
 import type { MonthlyKunjunganRumahStat } from '@/lib/kunjungan-rumah/dashboard'
 
 interface KegiatanTooltipProps {
@@ -22,37 +22,33 @@ export function KunjunganRumahTrendTooltip({
   const { totalKunjungan = 0, byPosyandu = [] } = entry
 
   return (
-    <div
-      className={cn(
-        'rounded-lg border border-line bg-surface p-3 shadow-lg min-w-50',
-        'animate-slide-down',
-      )}
-    >
-      {/* Header Bulan */}
-      <div className="font-semibold text-ink text-xs mb-2 pb-1 border-b border-line">
-        {label}{' '}
+    <div className="min-w-52 rounded-xl border border-line bg-surface p-3.5 shadow-[0_8px_20px_rgba(16,23,20,0.1)]">
+      <div className="border-b border-line-2 pb-2 text-sm font-semibold text-ink-strong">
+        {label}
       </div>
 
-      {/* Total Kunjungan */}
-      <div className="flex justify-between items-center text-[12px] mb-2 font-medium">
-        <span className="text-muted">Total kunjungan rumah</span>
-        <span className="text-ink font-semibold">{totalKunjungan}</span>
+      <div className="mt-2 flex items-center justify-between gap-4 text-sm">
+        <span className="text-muted">Total kunjungan</span>
+        <span className="num font-semibold text-ink-strong">
+          {formatAngka(totalKunjungan)}
+        </span>
       </div>
 
-      {/* Breakdown Per Puskesmas / Posyandu */}
-      {byPosyandu.length > 0 && (
-        <div className="border-t border-line pt-2 space-y-1">
+      {byPosyandu.length > 0 ? (
+        <div className="mt-2 space-y-1 border-t border-line-2 pt-2">
           {byPosyandu.map(({ nama, count }) => (
             <div
               key={nama}
-              className="flex justify-between items-center text-[11px]"
+              className="flex items-center justify-between gap-4 text-[13px]"
             >
               <span className="text-muted">{nama}</span>
-              <span className="font-medium text-ink">{count}</span>
+              <span className="num font-medium text-ink">
+                {formatAngka(count)}
+              </span>
             </div>
           ))}
         </div>
-      )}
+      ) : null}
     </div>
   )
 }

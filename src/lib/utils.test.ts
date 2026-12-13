@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { escapeCsvCell, pesanError } from '@/lib/utils'
+import { escapeCsvCell, formatNamaSection, pesanError } from '@/lib/utils'
 
 describe('pesanError', () => {
   it('memprioritaskan properti pesan di atas Error.message', () => {
@@ -44,5 +44,19 @@ describe('escapeCsvCell', () => {
     expect(escapeCsvCell('a\nb')).toBe('"a\nb"')
     expect(escapeCsvCell('Selesai')).toBe('Selesai')
     expect(escapeCsvCell(42)).toBe('42')
+  })
+})
+
+describe('formatNamaSection', () => {
+  it('merapikan slug dan camelCase bawaan menjadi judul bahasa Indonesia', () => {
+    expect(formatNamaSection('keluargaInfo')).toBe('Info Keluarga')
+    expect(formatNamaSection('anggota')).toBe('Anggota')
+    expect(formatNamaSection('ibu-hamil')).toBe('Ibu Hamil')
+    expect(formatNamaSection('bersalin-nifas')).toBe('Bersalin & Nifas')
+    expect(formatNamaSection('tbc')).toBe('TBC')
+    expect(formatNamaSection('pemeriksaan_lanjutan')).toBe(
+      'Pemeriksaan Lanjutan',
+    )
+    expect(formatNamaSection('Data Tambahan')).toBe('Data Tambahan')
   })
 })

@@ -1,26 +1,17 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { HTMLAttributes, ReactNode, TdHTMLAttributes } from 'react'
-import { cn, CARD_SHELL } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { Pagination } from '@/components/ui/Pagination'
 
-/**
- * Sel `<td>` setelah normalisasi. Tujuh tabel menulis `px-3 py-2.5` tangan
- * di tiap sel (37 seluruhnya) dengan padding yang mulai mengembar; Td menjaga
- * satu nilai bawaan dan pemanggil hanya menambah selisihnya
- * (`whitespace-nowrap`, `text-muted`, dsb).
- */
 export function Td({
   className,
   ...props
 }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn('px-3 py-2.5', className)} {...props} />
+  return (
+    <td className={cn('px-3.5 py-3.5 align-middle', className)} {...props} />
+  )
 }
 
-/**
- * Baris `<tr>` tabel desktop DataTable: garis antar baris + highlight hover.
- * Highlight bisa dimatikan (`hover={false}`) untuk tabel "read-only" yang
- * barisnya bukan tombol.
- */
 export function Tr({
   hover = true,
   className,
@@ -29,8 +20,8 @@ export function Tr({
   return (
     <tr
       className={cn(
-        'border-b border-surface-2 last:border-none',
-        hover && 'hover:bg-surface-2',
+        'border-b border-line-2 last:border-none',
+        hover && 'transition-colors duration-180 hover:bg-surface-warm',
         className,
       )}
       {...props}
@@ -38,7 +29,6 @@ export function Tr({
   )
 }
 
-/** Baris kartu mobile yang menyalin garis antar-baris tabel desktopnya. */
 export function MobileRow({
   className,
   ...props
@@ -46,7 +36,7 @@ export function MobileRow({
   return (
     <div
       className={cn(
-        'border-b border-surface-2 last:border-none px-3.5 py-3',
+        'border-b border-line-2 px-4 py-3.5 last:border-none',
         className,
       )}
       {...props}
@@ -58,6 +48,7 @@ export interface DataTableColumn {
   key: string
   label?: ReactNode
   sortable?: boolean
+  align?: 'left' | 'right'
   className?: string
   headerClassName?: string
 }
@@ -78,6 +69,8 @@ export interface DataTableProps<T> {
   canNext?: boolean
   onPrev?: () => void
   onNext?: () => void
+  /** Hapus bingkai luar ketika DataTable duduk langsung di dalam SectionCard. */
+  flat?: boolean
   className?: string
 }
 
@@ -119,25 +112,30 @@ function SortTh({ col, active, sortDir, onSort }: SortThProps) {
           : undefined
       }
       className={cn(
-        'whitespace-nowrap border-b border-line-2 bg-surface-2 px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted',
+        'whitespace-nowrap border-b border-line bg-surface px-3.5 py-3 text-xs font-medium text-muted',
+        col.align === 'right' ? 'text-right' : 'text-left',
         sortable &&
-          'cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-accent',
+          'cursor-pointer select-none hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent',
         col.headerClassName,
       )}
     >
       <span
-        className={cn('inline-flex items-center gap-1', active && 'text-ink')}
+        className={cn(
+          'inline-flex items-center gap-1',
+          col.align === 'right' && 'justify-end',
+          active && 'font-semibold text-ink-strong',
+        )}
       >
         {col.label}
         {sortable ? (
           active ? (
             sortDir === 'asc' ? (
-              <ArrowUp size={12} />
+              <ArrowUp size={13} aria-hidden="true" />
             ) : (
-              <ArrowDown size={12} />
+              <ArrowDown size={13} aria-hidden="true" />
             )
           ) : (
-            <ArrowUpDown size={12} className="opacity-50" />
+            <ArrowUpDown size={13} className="opacity-55" aria-hidden="true" />
           )
         ) : null}
       </span>
@@ -145,7 +143,6 @@ function SortTh({ col, active, sortDir, onSort }: SortThProps) {
   )
 }
 
-/** Sel sungguhan kosong yang umum untuk kedua tabel internal DataTable. */
 function TempatKosong({
   columns,
   children,
@@ -154,7 +151,7 @@ function TempatKosong({
   children: ReactNode
 }) {
   return (
-    <td colSpan={columns} className="px-3 py-5 text-center text-muted">
+    <td colSpan={columns} className="px-4 py-8 text-center text-sm text-muted">
       {children}
     </td>
   )
@@ -176,18 +173,25 @@ export function DataTable<T>({
   canNext,
   onPrev,
   onNext,
+  flat = false,
   className,
 }: DataTableProps<T>) {
   const hasPagination = page !== undefined || onPrev || onNext
   return (
-    <div className={cn('mt-3.5 overflow-hidden', CARD_SHELL, className)}>
+    <div
+      className={cn(
+        'overflow-hidden bg-surface',
+        !flat && 'mt-4 rounded-[8px] border border-line',
+        className,
+      )}
+    >
       {toolbar ? (
-        <div className="border-b border-line-2 px-3.5 py-3">{toolbar}</div>
+        <div className="border-b border-line-2 px-4 py-3">{toolbar}</div>
       ) : null}
       {renderMobileRow ? (
         <>
           <div className="overflow-auto">
-            <table className="w-full border-collapse text-xs max-md:hidden">
+            <table className="w-full border-collapse text-sm max-md:hidden">
               <thead>
                 <tr>
                   {columns.map((col) => (
@@ -207,7 +211,7 @@ export function DataTable<T>({
                 ) : (
                   <tr>
                     <TempatKosong columns={columns.length}>
-                      {emptyMessage ?? 'Tidak ada data'}
+                      {emptyMessage ?? 'Belum ada data.'}
                     </TempatKosong>
                   </tr>
                 )}
@@ -218,15 +222,15 @@ export function DataTable<T>({
             {rows.length > 0 ? (
               rows.map((row, i) => renderMobileRow(row, i))
             ) : (
-              <div className="px-3 py-5 text-center text-muted text-xs">
-                {emptyMessage ?? 'Tidak ada data'}
+              <div className="px-4 py-8 text-center text-sm text-muted">
+                {emptyMessage ?? 'Belum ada data.'}
               </div>
             )}
           </div>
         </>
       ) : (
         <div className="overflow-auto">
-          <table className="w-full border-collapse text-xs">
+          <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
                 {columns.map((col) => (
@@ -246,7 +250,7 @@ export function DataTable<T>({
               ) : (
                 <tr>
                   <TempatKosong columns={columns.length}>
-                    {emptyMessage ?? 'Tidak ada data'}
+                    {emptyMessage ?? 'Belum ada data.'}
                   </TempatKosong>
                 </tr>
               )}

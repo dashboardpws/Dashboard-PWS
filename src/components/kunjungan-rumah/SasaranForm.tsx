@@ -6,12 +6,22 @@ import type { BarisPrioritas } from '@/lib/prioritas/prioritas'
 import { labelPrioritas } from '@/lib/prioritas/prioritas'
 import { fieldSasaranAktif } from '@/lib/service/kunjungan-rumah/conditional'
 import type { KunjunganRumahTemplates } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-templates'
+import {
+  IDENTITAS_DARI_ANGGOTA,
+  umurDariTglLahir,
+} from '@/lib/kunjungan-rumah/store/kunjungan-rumah-reducer'
 import type {
   KunjunganRumahAction,
   KunjunganRumahState,
 } from '@/lib/kunjungan-rumah/store/kunjungan-rumah-reducer'
 import type { PenilaianForm } from '@/lib/kunjungan-rumah/models'
+import { fmtDate } from '@/lib/utils'
 import { FieldCell } from './FieldCell'
+import {
+  kelompokkanCentangSasaran,
+  kelompokkanIsianSasaran,
+  rapikanLabelField,
+} from './sasaran-sections'
 
 interface Props {
   p: PenilaianForm
@@ -28,6 +38,20 @@ const TBC_SHARED_IDS = new Set([
   'laporNakesTanggal',
   'merokok',
 ])
+
+// Prioritas spesifik kelompok umur/kondisi disembunyikan di sasaran yang tidak
+// relevan agar kader tidak keliru memilih (mis. "Bumil Risti" di Lansia).
+function prioritasRelevanUntukSasaran(
+  kode: string,
+  sasaran: PenilaianForm['sasaran'],
+): boolean {
+  const norm = kode.trim().toLowerCase()
+  if (norm === 'bumil risti')
+    return sasaran === 'ibu-hamil' || sasaran === 'bersalin-nifas'
+  if (norm === 'balita risti' || norm === 'stunting')
+    return sasaran === 'bayi' || sasaran === 'balita'
+  return true
+}
 
 function spanClass(columns: number | undefined): string {
   if (columns === 3) return 'sm:col-span-2 lg:col-span-3'
@@ -91,7 +115,7 @@ export function SasaranForm({
     items.map((field) => (
       <label
         key={field.id}
-        className="flex cursor-pointer items-center gap-2 text-[13px]"
+        className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm text-ink"
       >
         <Checkbox
           checked={p.checks[field.id] ?? false}
@@ -108,177 +132,291 @@ export function SasaranForm({
           }
           aria-label={field.label}
         />
-        {field.label}
-        {field.required ? <span className="text-danger">*</span> : null}
+        <span>
+          {field.label}
+          {field.required ? <span className="text-danger"> *</span> : null}
+        </span>
       </label>
     ))
 
-  const groupFields = (bucket: string) => {
-    const bucketFields = visibleFields.filter(
-      (field) => field.section === bucket,
-    )
-    const groups = new Map<
-      string,
-      { label?: string; order: number; fields: typeof bucketFields }
-    >()
-    for (const group of tpl.layoutGroups) {
-      groups.set(group.key, {
-        label: group.label,
-        order: group.order,
-        fields: [],
-      })
-    }
-    for (const field of bucketFields) {
-      const key = field.layoutGroup ?? ''
-      const group = groups.get(key)
-      if (group) group.fields.push(field)
-      else groups.set(key, { order: Number.MAX_SAFE_INTEGER, fields: [field] })
-    }
-    return [...groups.entries()]
-      .filter(([, group]) => group.fields.length > 0)
-      .sort((a, b) => a[1].order - b[1].order)
-      .map(([key, group]) => (
-        <div key={key || 'tanpa-kelompok'} className="grid gap-2">
-          {group.label ? (
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-              {group.label}
-            </span>
-          ) : null}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {group.fields.map(renderValue)}
-          </div>
-        </div>
-      ))
-  }
+  const anggota = state.anggota.find((a) => a.id === p.anggotaId)
 
-  const identitas = visibleFields.filter(
-    (field) => field.section === 'sasaran:identitas',
+  // Field identitas yang sudah ada di Anggota keluarga (nama, tglLahir, jk,
+  // umur) tidak ditampilkan sebagai input ulang saat penilaian terhubung ke
+  // anggota, cukup ditampilkan sebagai ringkasan baca-saja.
+  const identitas = useMemo(
+    () =>
+      visibleFields
+        .filter(
+          (field) =>
+            field.section === 'sasaran:identitas' &&
+            (!anggota || !IDENTITAS_DARI_ANGGOTA.has(field.id)),
+        )
+        .map(rapikanLabelField),
+    [visibleFields, anggota],
   )
-  const bools = visibleFields.filter(
-    (field) => field.section === 'sasaran:bools',
+
+  const { subbagian, sisaBools } = useMemo(() => {
+    const kolom = visibleFields.filter(
+      (field) => field.section === 'sasaran:kolom',
+    )
+    const bools = visibleFields.filter(
+      (field) => field.section === 'sasaran:bools',
+    )
+    return kelompokkanIsianSasaran(p.sasaran, kolom, bools, tpl.layoutGroups)
+  }, [p.sasaran, visibleFields, tpl.layoutGroups])
+
+  const centang = useMemo(
+    () => kelompokkanCentangSasaran(sisaBools),
+    [sisaBools],
   )
-  const baha = visibleFields.filter((field) => field.section === 'sasaran:baha')
-  const mergedValues = mergedTbc.filter(
-    (field) =>
-      field.section === 'sasaran:kolom' && mergedTbcVisible.has(field.id),
+
+  const baha = useMemo(
+    () =>
+      visibleFields
+        .filter((field) => field.section === 'sasaran:baha')
+        .map(rapikanLabelField),
+    [visibleFields],
   )
-  const mergedChecks = mergedTbc.filter(
-    (field) =>
-      (field.section === 'sasaran:bools' || field.section === 'sasaran:baha') &&
-      mergedTbcVisible.has(field.id),
+
+  const mergedValues = useMemo(
+    () =>
+      mergedTbc
+        .filter(
+          (field) =>
+            field.section === 'sasaran:kolom' && mergedTbcVisible.has(field.id),
+        )
+        .map(rapikanLabelField),
+    [mergedTbc, mergedTbcVisible],
   )
+
+  const mergedChecks = useMemo(
+    () =>
+      mergedTbc
+        .filter(
+          (field) =>
+            (field.section === 'sasaran:bools' ||
+              field.section === 'sasaran:baha') &&
+            mergedTbcVisible.has(field.id),
+        )
+        .map(rapikanLabelField),
+    [mergedTbc, mergedTbcVisible],
+  )
+
+  const ringkasanAnggota = useMemo(() => {
+    if (!anggota) return []
+    const umur = anggota.tglLahir ? umurDariTglLahir(anggota.tglLahir) : null
+    const tglLahirLabel = anggota.tglLahir
+      ? umur
+        ? `${fmtDate(anggota.tglLahir)} (${umur} thn)`
+        : fmtDate(anggota.tglLahir)
+      : '-'
+    const jkLabel =
+      anggota.jk === 'L'
+        ? 'Laki-laki'
+        : anggota.jk === 'P'
+          ? 'Perempuan'
+          : anggota.jk.trim() || '-'
+
+    return [
+      { label: 'Nama', value: anggota.nama.trim() || '-' },
+      { label: 'NIK', value: anggota.nik.trim() || '-', mono: true },
+      { label: 'Tanggal lahir', value: tglLahirLabel, mono: true },
+      { label: 'Jenis kelamin', value: jkLabel },
+      { label: 'Hubungan KK', value: anggota.hubKK.trim() || '-' },
+    ]
+  }, [anggota])
 
   return (
-    <div className="rounded-[10px] border border-accent bg-surface p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <b className="text-[13px]">{tpl.label}</b>
-          <span className="text-[11px] text-muted">
-            Anggota:{' '}
-            {state.anggota.find((anggota) => anggota.id === p.anggotaId)
-              ?.nama || '—'}
-          </span>
-        </div>
+    <div className="rounded-[8px] border border-accent bg-surface p-4 sm:p-5">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h3 className="text-base font-semibold text-ink-strong">{tpl.label}</h3>
         <button
           type="button"
           onClick={() => dispatch({ type: 'REMOVE_PENILAIAN', id: p.id })}
-          className="text-muted hover:text-danger"
+          className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-muted transition-colors duration-180 hover:bg-surface-2 hover:text-danger"
           aria-label="Hapus penilaian"
         >
-          <X size={16} />
+          <X size={18} />
         </button>
       </div>
 
-      {identitas.length > 0 ? (
-        <div className="grid gap-3">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-            Identitas
-          </span>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {identitas.map(renderValue)}
-          </div>
-        </div>
-      ) : null}
+      <div className="grid gap-5">
+        {ringkasanAnggota.length > 0 ? (
+          <dl className="grid grid-cols-1 gap-x-5 gap-y-2 rounded-[6px] bg-surface-2 px-3.5 py-3 sm:grid-cols-2 lg:grid-cols-5">
+            {ringkasanAnggota.map((item) => (
+              <div key={item.label} className="min-w-0">
+                <dt className="text-xs text-muted">{item.label}</dt>
+                <dd
+                  className={
+                    item.mono
+                      ? 'num truncate text-sm font-semibold text-ink-strong'
+                      : 'truncate text-sm font-semibold text-ink-strong'
+                  }
+                >
+                  {item.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
 
-      {groupFields('sasaran:kolom').length > 0 ? (
-        <div className="mt-3 grid gap-3">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-            Isian sasaran
-          </span>
-          {groupFields('sasaran:kolom')}
-        </div>
-      ) : null}
+        {identitas.length > 0 ? (
+          <section className="grid gap-3">
+            <h4 className="text-[13px] font-semibold text-ink-strong">
+              {anggota ? 'Identitas tambahan' : 'Identitas'}
+            </h4>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {identitas.map(renderValue)}
+            </div>
+          </section>
+        ) : null}
 
-      {bools.length > 0 ? (
-        <div className="mt-3 grid gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-            Kondisi / pelayanan
-          </span>
-          <div className="grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
-            {renderChecks(bools)}
-          </div>
-        </div>
-      ) : null}
+        {subbagian.map((bagian) => (
+          <section
+            key={bagian.key}
+            className="grid gap-3 border-t border-line pt-4"
+          >
+            <h4 className="text-[13px] font-semibold text-ink-strong">
+              {bagian.title}
+            </h4>
+            {bagian.fields.length > 0 ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {bagian.fields.map(renderValue)}
+              </div>
+            ) : null}
+            {bagian.subgroups.length > 0 ? (
+              <div className="grid gap-3">
+                {bagian.subgroups.map((sub) => (
+                  <div
+                    key={sub.key}
+                    className="grid gap-2.5 rounded-[6px] bg-surface-2 px-3.5 py-3"
+                  >
+                    <span className="text-[13px] font-semibold text-ink-strong">
+                      {sub.title}
+                    </span>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {sub.fields.map(renderValue)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {bagian.checks.length > 0 ? (
+              <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                {renderChecks(bagian.checks)}
+              </div>
+            ) : null}
+          </section>
+        ))}
 
-      {baha.length > 0 ? (
-        <div className="mt-3 grid gap-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-              BaHa — tanda bahaya
-            </span>
-            <span className="text-[11px] text-muted">
-              {baha.filter((field) => p.checks[field.id]).length}/{baha.length}{' '}
-              ada
-            </span>
-          </div>
-          <div className="grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-2">
-            {renderChecks(baha, true)}
-          </div>
-        </div>
-      ) : null}
+        {centang.umum.length > 0 ? (
+          <section className="grid gap-2.5 border-t border-line pt-4">
+            <h4 className="text-[13px] font-semibold text-ink-strong">
+              Kondisi &amp; pelayanan
+            </h4>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+              {renderChecks(centang.umum)}
+            </div>
+          </section>
+        ) : null}
 
-      <div className="mt-3 grid gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-          Prioritas program
-        </span>
-        <ChipGroup
-          options={[
-            ...new Set([
-              ...prioritas
-                .filter((item) => item.aktif)
-                .map((item) => item.kode),
-              ...p.prioritas,
-            ]),
-          ].map((kode) => ({
-            value: kode,
-            label: labelPrioritas(kode, prioritas),
-          }))}
-          selected={p.prioritas}
-          chipProps={{ size: 'sm' }}
-          onToggle={(value) =>
-            dispatch({ type: 'TOGGLE_PRIORITAS', id: p.id, prio: value })
-          }
-        />
+        {centang.imunisasi.length > 0 ? (
+          <section className="grid gap-3 border-t border-line pt-4">
+            <h4 className="text-[13px] font-semibold text-ink-strong">
+              Imunisasi
+            </h4>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {centang.imunisasi.map((usia) => (
+                <div
+                  key={usia.key}
+                  className="grid content-start gap-1.5 rounded-[6px] bg-surface-2 px-3.5 py-3"
+                >
+                  <span className="text-[13px] font-semibold text-ink-strong">
+                    {usia.title}
+                  </span>
+                  <div className="grid gap-1">{renderChecks(usia.fields)}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {centang.pmba.length > 0 ? (
+          <section className="grid gap-2.5 border-t border-line pt-4">
+            <h4 className="text-[13px] font-semibold text-ink-strong">
+              Pemberian Makan Bayi &amp; Anak (PMBA)
+            </h4>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+              {renderChecks(centang.pmba)}
+            </div>
+          </section>
+        ) : null}
+
+        {baha.length > 0 ? (
+          <section className="grid gap-2.5 border-t border-line pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-[13px] font-semibold text-ink-strong">
+                Tanda bahaya
+              </h4>
+              <span className="num text-[13px] text-muted">
+                {baha.filter((field) => p.checks[field.id]).length}/
+                {baha.length} ada
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
+              {renderChecks(baha, true)}
+            </div>
+          </section>
+        ) : null}
+
+        <section className="grid gap-2.5 border-t border-line pt-4">
+          <h4 className="text-[13px] font-semibold text-ink-strong">
+            Prioritas program
+          </h4>
+          <ChipGroup
+            options={[
+              ...new Set([
+                ...prioritas
+                  .filter(
+                    (item) =>
+                      item.aktif &&
+                      prioritasRelevanUntukSasaran(item.kode, p.sasaran),
+                  )
+                  .map((item) => item.kode),
+                ...p.prioritas,
+              ]),
+            ].map((kode) => ({
+              value: kode,
+              label: labelPrioritas(kode, prioritas),
+            }))}
+            selected={p.prioritas}
+            chipProps={{ size: 'sm' }}
+            onToggle={(value) =>
+              dispatch({ type: 'TOGGLE_PRIORITAS', id: p.id, prio: value })
+            }
+          />
+        </section>
+
+        {mergedTbc.length > 0 ? (
+          <section className="grid gap-3 border-t border-line pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-[13px] font-semibold text-ink-strong">
+                Pengendalian Penyakit Menular (TBC)
+              </h4>
+              <span className="text-[13px] text-muted">
+                Prioritas program: TB
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {mergedValues.map(renderValue)}
+            </div>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+              {renderChecks(mergedChecks)}
+            </div>
+          </section>
+        ) : null}
       </div>
-
-      {mergedTbc.length > 0 ? (
-        <div className="mt-3 grid gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-              Pengendalian Penyakit Menular (TBC)
-            </span>
-            <span className="text-[11px] text-muted">
-              prioritas program: TB
-            </span>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {mergedValues.map(renderValue)}
-          </div>
-          <div className="grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
-            {renderChecks(mergedChecks)}
-          </div>
-        </div>
-      ) : null}
     </div>
   )
 }

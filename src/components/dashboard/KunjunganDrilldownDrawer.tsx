@@ -9,7 +9,7 @@ import type {
   KunjunganRumahDashboardStatus,
 } from '@/lib/kunjungan-rumah/dashboard'
 import type { KunjunganRumahRecord } from '@/lib/kunjungan-rumah/types'
-import { downloadCsv } from '@/lib/utils'
+import { downloadCsv, formatAngka } from '@/lib/utils'
 
 interface Props {
   month: string
@@ -106,56 +106,57 @@ export function KunjunganDrilldownDrawer({ month, onClose }: Props) {
       <button
         type="button"
         aria-label="Tutup detail kunjungan"
-        className="absolute inset-0 bg-black/45"
+        className="absolute inset-0 bg-black/40"
         onClick={onClose}
       />
       <section
         role="dialog"
         aria-modal="true"
-        aria-label={`Detail kunjungan rumah ${monthLabel(month)}`}
-        className="absolute inset-y-0 right-0 flex w-full max-w-[70vw] flex-col overflow-hidden border-l border-line bg-surface shadow-elev max-md:max-w-full"
+        aria-label={`Kunjungan rumah ${monthLabel(month)}`}
+        className="absolute inset-y-0 right-0 flex w-full max-w-4xl flex-col overflow-hidden border-l border-line bg-surface shadow-[0_12px_32px_rgba(16,23,20,0.16)]"
       >
-        <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        <header className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
           <div>
-            <h2 className="text-lg font-bold text-ink">
-              Detail Kunjungan Rumah
+            <h2 className="text-lg font-semibold text-ink-strong">
+              Kunjungan Rumah · {monthLabel(month)}
             </h2>
-            <p className="mt-1 text-xs text-muted">
-              Periode: {monthLabel(month)}
-            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="rounded-md p-2 text-muted hover:bg-surface-2 hover:text-ink"
+            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-control text-ink hover:bg-surface-2"
           >
             <X size={18} />
           </button>
         </header>
 
         <div className="flex-1 overflow-y-auto p-5">
-          <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-1">
-            {[
-              ['Total kunjungan tersimpan', summary.total],
-              ['Kunjungan dengan masalah', summary.flagged],
-              ['Memiliki tindak lanjut', summary.followedUp],
-            ].map(([label, value]) => (
-              <div
-                key={label}
-                className="rounded-lg border border-line bg-surface-2 p-3"
-              >
-                <div className="text-[11px] text-muted">{label}</div>
-                <div className="mt-1 text-xl font-bold text-ink">{value}</div>
+          <div className="grid grid-cols-3 divide-x divide-line overflow-hidden rounded-xl border border-line bg-surface-warm max-sm:grid-cols-1 max-sm:divide-x-0 max-sm:divide-y">
+            {(
+              [
+                ['Total kunjungan', summary.total],
+                ['Ada masalah', summary.flagged],
+                ['Ada tindak lanjut', summary.followedUp],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="p-3.5">
+                <div className="text-[13px] font-medium text-muted">
+                  {label}
+                </div>
+                <div className="num mt-1 text-2xl font-semibold text-ink-strong">
+                  {formatAngka(value)}
+                </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <label className="relative min-w-56 flex-1">
+          <div className="mt-5 flex flex-wrap items-center gap-2.5 max-sm:flex-col max-sm:items-stretch">
+            <label className="relative min-w-52 flex-1">
               <Search
-                size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+                size={16}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
+                aria-hidden="true"
               />
               <input
                 value={search}
@@ -165,7 +166,7 @@ export function KunjunganDrilldownDrawer({ month, onClose }: Props) {
                 }}
                 placeholder="Cari nama KK atau NIK"
                 aria-label="Cari nama KK atau NIK"
-                className="w-full rounded-md border border-line bg-surface py-2 pl-9 pr-3 text-sm text-ink"
+                className="min-h-11 w-full rounded-[6px] border border-control bg-surface py-2 pl-10 pr-3.5 text-base text-ink outline-none focus:border-accent md:text-sm"
               />
             </label>
             <select
@@ -178,7 +179,7 @@ export function KunjunganDrilldownDrawer({ month, onClose }: Props) {
                 setPage(1)
               }}
               aria-label="Filter kategori sasaran"
-              className="rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
+              className="min-h-11 rounded-[6px] border border-control bg-surface px-3.5 py-2 text-base text-ink md:text-sm"
             >
               {PAGE_CATEGORIES.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -200,7 +201,7 @@ export function KunjunganDrilldownDrawer({ month, onClose }: Props) {
                 setPage(1)
               }}
               aria-label="Filter status kesehatan"
-              className="rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
+              className="min-h-11 rounded-[6px] border border-control bg-surface px-3.5 py-2 text-base text-ink md:text-sm"
             >
               <option value="all">Semua status</option>
               <option value="sehat">Sehat</option>
@@ -239,9 +240,10 @@ export function KunjunganDrilldownDrawer({ month, onClose }: Props) {
                   ]),
                 )
               }
-              className="inline-flex items-center gap-2 rounded-md border border-line px-3 py-2 text-sm font-semibold text-ink disabled:opacity-50"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-control bg-surface px-3.5 py-2 text-sm font-semibold text-ink hover:bg-surface-2 disabled:opacity-50"
             >
-              <Download size={15} /> Ekspor halaman
+              <Download size={16} aria-hidden="true" />
+              <span>Unduh CSV</span>
             </button>
           </div>
 
@@ -251,69 +253,74 @@ export function KunjunganDrilldownDrawer({ month, onClose }: Props) {
               Memuat data kunjungan…
             </p>
           ) : rows.length ? (
-            <div className="mt-4 overflow-x-auto rounded-lg border border-line">
-              <table className="w-full min-w-190 text-left text-xs">
-                <thead className="bg-surface-2 text-[10px] uppercase tracking-wide text-muted">
+            <div className="mt-4 overflow-x-auto rounded-xl border border-line">
+              <table className="w-full min-w-170 text-left text-sm">
+                <thead className="border-b border-line bg-surface text-[13px] font-medium text-muted">
                   <tr>
                     {[
-                      'Nama KK / Alamat',
+                      'Nama KK & Alamat',
                       'Tanggal',
-                      'Posyandu / Kader',
-                      'Target anggota',
-                      'Temuan / tindak lanjut',
-                      'Aksi',
+                      'Posyandu & Kader',
+                      'Sasaran',
+                      'Temuan',
+                      '',
                     ].map((head) => (
-                      <th key={head} className="px-3 py-3">
+                      <th key={head} className="px-3.5 py-3">
                         {head}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line">
+                <tbody className="divide-y divide-line-2">
                   {rows.map((record) => (
                     <tr key={record.id} className="align-top">
-                      <td className="px-3 py-3">
-                        <div className="font-semibold text-ink">
+                      <td className="px-3.5 py-3">
+                        <div className="font-semibold text-ink-strong">
                           {record.info.namaKK || 'Tanpa nama'}
                         </div>
-                        <div className="mt-1 text-muted">
-                          {record.info.alamat || 'Alamat tidak tersedia'}
+                        <div className="mt-0.5 text-[13px] text-muted">
+                          {record.info.alamat || '—'}
                         </div>
-                        <div className="text-muted">
-                          NIK {record.info.nik || '—'}
-                        </div>
+                        {record.info.nik ? (
+                          <div className="text-[13px] text-muted">
+                            NIK {record.info.nik}
+                          </div>
+                        ) : null}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-ink">
+                      <td className="num whitespace-nowrap px-3.5 py-3 text-ink">
                         {record.info.tglPengumpulan || '—'}
                       </td>
-                      <td className="px-3 py-3">
+                      <td className="px-3.5 py-3">
                         <div className="text-ink">
                           {record.info.posyandu || '—'}
                         </div>
-                        <div className="mt-1 text-muted">
+                        <div className="mt-0.5 text-[13px] text-muted">
                           {record.info.petugasNama || '—'}
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-ink">
+                      <td className="px-3.5 py-3 text-ink">
                         {categoryLabel(record)}
                       </td>
-                      <td className="px-3 py-3">
-                        <div className="font-semibold text-ink">
+                      <td className="px-3.5 py-3">
+                        <div className="font-medium text-ink-strong">
                           {statusLabel(record)}
                         </div>
                         {record.masalah.map((item) => (
-                          <div key={item.id} className="mt-1 text-muted">
+                          <div
+                            key={item.id}
+                            className="mt-0.5 text-[13px] text-muted"
+                          >
                             {item.masalah || item.tindakLanjut}
                           </div>
                         ))}
                       </td>
-                      <td className="px-3 py-3">
+                      <td className="px-3.5 py-3 text-right">
                         <Link
                           to="/kunjungan-rumah/$id"
                           params={{ id: record.id }}
-                          className="font-semibold text-accent hover:text-accent-hover"
+                          className="font-semibold text-accent hover:underline"
                         >
-                          Lihat form
+                          Buka
                         </Link>
                       </td>
                     </tr>
@@ -325,21 +332,21 @@ export function KunjunganDrilldownDrawer({ month, onClose }: Props) {
             <p className="py-12 text-center text-sm text-muted">
               {summary.total
                 ? 'Tidak ada kunjungan yang cocok dengan filter.'
-                : `Belum ada kunjungan tersimpan pada ${monthLabel(month)}.`}
+                : `Belum ada kunjungan pada ${monthLabel(month)}.`}
             </p>
           )}
 
           {!loading && total > PAGE_SIZE ? (
-            <div className="mt-3 flex items-center justify-between text-xs text-muted">
-              <span>
-                {total} kunjungan cocok · halaman {page} dari {pageCount}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+              <span className="num">
+                Halaman {page} dari {pageCount} ({formatAngka(total)} kunjungan)
               </span>
               <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={page === 1}
                   onClick={() => setPage((current) => current - 1)}
-                  className="rounded border border-line px-3 py-1.5 disabled:opacity-40"
+                  className="min-h-10 cursor-pointer rounded-lg border border-control px-3.5 font-medium text-ink disabled:opacity-40"
                 >
                   Sebelumnya
                 </button>
@@ -347,7 +354,7 @@ export function KunjunganDrilldownDrawer({ month, onClose }: Props) {
                   type="button"
                   disabled={page === pageCount}
                   onClick={() => setPage((current) => current + 1)}
-                  className="rounded border border-line px-3 py-1.5 disabled:opacity-40"
+                  className="min-h-10 cursor-pointer rounded-lg border border-control px-3.5 font-medium text-ink disabled:opacity-40"
                 >
                   Berikutnya
                 </button>

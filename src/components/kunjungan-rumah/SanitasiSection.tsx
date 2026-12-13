@@ -32,11 +32,12 @@ export function SanitasiSection({ state, templates, dispatch }: Props) {
   )
 
   return (
-    <div className="mt-6 grid gap-1.5">
-      <span className="text-xs font-semibold text-ink">
-        Sanitasi / lingkungan keluarga
-      </span>
-      <div className="grid grid-cols-3 gap-x-3 gap-y-1.5 max-md:grid-cols-2 max-sm:grid-cols-1">
+    <div className="mt-6 border-t border-line pt-5">
+      <div className="text-sm font-semibold text-ink-strong">
+        Sanitasi & lingkungan rumah
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2.5 max-md:grid-cols-2 max-sm:grid-cols-1">
         {sanitasiChecks.map((f) => {
           if (
             f.id === 'jambanSaniter' ||
@@ -47,7 +48,7 @@ export function SanitasiSection({ state, templates, dispatch }: Props) {
           return (
             <label
               key={f.id}
-              className="flex cursor-pointer items-center gap-2 text-[13px]"
+              className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-surface-warm px-3 py-2 text-sm text-ink transition-colors hover:border-control"
             >
               <Checkbox
                 checked={Boolean(sanField(state.sanitasi, f.id))}
@@ -59,32 +60,47 @@ export function SanitasiSection({ state, templates, dispatch }: Props) {
                   })
                 }}
               />
-              {f.label}
-              {f.required ? <span className="text-danger">*</span> : null}
+              <span>
+                {f.label}
+                {f.required ? <span className="text-danger"> *</span> : null}
+              </span>
             </label>
           )
         })}
-        {sanitasiSelects.map((f) => (
-          <label key={f.id} className="flex items-center gap-2 text-[13px]">
-            <Select
-              value={String(sanField(state.sanitasi, f.id))}
-              onChange={(e) =>
-                dispatch({
-                  type: 'SET_SAN_FIELD',
-                  key: f.id,
-                  value: e.target.value,
-                })
-              }
-              className="max-w-44 max-md:max-w-none py-1 text-xs"
-            >
-              <option value="">{f.label || '— Pilih —'}</option>
-              {(f.options ?? []).map((o) => (
-                <option key={o}>{o}</option>
-              ))}
-            </Select>
-          </label>
-        ))}
       </div>
+
+      {sanitasiSelects.length > 0 ? (
+        <div className="mt-3 grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+          {sanitasiSelects.map((f) => {
+            const labelBersih = (f.label || 'Pilihan')
+              .replace(/^-+\s*|\s*-+$/g, '')
+              .replace(/^./, (c) => c.toUpperCase())
+            return (
+              <label
+                key={f.id}
+                className="grid gap-1.5 text-sm font-medium text-ink"
+              >
+                <span>{labelBersih}</span>
+                <Select
+                  value={String(sanField(state.sanitasi, f.id))}
+                  onChange={(e) =>
+                    dispatch({
+                      type: 'SET_SAN_FIELD',
+                      key: f.id,
+                      value: e.target.value,
+                    })
+                  }
+                >
+                  <option value="">Pilih {labelBersih.toLowerCase()}</option>
+                  {(f.options ?? []).map((o) => (
+                    <option key={o}>{o}</option>
+                  ))}
+                </Select>
+              </label>
+            )
+          })}
+        </div>
+      ) : null}
     </div>
   )
 }

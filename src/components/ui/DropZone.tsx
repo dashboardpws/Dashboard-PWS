@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { Camera } from 'lucide-react'
 
 export interface DropZoneProps {
   onFiles?: (files: File[]) => void
@@ -8,18 +9,19 @@ export interface DropZoneProps {
 
 export function DropZone({
   onFiles,
-  title = 'Klik untuk pilih foto',
-  hint = 'JPG / PNG dari galeri atau kamera · bisa pilih banyak sekaligus',
+  title = 'Pilih atau ambil foto',
+  hint = 'JPG atau PNG, maks. 2 MB per foto',
 }: DropZoneProps) {
   const id = useId()
   return (
     <>
       <label
         htmlFor={id}
-        className="mt-3 block cursor-pointer rounded-[10px] border-[1.5px] border-dashed border-accent-border bg-surface p-4 text-center transition-colors hover:border-accent"
+        className="mt-3 flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-control bg-surface-warm p-5 text-center transition-colors hover:border-accent hover:bg-accent-light/40"
       >
-        <b className="text-[13px] text-accent">{title}</b>
-        {hint ? <p className="mt-1 text-[11.5px] text-muted">{hint}</p> : null}
+        <Camera size={22} className="text-accent" aria-hidden="true" />
+        <span className="text-sm font-semibold text-accent">{title}</span>
+        {hint ? <p className="text-[13px] text-muted">{hint}</p> : null}
       </label>
       <input
         id={id}

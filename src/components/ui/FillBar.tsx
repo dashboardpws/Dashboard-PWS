@@ -1,5 +1,5 @@
 import { ProgressBar } from './ProgressBar'
-import { cn, CARD_SHELL } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 
 export interface FillBarProps {
   label?: string
@@ -10,11 +10,13 @@ export function FillBar({ label = 'Kelengkapan form', pct }: FillBarProps) {
   return (
     <div
       aria-live="polite"
-      className={cn('mt-3.5', CARD_SHELL, 'p-3 shadow-elev')}
+      className={cn(
+        'mt-4 rounded-[8px] border border-line bg-surface px-4 py-3',
+      )}
     >
-      <div className="flex justify-between text-xs font-semibold text-muted">
-        <span>{label}</span>
-        <strong className="text-ink">{pct}%</strong>
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="font-medium text-muted">{label}</span>
+        <strong className="num font-semibold text-ink-strong">{pct}%</strong>
       </div>
       <ProgressBar value={pct} size="md" className="mt-2" />
     </div>

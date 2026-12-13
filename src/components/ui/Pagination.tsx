@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from './Button'
 
@@ -14,8 +15,8 @@ export interface PaginationProps {
 
 export function Pagination({
   info,
-  prevText = '‹',
-  nextText = '›',
+  prevText,
+  nextText,
   canPrev = false,
   canNext = false,
   onPrev,
@@ -25,7 +26,8 @@ export function Pagination({
   return (
     <div
       className={
-        className ?? 'flex items-center justify-between gap-3 px-3.5 py-3'
+        className ??
+        'flex flex-wrap items-center justify-between gap-3 border-t border-line-2 px-4 py-3.5 max-sm:px-3'
       }
     >
       {onPrev ? (
@@ -35,10 +37,17 @@ export function Pagination({
           disabled={!canPrev}
           onClick={onPrev}
         >
-          {prevText}
+          {prevText ?? (
+            <>
+              <ChevronLeft size={16} aria-hidden="true" />
+              <span>Sebelumnya</span>
+            </>
+          )}
         </Button>
       ) : null}
-      {info ? <span className="text-xs text-muted">{info}</span> : null}
+      {info ? (
+        <span className="num text-xs font-medium text-muted">{info}</span>
+      ) : null}
       {onNext ? (
         <Button
           size="sm"
@@ -46,7 +55,12 @@ export function Pagination({
           disabled={!canNext}
           onClick={onNext}
         >
-          {nextText}
+          {nextText ?? (
+            <>
+              <span>Berikutnya</span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </>
+          )}
         </Button>
       ) : null}
     </div>

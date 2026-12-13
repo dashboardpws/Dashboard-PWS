@@ -64,37 +64,37 @@ export function MasalahSection({ state, templates, dispatch }: Props) {
 
   return (
     <div className="mt-4 grid gap-3">
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-ink">
-          Masalah & tindak lanjut <br className="sm:hidden" /> (per sasaran)
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-ink-strong">
+          Masalah & tindak lanjut
         </span>
         <Button
-          variant="ghost"
-          className="text-sm!"
+          size="sm"
+          variant="default"
           onClick={() => dispatch({ type: 'ADD_MASALAH' })}
         >
           + Tambah masalah
         </Button>
       </div>
       {state.invalid.masalahRequired ? (
-        <span className="mb-1 block text-[11px] font-semibold text-danger">
-          Masalah wajib diisi minimal 1 untuk sasaran yang dinilai.
+        <span className="mb-1 block text-[13px] font-medium text-danger">
+          Isi minimal 1 catatan masalah untuk sasaran yang dinilai.
         </span>
       ) : null}
-      <div className="grid gap-3">
+      <div className="grid gap-3.5">
         {state.masalah.map((m) => (
           <div
             key={m.id}
-            className="rounded-[10px] border border-line bg-surface p-3"
+            className="rounded-xl border border-line bg-surface-warm p-4"
           >
             <div className="mb-2 flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'REMOVE_MASALAH', id: m.id })}
-                className="text-muted hover:text-danger"
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger"
                 aria-label="Hapus masalah"
               >
-                <X size={16} />
+                <X size={17} />
               </button>
             </div>
             <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2 max-sm:grid-cols-1">
@@ -243,7 +243,7 @@ export function MasalahSection({ state, templates, dispatch }: Props) {
                         }
                         aria-describedby={invalid ? errorId : undefined}
                       >
-                        <option value="">— Pilih —</option>
+                        <option value="">Pilih</option>
                         {(f.options ?? []).map((o) => (
                           <option key={o}>{o}</option>
                         ))}

@@ -22,7 +22,7 @@ export type PosisiTour =
 
 /** Rute yang punya tur. Dibatasi supaya salah ketik path ketahuan saat typecheck. */
 export type RuteTour =
-  '/' | '/sasaran' | '/kunjungan-rumah' | '/form' | '/laporan' | '/notifikasi'
+  '/' | '/kunjungan-rumah' | '/form' | '/laporan' | '/notifikasi'
 
 export interface TargetPerangkat {
   desktop: string
@@ -72,15 +72,7 @@ export const TOUR_HALAMAN: Partial<Record<RuteTour, readonly LangkahTour[]>> = {
       },
       position: { desktop: 'right', mobile: 'top' },
       title: 'Menu utama',
-      body: 'Semua fitur ada di menu ini. Di HP, menu Data Sasaran, Formulir, dan Kelola ada di tombol menu (tiga garis) di kiri atas.',
-    },
-  ],
-  '/sasaran': [
-    {
-      target: '[data-tour="sasaran-filter"]',
-      position: 'bottom',
-      title: 'Data Sasaran',
-      body: 'Cari warga lewat nama atau NIK, lalu saring berdasarkan status dan kelurahan. Klik nama warga untuk membuka detail dan riwayat kunjungannya.',
+      body: 'Semua fitur ada di menu ini. Di HP, menu lengkap termasuk Kelola ada di tombol menu (tiga garis) di kiri atas.',
     },
   ],
   '/kunjungan-rumah': [
@@ -103,8 +95,8 @@ export const TOUR_HALAMAN: Partial<Record<RuteTour, readonly LangkahTour[]>> = {
     {
       target: '[data-tour="laporan-filter"]',
       position: 'bottom',
-      title: 'Laporan & Export',
-      body: 'Filter data berdasarkan tanggal dan kelurahan, lihat rekap, lalu cetak atau unduh CSV untuk laporan.',
+      title: 'Laporan & Data Sasaran',
+      body: 'Lihat rekap kunjungan, kegiatan, riwayat formulir, serta daftar Data Sasaran. Saring data lalu cetak atau unduh CSV untuk laporan.',
     },
   ],
   '/notifikasi': [

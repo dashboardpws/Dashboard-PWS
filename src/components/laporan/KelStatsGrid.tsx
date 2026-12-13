@@ -1,5 +1,5 @@
 import { ProgressBar } from '@/components/ui'
-import { cn, CARD_SHELL } from '@/lib/utils'
+import { cn, formatAngka, formatNamaWilayah } from '@/lib/utils'
 
 export interface KelStat {
   kel: string
@@ -14,14 +14,23 @@ export interface KelStatsGridProps {
 
 export function KelStatsGrid({ stats, unit }: KelStatsGridProps) {
   return (
-    <div className="mt-3 grid grid-cols-4 gap-3 max-md:grid-cols-2">
-      {stats.map((s) => (
-        <div key={s.kel} className={cn(CARD_SHELL, 'p-3.5 shadow-card')}>
-          <div className="text-xs font-semibold text-ink">Kel. {s.kel}</div>
-          <div className="mt-0.5 text-[11px] text-muted">
-            {s.n} {unit}
+    <div className="mt-4 grid grid-cols-4 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0">
+      {stats.map((s, idx) => (
+        <div
+          key={s.kel}
+          className={cn(
+            'p-4',
+            idx % 2 === 0 && 'max-md:border-r max-md:border-line',
+            idx < stats.length - 2 && 'max-md:border-b max-md:border-line',
+          )}
+        >
+          <div className="text-sm font-semibold text-ink-strong">
+            Kel. {formatNamaWilayah(s.kel)}
           </div>
-          <ProgressBar value={s.pct} className="mt-2" />
+          <div className="num mt-0.5 text-xs text-muted">
+            {formatAngka(s.n)} {unit}
+          </div>
+          <ProgressBar value={s.pct} className="mt-2.5" />
         </div>
       ))}
     </div>

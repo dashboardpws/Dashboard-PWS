@@ -18,13 +18,15 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'rounded-[10px] border border-dashed border-line p-4 text-center text-[13px] text-muted',
+        'rounded-lg border border-dashed border-control bg-surface-warm px-4 py-6 text-center text-sm text-muted',
         className,
       )}
       {...props}
     >
-      {title}
-      {children}
+      {title ? <p className="font-semibold text-ink">{title}</p> : null}
+      {children ? (
+        <div className={title ? 'mt-1' : undefined}>{children}</div>
+      ) : null}
     </div>
   )
 }

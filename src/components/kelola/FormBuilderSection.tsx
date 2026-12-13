@@ -168,23 +168,22 @@ export function FormBuilderSection({
       {mode === 'list' ? (
         <Card>
           <CardHeader
-            title="Form"
-            sub="Form bawaan sistem ikut tampil dan bisa disunting di sini lewat draft baru. Strukturnya sebagian terkunci karena form kader membacanya lewat nama section dan kode field."
+            title="Daftar Formulir"
             actions={
               <Button
-                variant="export"
+                variant="primary"
                 size="sm"
                 onClick={() => setModalForm(true)}
               >
-                Form Baru
+                + Form Baru
               </Button>
             }
           />
 
           {loading ? (
-            <div className="flex gap-3 items-center p-2">
+            <div className="flex items-center gap-3 p-2">
               <Loader size="xs" color="gray" />
-              <p className=" mt-1 text-sm text-muted">Memuat daftar form…</p>
+              <p className="mt-1 text-sm text-muted">Memuat daftar form...</p>
             </div>
           ) : null}
 
@@ -195,14 +194,14 @@ export function FormBuilderSection({
           ) : null}
 
           {forms.length > 0 ? (
-            <ul className="mt-3 grid gap-1.5">
+            <ul className="mt-4 divide-y divide-line-2">
               {forms.map((form) => (
-                <li key={form.id}>
+                <li key={form.id} className="py-2 first:pt-0 last:pb-0">
                   <div
-                    className={`flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
+                    className={`flex min-h-13 w-full flex-wrap items-center justify-between gap-2.5 rounded-[6px] px-3 py-2 transition-colors duration-180 ${
                       form.id === formId
-                        ? 'border-accent-border bg-accent-light'
-                        : 'border-line'
+                        ? 'bg-nav-active'
+                        : 'hover:bg-surface-warm'
                     }`}
                   >
                     <button
@@ -213,25 +212,21 @@ export function FormBuilderSection({
                           params: { formId: String(form.id) },
                         })
                       }}
-                      className="flex-1 text-left text-sm! font-semibold text-ink"
+                      className="flex-1 cursor-pointer text-left text-sm font-semibold text-ink-strong"
                     >
                       {form.nama}
                     </button>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-3">
                       {form.kode ? (
                         <StatusBadge variant="process">Bawaan</StatusBadge>
                       ) : null}
                       <StatusBadge variant={form.aktif ? 'done' : 'off'}>
                         {form.aktif ? 'Aktif' : 'Nonaktif'}
                       </StatusBadge>
-                      {/* Form bawaan tidak bisa dihapus — server juga menolaknya.
-                        Tombolnya disembunyikan supaya tidak menawarkan aksi yang
-                        pasti gagal. */}
                       {form.kode ? null : (
                         <Button
                           size="sm"
-                          variant="ghost"
-                          className="text-destructive hover:bg-destructive/10"
+                          variant="danger"
                           onClick={() => {
                             setTargetHapus({ formId: form.id, nama: form.nama })
                             void bukaDialogHapus(form.id)
@@ -254,8 +249,7 @@ export function FormBuilderSection({
         <>
           <Card className="my-3">
             <CardHeader
-              title={`Versi — ${formTerpilih.nama}`}
-              sub="Satu form hanya boleh punya satu versi yang tayang. Versi yang tayang dibekukan, perubahan harus lewat draft baru."
+              title={`Versi: ${formTerpilih.nama}`}
               actions={
                 <>
                   <Button

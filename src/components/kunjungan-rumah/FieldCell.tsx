@@ -27,6 +27,14 @@ export function FieldCell({
   const errorId = `${field.id}-error`
   const getPlaceholder = (f: KunjunganRumahTemplateField): string => {
     if (f.placeholder) return f.placeholder
+    if (f.id === 'ptmTD' || f.id === 'tdPeriksaSetahunHasil')
+      return 'contoh: 120/80 mmHg'
+    if (
+      f.id === 'ptmGD' ||
+      f.id === 'gdPeriksaSetahunHasil' ||
+      f.id === 'gdPeriksaSebulanHasil'
+    )
+      return 'contoh: 110 mg/dL'
     if (f.id.includes('Tempat')) return 'contoh: Puskesmas Trajeng'
     if (f.id.includes('Petugas')) return 'contoh: Bidan Siti'
     if (f.id.includes('Materi')) return 'contoh: Penyuluhan gizi ibu hamil'
@@ -61,7 +69,7 @@ export function FieldCell({
           invalid={invalid}
           aria-describedby={invalid ? errorId : undefined}
         >
-          <option value="">— Pilih —</option>
+          <option value="">Pilih</option>
           {(field.options ?? []).map((o) => (
             <option key={o}>{o}</option>
           ))}

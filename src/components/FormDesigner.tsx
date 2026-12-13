@@ -313,14 +313,14 @@ export function FormDesigner() {
   return (
     <Box p="md" style={{ maxWidth: 1200, margin: '0 auto' }}>
       <Title order={2} mb="lg">
-        🛠️ Form Designer & Interactive Canvas
+        Form Designer & Interactive Canvas
       </Title>
 
       <Group align="flex-start" gap="md">
         {/* ================= 1. TOOLBAR (Panel Tambah Field) ================= */}
-        <Paper shadow="xs" p="md" withBorder style={{ width: 220 }}>
+        <Paper p="md" withBorder style={{ width: 220 }}>
           <Text fw={700} mb="sm">
-            Toolbar 🧰
+            Toolbar
           </Text>
           <Stack gap="xs">
             <Button
@@ -367,14 +367,9 @@ export function FormDesigner() {
         </Paper>
 
         {/* ================= 2. CANVAS (Area Preview Form) ================= */}
-        <Paper
-          shadow="xs"
-          p="md"
-          withBorder
-          style={{ flex: 1, minHeight: 450 }}
-        >
+        <Paper p="md" withBorder style={{ flex: 1, minHeight: 450 }}>
           <Group justify="space-between" mb="sm">
-            <Text fw={700}>Interactive Canvas 🎨</Text>
+            <Text fw={700}>Interactive Canvas</Text>
             <Badge color="blue" variant="light" leftSection={<Eye size={12} />}>
               Live Preview
             </Badge>
@@ -435,9 +430,9 @@ export function FormDesigner() {
         </Paper>
 
         {/* ================= 3. PROPERTIES PANEL (Pengaturan Metadata) ================= */}
-        <Paper shadow="xs" p="md" withBorder style={{ width: 280 }}>
+        <Paper p="md" withBorder style={{ width: 280 }}>
           <Text fw={700} mb="sm">
-            Pengaturan Field ⚙️
+            Pengaturan Field
           </Text>
           {selectedField ? (
             <Stack gap="sm">
@@ -489,14 +484,13 @@ export function FormDesigner() {
 
               <Divider
                 my="xs"
-                label="Konfigurasi Auto-Fill 🤖"
+                label="Konfigurasi Auto-Fill"
                 labelPosition="center"
               />
 
               {/* Toggle Pemicu Auto-fill */}
               <Switch
-                label="Jadikan Pemicu Auto-fill Warga 🔍"
-                description="Menampilkan dropdown pencarian warga saat diisi"
+                label="Jadikan Pemicu Auto-fill Warga"
                 checked={!!selectedField.meta?.isSearchTrigger}
                 onChange={(e) =>
                   handleUpdateMeta('isSearchTrigger', e.currentTarget.checked)
@@ -505,9 +499,8 @@ export function FormDesigner() {
 
               {/* Target Mapping Kolom Database */}
               <Select
-                label="Target Kolom Database 🎯"
+                label="Target Kolom Database"
                 placeholder="Pilih target kolom..."
-                description="Ke mana data dari saran warga akan dimasukkan"
                 data={[
                   { value: 'nik', label: 'NIK' },
                   { value: 'nama_kk', label: 'Nama Kepala Keluarga' },

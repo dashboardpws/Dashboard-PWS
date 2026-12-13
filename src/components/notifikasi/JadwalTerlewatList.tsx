@@ -1,63 +1,53 @@
 import { Link } from '@tanstack/react-router'
 import { CalendarClock, Pencil } from 'lucide-react'
-import { HistoryRow, Pill } from '@/components/ui'
-import { fmtDate } from '@/lib/utils'
+import { Pill } from '@/components/ui'
+import { fmtDate, formatNamaWilayah } from '@/lib/utils'
 import type { JadwalItem } from '@/lib/dashboard/warning'
 
 interface Props {
   items: JadwalItem[]
 }
 
-/**
- * Daftar record kunjungan yang jadwal ulangnya sudah lewat.
- *
- * Warning di atasnya tetap agregat, sehingga daftar ini yang menjadi jembatan
- * ke record sumber. Tombol edit membuka form kunjungan yang sama; setelah
- * disimpan, cache notifikasi diinvalidasi dan warning dihitung ulang.
- */
 export function JadwalTerlewatList({ items }: Props) {
   const urut = [...items].sort((a, b) => a.tanggal.localeCompare(b.tanggal))
 
   return (
-    <ul className="space-y-2">
+    <ul className="divide-y divide-line-2">
       {urut.map((item) => (
-        <li key={item.id}>
-          <HistoryRow className="items-start">
-            <span
-              className="mt-0.5 shrink-0 rounded-md border border-[var(--color-line-2)] bg-surface p-1"
+        <li
+          key={item.id}
+          className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+        >
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <CalendarClock
+              size={18}
+              strokeWidth={1.8}
+              className="mt-1 shrink-0 text-muted"
               aria-hidden="true"
-            >
-              <CalendarClock
-                size={14}
-                strokeWidth={1.8}
-                className="text-muted"
-              />
-            </span>
-
+            />
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-semibold text-ink">{item.nama}</span>
-                <Pill variant="tindak" size="xs" bold>
-                  Terlambat
-                </Pill>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-sm font-semibold text-ink-strong">
+                  {item.nama}
+                </span>
+                <Pill variant="tindak">Terlambat</Pill>
               </div>
-              <div className="mt-0.5 text-[11px] text-muted">
-                {item.nik ? `NIK ${item.nik}` : 'NIK tidak tersedia'} · Kel.{' '}
-                {item.kelurahan}
-              </div>
-              <div className="text-[11px] text-muted">
-                Jadwal {fmtDate(item.tanggal)}
+              <div className="num mt-0.5 text-xs text-muted">
+                {item.nik ? `NIK ${item.nik} · ` : ''}
+                Kel. {formatNamaWilayah(item.kelurahan)} · Jadwal{' '}
+                {fmtDate(item.tanggal)}
               </div>
             </div>
+          </div>
 
-            <Link
-              to="/kunjungan-rumah/$id"
-              params={{ id: item.id }}
-              className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-[12px] font-semibold text-ink hover:border-accent hover:text-accent"
-            >
-              <Pencil size={12} /> Perbarui isian
-            </Link>
-          </HistoryRow>
+          <Link
+            to="/kunjungan-rumah/$id"
+            params={{ id: item.id }}
+            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-[6px] border border-control bg-surface px-3.5 text-sm font-semibold text-ink transition-colors duration-180 hover:border-accent hover:text-[var(--color-accent-ink)] max-sm:w-full max-sm:justify-center"
+          >
+            <Pencil size={14} aria-hidden="true" />
+            <span>Perbarui</span>
+          </Link>
         </li>
       ))}
     </ul>

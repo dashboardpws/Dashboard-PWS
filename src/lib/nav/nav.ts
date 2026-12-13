@@ -1,8 +1,6 @@
 import {
   DashboardOutlined,
   Dashboard,
-  DescriptionOutlined,
-  Description,
   AssignmentTurnedInOutlined,
   AssignmentTurnedIn,
   AssignmentOutlined,
@@ -35,23 +33,18 @@ export const NAV_ITEMS: NavItem[] = [
     IconFilled: Dashboard,
   },
   {
-    label: 'Data Sasaran',
-    to: '/sasaran',
-    Icon: DescriptionOutlined,
-    IconFilled: Description,
-  },
-  {
     label: 'Kunjungan Rumah',
+    shortLabel: 'Kunjungan',
     to: '/kunjungan-rumah',
     Icon: AssignmentTurnedInOutlined,
     IconFilled: AssignmentTurnedIn,
   },
   {
-    label: 'Formulir',
+    label: 'Form Kegiatan Pemberdayaan',
+    shortLabel: 'Kegiatan',
+    to: '/kegiatan',
     Icon: AssignmentOutlined,
     IconFilled: Assignment,
-    isDropdownTrigger: true,
-    children: [],
   },
   {
     label: 'Laporan',
@@ -73,36 +66,18 @@ export const NAV_ITEMS: NavItem[] = [
   },
 ] as const
 
-let dynamicFormChildren: NavItem[] = []
-
-export function setDynamicFormChildren(children: NavItem[]): void {
-  dynamicFormChildren = children
-}
-
-function mergeDynamicChildren(items: NavItem[]): NavItem[] {
-  return items.map((item) => {
-    if (item.isDropdownTrigger && item.label === 'Formulir') {
-      return { ...item, children: dynamicFormChildren }
-    }
-    return item
-  })
-}
-
 /**
  * Semua pengguna melihat menu yang sama.
  */
 export function navItemsForUser(): NavItem[] {
-  return mergeDynamicChildren(NAV_ITEMS)
+  return NAV_ITEMS
 }
 
 export function bottomNavItemsForUser(): NavItem[] {
+  // Notifikasi sudah punya lonceng di header atas HP, jadi slot nav bawah
+  // dipakai untuk kedua form utama kader (Kunjungan Rumah & Kegiatan).
   return navItemsForUser()
-    .filter(
-      (item) =>
-        item.label !== 'Formulir' &&
-        item.label !== 'Data Sasaran' &&
-        item.label !== 'Kelola',
-    )
+    .filter((item) => item.to !== '/notifikasi' && item.label !== 'Kelola')
     .slice(0, 5)
     .map((item) => ({ ...item, children: undefined }))
 }

@@ -21,10 +21,10 @@ export function SectionCard({
   children,
 }: SectionCardProps) {
   return (
-    <Card className={cn('mt-3.5', className)}>
+    <Card className={cn('mt-6 max-md:mt-5', className)}>
       <CardHeader title={title} sub={sub} actions={actions} />
       {children ? (
-        <div className={cn('mt-3', bodyClassName)}>{children}</div>
+        <div className={cn('mt-4', bodyClassName)}>{children}</div>
       ) : null}
     </Card>
   )

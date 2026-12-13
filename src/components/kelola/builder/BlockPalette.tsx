@@ -24,11 +24,9 @@ export function BlockPalette({
 
   return (
     <div className="h-full min-h-0 w-60 shrink-0 overflow-y-auto overflow-x-hidden border-r border-line bg-surface-2 p-3 max-md:w-full max-md:border-r-0">
-      <h3 className="text-xs font-semibold text-ink-2 uppercase tracking-wide mb-2">
-        Komponen
-      </h3>
-      <p className="mb-3 text-[11px] leading-relaxed text-muted">
-        Klik untuk menambahkan ke section aktif, atau tarik ke canvas.
+      <h3 className="mb-2 text-sm font-semibold text-ink-strong">Komponen</h3>
+      <p className="mb-3 text-xs leading-relaxed text-muted">
+        Klik atau tarik ke bagian formulir.
       </p>
       <div className="grid gap-2">
         {items.map((item) => (
@@ -44,16 +42,12 @@ export function BlockPalette({
 
       {kelompokTemplate.length > 0 && (
         <>
-          <h3 className="text-xs font-semibold text-ink-2 uppercase tracking-wide mt-5 mb-1">
+          <h3 className="mb-1 mt-5 text-sm font-semibold text-ink-strong">
             Siap pakai
           </h3>
-          <p className="text-[10px] leading-snug text-muted mb-2">
-            Tarik ke section, field langsung jadi lengkap — nama teknis dan
-            daftar jawabannya sudah terisi.
-          </p>
           {kelompokTemplate.map((group) => (
             <div key={group.kelompok} className="mb-3 last:mb-0">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-muted mb-1.5">
+              <div className="mb-1.5 text-xs font-medium text-muted">
                 {group.kelompok}
               </div>
               <div className="grid gap-1.5">
@@ -101,7 +95,7 @@ function PaletteItemDraggable({
       onDragStart={onDragStart}
       onClick={onAdd}
       disabled={disabled}
-      className="group flex w-full cursor-grab items-center gap-2 rounded-lg border border-line bg-surface p-2.5 text-left transition-all hover:border-accent-border hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+      className="group flex w-full cursor-grab items-center gap-2 rounded-lg border border-line bg-surface p-2.5 text-left transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
       style={{ opacity: isDragging ? 0.5 : 1 }}
     >
       <div className="w-8 h-8 flex items-center justify-center rounded border border-line bg-accent-light">
@@ -148,7 +142,7 @@ function TemplateDraggable({
       onClick={onAdd}
       disabled={disabled}
       title={`${template.nama} — ${template.hint}`}
-      className="group flex w-full cursor-grab items-center gap-2 rounded-lg border border-dashed border-accent-border bg-accent-light/40 p-2 text-left transition-all hover:border-accent hover:bg-accent-light hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+      className="group flex w-full cursor-grab items-center gap-2 rounded-lg border border-dashed border-accent-border bg-accent-light/40 p-2 text-left transition-colors hover:border-accent hover:bg-accent-light disabled:cursor-not-allowed disabled:opacity-50"
       style={{ opacity: isDragging ? 0.5 : 1 }}
     >
       <div className="w-7 h-7 flex items-center justify-center rounded border border-line bg-surface shrink-0">

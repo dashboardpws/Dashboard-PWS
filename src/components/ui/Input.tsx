@@ -7,13 +7,13 @@ export interface InputProps extends Omit<
   'size'
 > {
   invalid?: boolean
-  /** `sm` untuk grid padat (row panel peserta); bawaan ukuran normal. */
+  /** `sm` untuk grid padat (row panel peserta); bawaan ukuran nyaman 44px. */
   size?: 'md' | 'sm'
 }
 
 const SIZE_CLASS = {
-  md: 'px-3 py-2.5 text-[13px]',
-  sm: 'px-2.5 py-2 text-xs',
+  md: 'min-h-11 px-3.5 py-2 text-base md:text-sm',
+  sm: 'min-h-10 px-3 py-1.5 text-sm',
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
@@ -21,10 +21,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     <input
       ref={ref}
       className={cn(
-        'w-full rounded-lg border border-line bg-surface text-ink outline-none',
+        'w-full rounded-[6px] border border-control bg-surface text-ink outline-none transition-[border-color,box-shadow] duration-180',
         SIZE_CLASS[size],
-        'placeholder:text-muted-soft focus:border-accent focus:shadow-[0_0_0_2px_var(--color-accent-light)]',
-        invalid && 'border-[var(--color-danger-border)]',
+        'placeholder:text-muted-soft focus:border-accent focus:ring-2 focus:ring-accent-light',
+        invalid &&
+          'border-[var(--color-danger)] focus:border-[var(--color-danger)] focus:ring-[var(--color-danger-soft)]',
         className,
       )}
       {...props}

@@ -456,9 +456,9 @@ export function selectTopWarnings(list: Warning[], limit: number) {
  *    supaya halaman langsung menggulir ke section jadwal terlewat.
  *  - Tindak lanjut masih diarahkan ke `/laporan`.
  *
- *  Halaman `/sasaran` membaca `status` dan `kel` lewat `validateSearch`. */
+ *  Halaman `/laporan` membaca `section`, `status`, dan `kel` lewat `validateSearch`. */
 export function warningTarget(w: Warning): {
-  to: '/sasaran' | '/laporan' | '/notifikasi'
+  to: '/laporan' | '/notifikasi'
   search: Record<string, string>
   hash?: string
 } {
@@ -466,8 +466,12 @@ export function warningTarget(w: Warning): {
     case 'sasaran_belum_dikunjungi':
     case 'cakupan_wilayah_rendah':
       return {
-        to: '/sasaran',
-        search: { status: 'Belum', ...(w.region ? { kel: w.region } : {}) },
+        to: '/laporan',
+        search: {
+          section: 'sasaran',
+          status: 'Belum',
+          ...(w.region ? { kel: w.region } : {}),
+        },
       }
     case 'jadwal_terlambat':
       return { to: '/notifikasi', search: {}, hash: 'jadwal-terlewat' }

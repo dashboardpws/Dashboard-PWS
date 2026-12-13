@@ -53,7 +53,7 @@ export function PesertaPanel({
               >
                 <option>{p.kel}</option>
               </Select>
-              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-ink">
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-ink">
                 <Checkbox
                   size="sm"
                   checked={p.hadir}
@@ -94,7 +94,7 @@ export function PesertaPanel({
         </Select>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-ink">
+        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-ink">
           <Checkbox
             size="sm"
             checked={hadir}

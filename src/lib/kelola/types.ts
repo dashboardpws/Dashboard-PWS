@@ -4,7 +4,7 @@
 // form bawaan disunting lewat tab sendiri tidak berlaku lagi sejak form bawaan
 // ikut tampil di Form Builder.
 export const TABS = [
-  { key: 'form-builder', label: 'Form Builder' },
+  { key: 'form-builder', label: 'Formulir' },
   { key: 'priority', label: 'Prioritas' },
   { key: 'facility', label: 'Fasilitas' },
   { key: 'staff', label: 'Kader' },
