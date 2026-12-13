@@ -139,8 +139,7 @@ export function SasaranForm({
       </label>
     ))
 
-  const anggotaIndex = state.anggota.findIndex((a) => a.id === p.anggotaId)
-  const anggota = anggotaIndex >= 0 ? state.anggota[anggotaIndex] : undefined
+  const anggota = state.anggota.find((a) => a.id === p.anggotaId)
 
   // Field identitas yang sudah ada di Anggota keluarga (nama, tglLahir, jk,
   // umur) tidak ditampilkan sebagai input ulang saat penilaian terhubung ke
@@ -206,42 +205,27 @@ export function SasaranForm({
 
   const ringkasanAnggota = useMemo(() => {
     if (!anggota) return []
-    const item: Array<{ label: string; value: string; mono?: boolean }> = [
-      {
-        label: 'Nama',
-        value:
-          anggota.nama.trim() || `Anggota ${anggotaIndex + 1} (belum diisi)`,
-      },
+    const umur = anggota.tglLahir ? umurDariTglLahir(anggota.tglLahir) : null
+    const tglLahirLabel = anggota.tglLahir
+      ? umur
+        ? `${fmtDate(anggota.tglLahir)} (${umur} thn)`
+        : fmtDate(anggota.tglLahir)
+      : '-'
+    const jkLabel =
+      anggota.jk === 'L'
+        ? 'Laki-laki'
+        : anggota.jk === 'P'
+          ? 'Perempuan'
+          : anggota.jk.trim() || '-'
+
+    return [
+      { label: 'Nama', value: anggota.nama.trim() || '-' },
+      { label: 'NIK', value: anggota.nik.trim() || '-', mono: true },
+      { label: 'Tanggal lahir', value: tglLahirLabel, mono: true },
+      { label: 'Jenis kelamin', value: jkLabel },
+      { label: 'Hubungan KK', value: anggota.hubKK.trim() || '-' },
     ]
-    if (anggota.nik.trim()) {
-      item.push({ label: 'NIK', value: anggota.nik.trim(), mono: true })
-    }
-    if (anggota.tglLahir) {
-      const umur = umurDariTglLahir(anggota.tglLahir)
-      item.push({
-        label: 'Tanggal lahir',
-        value: umur
-          ? `${fmtDate(anggota.tglLahir)} (${umur} thn)`
-          : fmtDate(anggota.tglLahir),
-        mono: true,
-      })
-    }
-    if (anggota.jk) {
-      item.push({
-        label: 'Jenis kelamin',
-        value:
-          anggota.jk === 'L'
-            ? 'Laki-laki'
-            : anggota.jk === 'P'
-              ? 'Perempuan'
-              : anggota.jk,
-      })
-    }
-    if (anggota.hubKK.trim()) {
-      item.push({ label: 'Hubungan KK', value: anggota.hubKK.trim() })
-    }
-    return item
-  }, [anggota, anggotaIndex])
+  }, [anggota])
 
   return (
     <div className="rounded-[8px] border border-accent bg-surface p-4 sm:p-5">
@@ -259,7 +243,7 @@ export function SasaranForm({
 
       <div className="grid gap-5">
         {ringkasanAnggota.length > 0 ? (
-          <dl className="grid grid-cols-1 gap-x-5 gap-y-2 rounded-[6px] bg-surface-2 px-3.5 py-3 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid grid-cols-1 gap-x-5 gap-y-2 rounded-[6px] bg-surface-2 px-3.5 py-3 sm:grid-cols-2 lg:grid-cols-5">
             {ringkasanAnggota.map((item) => (
               <div key={item.label} className="min-w-0">
                 <dt className="text-xs text-muted">{item.label}</dt>
