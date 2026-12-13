@@ -48,11 +48,11 @@ export const NAV_ITEMS: NavItem[] = [
     IconFilled: AssignmentTurnedIn,
   },
   {
-    label: 'Formulir',
+    label: 'Form Kegiatan Pemberdayaan',
+    shortLabel: 'Kegiatan',
+    to: '/kegiatan',
     Icon: AssignmentOutlined,
     IconFilled: Assignment,
-    isDropdownTrigger: true,
-    children: [],
   },
   {
     label: 'Laporan',
@@ -74,33 +74,18 @@ export const NAV_ITEMS: NavItem[] = [
   },
 ] as const
 
-let dynamicFormChildren: NavItem[] = []
-
-export function setDynamicFormChildren(children: NavItem[]): void {
-  dynamicFormChildren = children
-}
-
-function mergeDynamicChildren(items: NavItem[]): NavItem[] {
-  return items.map((item) => {
-    if (item.isDropdownTrigger && item.label === 'Formulir') {
-      return { ...item, children: dynamicFormChildren }
-    }
-    return item
-  })
-}
-
 /**
  * Semua pengguna melihat menu yang sama.
  */
 export function navItemsForUser(): NavItem[] {
-  return mergeDynamicChildren(NAV_ITEMS)
+  return NAV_ITEMS
 }
 
 export function bottomNavItemsForUser(): NavItem[] {
   return navItemsForUser()
     .filter(
       (item) =>
-        item.label !== 'Formulir' &&
+        item.to !== '/kegiatan' &&
         item.label !== 'Data Sasaran' &&
         item.label !== 'Kelola',
     )

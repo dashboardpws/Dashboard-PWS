@@ -202,10 +202,12 @@ export function FieldCariWarga({
             onPilih={pilih}
             onTutup={tutup}
             anchorRef={anchor}
-            pesanKosong={errorCari ?? 'Tidak ada di Data Sasaran. Isi manual.'}
           />
         ) : null}
       </div>
+      {errorCari ? (
+        <span className="text-xs font-medium text-danger">{errorCari}</span>
+      ) : null}
     </FormField>
   )
 }

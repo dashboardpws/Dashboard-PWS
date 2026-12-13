@@ -153,7 +153,7 @@ export function Topbar() {
             </Link>
 
             <Link
-              to="/kegiatan"
+              to="/kunjungan-rumah"
               onClick={closeDrawer}
               className="flex min-h-12 items-center gap-3 rounded-[6px] px-3 text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
             >
@@ -162,51 +162,38 @@ export function Topbar() {
                 className="text-muted"
                 aria-hidden="true"
               />
-              <span>Kegiatan Posyandu</span>
+              <span>Kunjungan Rumah</span>
             </Link>
 
-            <hr className="my-2.5 border-line" />
+            <Link
+              to="/kegiatan"
+              onClick={closeDrawer}
+              className="flex min-h-12 items-center gap-3 rounded-[6px] px-3 text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
+            >
+              <FileText size={18} className="text-muted" aria-hidden="true" />
+              <span>Form Kegiatan Pemberdayaan</span>
+            </Link>
 
-            <span className="px-3 pb-1 text-xs font-medium text-muted">
-              Formulir
-            </span>
-
-            {loadingForms ? (
-              <span className="px-3 py-2 text-sm text-muted">
-                Memuat formulir...
-              </span>
-            ) : formsError ? (
-              <span className="px-3 py-2 text-sm text-danger">
-                Daftar formulir tidak bisa dimuat.
-              </span>
-            ) : navForms.length > 0 ? (
-              navForms.map((form) => (
-                <Link
-                  key={form.formVersionId}
-                  to="/isi/$formVersionId"
-                  params={{ formVersionId: form.formVersionId }}
-                  onClick={closeDrawer}
-                  className="flex min-h-12 items-center gap-3 rounded-[6px] px-3 text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
-                >
-                  <FileText
-                    size={18}
-                    className="shrink-0 text-muted"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{form.nama}</span>
-                </Link>
-              ))
-            ) : (
-              <Link
-                to="/form"
-                search={{ jenis: '' }}
-                onClick={closeDrawer}
-                className="flex min-h-12 items-center gap-3 rounded-[6px] px-3 text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
-              >
-                <FileText size={18} className="text-muted" aria-hidden="true" />
-                <span>Daftar Formulir</span>
-              </Link>
-            )}
+            {!loadingForms && !formsError
+              ? navForms
+                  .filter((form) => !form.kode)
+                  .map((form) => (
+                    <Link
+                      key={form.formVersionId}
+                      to="/isi/$formVersionId"
+                      params={{ formVersionId: form.formVersionId }}
+                      onClick={closeDrawer}
+                      className="flex min-h-12 items-center gap-3 rounded-[6px] px-3 text-sm font-medium text-ink transition-colors duration-180 hover:bg-surface-2"
+                    >
+                      <FileText
+                        size={18}
+                        className="shrink-0 text-muted"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{form.nama}</span>
+                    </Link>
+                  ))
+              : null}
 
             <hr className="my-2.5 border-line" />
 

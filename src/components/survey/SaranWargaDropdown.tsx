@@ -3,18 +3,8 @@
  *
  * Dipakai tiga tempat: pencarian NIK/nama KK di Form Kunjungan Rumah, pemilih
  * warga sasaran di layar isi form generic, dan pencarian di dalam satu field
- * (`FieldCariWarga`). Semuanya satu komponen supaya baris yang tampil di
- * ketiganya benar-benar sama.
- *
- * Sifatnya yang perlu diingat:
- *   - Daftar dari `data_warga` (sudah tersimpan) dan `data_warga_import`
- *     (belum tersimpan). Baris import yang NIK-nya sudah ada di `data_warga`
- *     dibuang server supaya tidak dobel.
- *   - Memilih baris tidak otomatis mengisi apa pun. Yang terisi ditentukan
- *     pemanggil: form Kunjungan Rumah mengisi banyak field sekaligus, form
- *     generic mengisi satu field saja.
- *   - Klik di luar menutup dropdown. Komponen ini tidak pernah memvalidasi
- *     nilai: keputusan itu milik pemanggil.
+ * (`FieldCariWarga`). Hanya tampil saat sedang mencari atau ada hasil; jika
+ * tidak ditemukan, dropdown tidak dirender agar tidak membingungkan pengguna.
  */
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
@@ -22,37 +12,16 @@ import type { SasaranSuggestion } from '@/lib/kunjungan-rumah/sasaran/warga-row'
 
 export interface SaranWargaDropdownProps {
   rows: SasaranSuggestion[]
-  /** true saat query sedang jalan; teks "mencari…" yang ditampilkan. */
+  /** true saat query sedang jalan; teks "Mencari..." yang ditampilkan. */
   busy: boolean
   onPilih: (row: SasaranSuggestion) => void
-  /**
-   * Dipanggil saat dropdown ditutup oleh klik di luar.
-   *
-   * Wajib ada: tanpa itu dropdown akan tetap menempel setelah pengguna menekan
-   * Escape atau klik field lain. `onTutup` boleh tidak mengubah state apa pun
-   * kalau pemanggil memang tidak butuh.
-   */
+  /** Dipanggil saat dropdown ditutup oleh klik di luar. */
   onTutup?: () => void
-  /**
-   * Tampilkan baris alamat di bawah NIK dan KK.
-   *
-   * Form Kunjungan Rumah butuh ini supaya petugas bisa membandingkan alamat
-   * saat memilih warga sasaran. Form generic tidak butuh: isinya jadi lebih
-   * tinggi tanpa menambah informasi yang dipakai.
-   */
+  /** Tampilkan baris alamat di bawah NIK dan KK. */
   tampilkanAlamat?: boolean
   /** Tampilkan kelurahan. Dipakai layar isi form generic. */
   tampilkanKelurahan?: boolean
-  /** Teks saat hasil kosong. Default "Isi manual." */
-  pesanKosong?: string
-  /**
-   * Elemen yang jadi pemicu dropdown ini (input tempat pengguna mengetik).
-   *
-   * Wajar diteruskan kalau dropdown punya `onTutup`: tanpa ini, `mousedown` di
-   * input sendiri ikut dihitung "klik luar" dan menutup dropdown. Karena `focus`
-   * tidak memicu ulang pada input yang sudah fokus, cadre harus klik field lain
-   * dulu sebelum bisa buka lagi di field yang sama.
-   */
+  /** Elemen input pemicu dropdown agar klik pada input tidak dianggap klik luar. */
   anchorRef?: RefObject<HTMLElement | null>
 }
 
@@ -63,7 +32,6 @@ export function SaranWargaDropdown({
   onTutup,
   tampilkanAlamat = false,
   tampilkanKelurahan = false,
-  pesanKosong = 'Isi manual.',
   anchorRef,
 }: SaranWargaDropdownProps) {
   const ref = useRef<HTMLDivElement>(null)
@@ -80,35 +48,35 @@ export function SaranWargaDropdown({
     return () => document.removeEventListener('mousedown', klik)
   }, [onTutup, anchorRef])
 
+  // Jangan tampilkan dropdown kosong saat tidak ditemukan agar tidak ada subteks "Isi manual."
+  if (!busy && rows.length === 0) return null
+
   return (
     <div
       ref={ref}
-      className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-line bg-surface shadow-lg"
+      className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-[8px] border border-line bg-surface shadow-[0_12px_28px_rgba(14,26,22,0.12)]"
     >
       {busy ? (
-        <p className="px-3 py-2 text-[11px] text-muted">
-          Mencari data sasaran…
+        <p className="px-3.5 py-2.5 text-xs text-muted">
+          Mencari data sasaran...
         </p>
-      ) : null}
-      {!busy && rows.length === 0 ? (
-        <p className="px-3 py-2 text-[11px] text-muted">{pesanKosong}</p>
       ) : null}
       {rows.map((r) => (
         <button
           key={r.rawId}
           type="button"
           onClick={() => onPilih(r)}
-          className="block w-full px-3 py-2 text-left hover:bg-[var(--color-accent-light)]"
+          className="block w-full cursor-pointer border-b border-line-2 px-3.5 py-2.5 text-left transition-colors duration-180 last:border-none hover:bg-accent-light"
         >
-          <span className="block text-[12px] font-semibold text-ink">
-            {r.namaArt || r.namaKk || '—'}
+          <span className="block text-sm font-semibold text-ink-strong">
+            {r.namaArt || r.namaKk || '-'}
           </span>
-          <span className="block text-[11px] text-muted">
-            {r.nik ? `NIK ${r.nik}` : 'NIK belum ada'} · KK {r.namaKk || '—'}
+          <span className="num block text-xs text-muted">
+            {r.nik ? `NIK ${r.nik}` : 'NIK belum ada'} · KK {r.namaKk || '-'}
             {tampilkanKelurahan && r.kelurahan ? ` · ${r.kelurahan}` : ''}
           </span>
           {tampilkanAlamat && r.alamat ? (
-            <span className="block text-[11px] text-muted">{r.alamat}</span>
+            <span className="block text-xs text-muted">{r.alamat}</span>
           ) : null}
         </button>
       ))}

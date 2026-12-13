@@ -5,6 +5,7 @@ import { PageHeader, Badge, EmptyState } from '@/components/ui'
 import { useAsyncData } from '@/hooks/use-async-data'
 import { listFormulir } from '@/lib/api/server-fns'
 import type { BarisFormulirTerisi } from '@/lib/server/survey/form-runtime.server'
+import { KODE_FORM_BAWAAN } from '@/lib/constants'
 import { requireAuth } from '@/lib/auth/auth'
 
 function opsiSearch(search: Record<string, unknown>): { jenis: string } {
@@ -66,13 +67,11 @@ function DaftarFormulir() {
 
         {filteredRows.length > 0 ? (
           <ul className="grid gap-3">
-            {filteredRows.map((row) => (
-              <li key={row.formVersionId}>
-                <Link
-                  to="/isi/$formVersionId"
-                  params={{ formVersionId: row.formVersionId }}
-                  className="flex min-h-16 items-center justify-between gap-4 rounded-xl border border-line bg-surface px-4 py-3.5 transition-colors hover:border-accent hover:bg-surface-warm"
-                >
+            {filteredRows.map((row) => {
+              const linkClass =
+                'flex min-h-16 items-center justify-between gap-4 rounded-[8px] border border-line bg-surface px-4 py-3.5 transition-colors duration-180 hover:border-accent hover:bg-surface-warm'
+              const isi = (
+                <>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-ink-strong">
@@ -80,10 +79,7 @@ function DaftarFormulir() {
                       </span>
                       <Badge variant="ok">Versi {row.version}</Badge>
                     </div>
-                    {row.deskripsi ? (
-                      <p className="mt-1 text-sm text-muted">{row.deskripsi}</p>
-                    ) : null}
-                    <div className="num mt-1 text-[13px] text-muted">
+                    <div className="num mt-1 text-xs text-muted">
                       {jumlah(row.jumlahSection)} bagian ·{' '}
                       {jumlah(row.jumlahField)} pertanyaan
                     </div>
@@ -93,9 +89,41 @@ function DaftarFormulir() {
                     className="shrink-0 text-muted"
                     aria-hidden="true"
                   />
-                </Link>
-              </li>
-            ))}
+                </>
+              )
+
+              // Dua form bawaan diarahkan ke layar khususnya supaya tidak membuka runner generik mentah.
+              if (row.kode === KODE_FORM_BAWAAN.kunjunganRumah) {
+                return (
+                  <li key={row.formVersionId}>
+                    <Link to="/kunjungan-rumah" className={linkClass}>
+                      {isi}
+                    </Link>
+                  </li>
+                )
+              }
+              if (row.kode === KODE_FORM_BAWAAN.kegiatan) {
+                return (
+                  <li key={row.formVersionId}>
+                    <Link to="/kegiatan" className={linkClass}>
+                      {isi}
+                    </Link>
+                  </li>
+                )
+              }
+
+              return (
+                <li key={row.formVersionId}>
+                  <Link
+                    to="/isi/$formVersionId"
+                    params={{ formVersionId: row.formVersionId }}
+                    className={linkClass}
+                  >
+                    {isi}
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         ) : null}
       </div>

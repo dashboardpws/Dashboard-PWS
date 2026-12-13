@@ -2,7 +2,6 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { Button, Group, Modal, Text } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import {
-  ChevronDown,
   FileText,
   HelpCircle,
   LogOut,
@@ -11,7 +10,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { navItemsForUser, setDynamicFormChildren } from '@/lib/nav/nav'
+import { navItemsForUser } from '@/lib/nav/nav'
 import type { NavItem } from '@/lib/nav/nav'
 import { useAuth } from '@/providers/auth'
 import { useTour } from '@/providers/tour'
@@ -22,7 +21,6 @@ import { FILTER_SEMUA } from '@/lib/notifikasi/ringkasan'
 import type { BarisFormulirTerisi } from '@/lib/server/survey/form-runtime.server'
 import ThemeToggle from '@/components/ui/ThemeToggle'
 import brandIcon from '@/assets/brandIcon.png'
-import { Assignment, AssignmentOutlined } from '@mui/icons-material'
 
 export interface SidebarProps {
   collapsed?: boolean
@@ -36,12 +34,6 @@ const LINK_KELAS_TERLIPAT = 'justify-center px-0'
 
 const AKTIF_INDUK =
   'bg-nav-active text-[var(--color-accent-ink)] font-semibold hover:bg-nav-active hover:text-[var(--color-accent-ink)]'
-
-const LINK_ANAK =
-  'flex min-h-10 items-center gap-2.5 rounded-[6px] px-3 py-2 text-sm font-medium text-ink-2 transition-colors duration-180 hover:bg-surface-2 hover:text-ink-strong'
-
-const AKTIF_ANAK =
-  'bg-nav-active text-[var(--color-accent-ink)] font-semibold hover:bg-nav-active'
 
 const NAV_LABEL_KELAS = 'block min-w-0 truncate leading-snug'
 
@@ -62,52 +54,6 @@ function SidebarIcon({
     >
       {children}
     </span>
-  )
-}
-
-function DropdownTrigger({
-  label,
-  isOpen,
-  onToggle,
-  icon,
-  showChevron,
-}: {
-  label: string
-  isOpen: boolean
-  onToggle: () => void
-  icon: ReactNode
-  showChevron?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={isOpen}
-      className={cn(LINK_KELAS, 'w-full cursor-pointer gap-3 text-left')}
-    >
-      <SidebarIcon>{icon}</SidebarIcon>
-
-      <span className={cn(NAV_LABEL_KELAS, 'flex-1')}>{label}</span>
-
-      {showChevron !== false ? (
-        <ChevronDown
-          size={16}
-          className={cn(
-            'shrink-0 text-muted transition-transform duration-180',
-            isOpen && 'rotate-180',
-          )}
-          aria-hidden="true"
-        />
-      ) : null}
-    </button>
-  )
-}
-
-function DropdownDaftar({ children }: { children: ReactNode }) {
-  return (
-    <ul className="mt-1 ml-4 space-y-0.5 animate-slide-down" role="menu">
-      {children}
-    </ul>
   )
 }
 
@@ -159,142 +105,6 @@ function NavItemLink({
   )
 }
 
-function NavItemDropdown({
-  item,
-  collapsed,
-  openDropdown,
-  setOpenDropdown,
-}: {
-  item: NavItem
-  collapsed: boolean
-  openDropdown: string | null
-  setOpenDropdown: (key: string | null) => void
-}) {
-  const IconComponent = item.Icon
-  const dropdownKey = item.to ?? item.label
-  const isOpen = openDropdown === dropdownKey
-
-  if (collapsed) {
-    return (
-      <Link
-        to={item.to}
-        activeOptions={{ exact: item.to === '/' }}
-        className={cn(LINK_KELAS, LINK_KELAS_TERLIPAT)}
-        activeProps={{ className: AKTIF_INDUK }}
-        aria-label={item.label}
-        title={item.label}
-      >
-        <SidebarIcon>
-          <IconComponent sx={{ fontSize: 19, display: 'block' }} />
-        </SidebarIcon>
-      </Link>
-    )
-  }
-
-  return (
-    <div>
-      <DropdownTrigger
-        label={item.label}
-        isOpen={isOpen}
-        onToggle={() => setOpenDropdown(isOpen ? null : dropdownKey)}
-        icon={<IconComponent sx={{ fontSize: 19, display: 'block' }} />}
-      />
-
-      {isOpen ? (
-        <DropdownDaftar>
-          {(item.children ?? []).map((child) => {
-            const ChildIcon = child.Icon
-            return (
-              <li key={child.to} role="none">
-                <Link
-                  to={child.to}
-                  activeOptions={{ exact: child.to === '/' }}
-                  className={LINK_ANAK}
-                  activeProps={{ className: AKTIF_ANAK }}
-                >
-                  <SidebarIcon>
-                    <ChildIcon sx={{ fontSize: 18, display: 'block' }} />
-                  </SidebarIcon>
-                  <span className={NAV_LABEL_KELAS}>{child.label}</span>
-                </Link>
-              </li>
-            )
-          })}
-        </DropdownDaftar>
-      ) : null}
-    </div>
-  )
-}
-
-function FormulirDropdownTrigger({
-  collapsed,
-  openDropdown,
-  setOpenDropdown,
-  forms,
-}: {
-  collapsed: boolean
-  openDropdown: string | null
-  setOpenDropdown: (key: string | null) => void
-  forms: BarisFormulirTerisi[]
-}) {
-  const isOpen = openDropdown === 'formulir'
-
-  if (collapsed) {
-    return (
-      <Link
-        to="/form"
-        search={{ jenis: '' }}
-        className={cn(LINK_KELAS, LINK_KELAS_TERLIPAT)}
-        activeProps={{ className: AKTIF_INDUK }}
-        aria-label="Formulir"
-        title="Formulir"
-      >
-        <SidebarIcon>
-          <FileText size={18} strokeWidth={1.8} />
-        </SidebarIcon>
-      </Link>
-    )
-  }
-
-  return (
-    <div>
-      <DropdownTrigger
-        label="Formulir"
-        isOpen={isOpen}
-        onToggle={() => setOpenDropdown(isOpen ? null : 'formulir')}
-        icon={<FileText size={18} strokeWidth={1.8} />}
-      />
-
-      {isOpen ? (
-        <DropdownDaftar>
-          <li role="none">
-            <Link
-              to="/form"
-              search={{ jenis: '' }}
-              className={LINK_ANAK}
-              activeProps={{ className: AKTIF_ANAK }}
-            >
-              <span className={NAV_LABEL_KELAS}>Semua formulir</span>
-            </Link>
-          </li>
-          {forms.map((form) => (
-            <li key={form.formVersionId} role="none">
-              <Link
-                to="/isi/$formVersionId"
-                params={{ formVersionId: form.formVersionId }}
-                className={LINK_ANAK}
-                activeProps={{ className: AKTIF_ANAK }}
-              >
-                <span className={NAV_LABEL_KELAS}>{form.nama}</span>
-              </Link>
-            </li>
-          ))}
-        </DropdownDaftar>
-      ) : null}
-    </div>
-  )
-}
-
 export function Sidebar({
   collapsed = false,
   onToggleCollapsed,
@@ -313,6 +123,36 @@ export function Sidebar({
     region: FILTER_SEMUA,
   })
 
+  // Form tambahan buatan admin (bukan 2 form bawaan) tetap ditampilkan langsung tanpa dropdown
+  const [customForms, setCustomForms] = useState<BarisFormulirTerisi[]>([])
+
+  const loadCustomForms = useCallback(() => {
+    let cancelled = false
+    getNavForms()
+      .then((data) => {
+        if (cancelled) return
+        setCustomForms(data.filter((f) => !f.kode))
+      })
+      .catch(() => {
+        if (cancelled) return
+        setCustomForms([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    const cleanup = loadCustomForms()
+    const unsubscribe = onNavFormsChange(() => {
+      loadCustomForms()
+    })
+    return () => {
+      cleanup()
+      unsubscribe()
+    }
+  }, [loadCustomForms])
+
   const handleLogout = async () => {
     if (isLoggingOut) return
     setIsLoggingOut(true)
@@ -329,47 +169,6 @@ export function Sidebar({
   }
 
   const items = navItemsForUser()
-  const [openDropdown, setOpenDropdown] = useState<string | null>(null)
-  const [navForms, setNavForms] = useState<BarisFormulirTerisi[]>([])
-  const [loadingForms, setLoadingForms] = useState(true)
-
-  const loadForms = useCallback(() => {
-    let cancelled = false
-
-    getNavForms()
-      .then((data) => {
-        if (cancelled) return
-        setNavForms(data)
-        setLoadingForms(false)
-        setDynamicFormChildren(
-          data.map((form) => ({
-            label: form.nama,
-            to: `/isi/${form.formVersionId}`,
-            Icon: AssignmentOutlined,
-            IconFilled: Assignment,
-          })),
-        )
-      })
-      .catch(() => {
-        if (cancelled) return
-        setLoadingForms(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  useEffect(() => {
-    const cleanup = loadForms()
-    const unsubscribe = onNavFormsChange(() => {
-      loadForms()
-    })
-    return () => {
-      cleanup()
-      unsubscribe()
-    }
-  }, [loadForms])
 
   return (
     <aside
@@ -435,40 +234,15 @@ export function Sidebar({
         </div>
       ) : null}
 
-      {/* Navigasi utama */}
+      {/* Navigasi utama: semua tombol langsung terlihat tanpa dropdown yang terlipat ulang */}
       <nav
         className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4 pt-2"
         aria-label="Navigasi utama"
         data-tour="nav-sidebar"
       >
         {items.map((item) => {
-          if (item.isDropdownTrigger) {
-            if (loadingForms) return null
-            return (
-              <FormulirDropdownTrigger
-                key="formulir"
-                collapsed={collapsed}
-                openDropdown={openDropdown}
-                setOpenDropdown={setOpenDropdown}
-                forms={navForms}
-              />
-            )
-          }
-
-          if (item.children && item.children.length > 0) {
-            return (
-              <NavItemDropdown
-                key={item.to ?? item.label}
-                item={item}
-                collapsed={collapsed}
-                openDropdown={openDropdown}
-                setOpenDropdown={setOpenDropdown}
-              />
-            )
-          }
-
           const isNotifikasi = item.to === '/notifikasi'
-          return (
+          const node = (
             <NavItemLink
               key={item.to}
               item={item}
@@ -477,6 +251,37 @@ export function Sidebar({
               queueCritical={isNotifikasi ? ringkasan.kritis > 0 : undefined}
             />
           )
+
+          if (item.to === '/kegiatan' && customForms.length > 0) {
+            return (
+              <div key={item.to} className="flex flex-col gap-1">
+                {node}
+                {customForms.map((form) => (
+                  <Link
+                    key={form.formVersionId}
+                    to="/isi/$formVersionId"
+                    params={{ formVersionId: form.formVersionId }}
+                    className={cn(
+                      LINK_KELAS,
+                      collapsed ? LINK_KELAS_TERLIPAT : 'gap-3',
+                    )}
+                    activeProps={{ className: AKTIF_INDUK }}
+                    aria-label={collapsed ? form.nama : undefined}
+                    title={collapsed ? form.nama : undefined}
+                  >
+                    <SidebarIcon>
+                      <FileText size={18} strokeWidth={1.8} />
+                    </SidebarIcon>
+                    {!collapsed ? (
+                      <span className={NAV_LABEL_KELAS}>{form.nama}</span>
+                    ) : null}
+                  </Link>
+                ))}
+              </div>
+            )
+          }
+
+          return node
         })}
       </nav>
 

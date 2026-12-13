@@ -165,6 +165,48 @@ export function formatNamaWilayah(nama: string): string {
     )
 }
 
+const LABEL_SECTION_BAWAAN: Record<string, string> = {
+  keluargainfo: 'Info Keluarga',
+  anggota: 'Anggota',
+  sanitasi: 'Sanitasi',
+  masalah: 'Masalah',
+  hasil: 'Hasil',
+  'ibu-hamil': 'Ibu Hamil',
+  'bersalin-nifas': 'Bersalin & Nifas',
+  bayi: 'Bayi',
+  balita: 'Balita',
+  remaja: 'Remaja',
+  dewasa: 'Dewasa',
+  lansia: 'Lansia',
+  tbc: 'TBC',
+  identitas: 'Identitas',
+  peserta: 'Peserta',
+  dokumentasi: 'Dokumentasi',
+}
+
+const AKRONIM_SECTION = new Set(['tbc', 'nik', 'kk', 'pws', 'odgj', 'dm', 'tb'])
+
+/** Rapikan nama teknis section (mis. "keluargaInfo", "ibu-hamil") menjadi judul yang layak dibaca. */
+export function formatNamaSection(nama: string): string {
+  const bersih = nama.trim()
+  if (!bersih) return bersih
+  const peta = LABEL_SECTION_BAWAAN[bersih.toLowerCase()]
+  if (peta) return peta
+  // Jika sudah berisi spasi dan huruf besar di awal kata, pertahankan pilihan admin.
+  if (/\s/.test(bersih) && /^[A-Z]/.test(bersih)) return bersih
+  return bersih
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((kata) => {
+      const rendah = kata.toLowerCase()
+      if (AKRONIM_SECTION.has(rendah)) return rendah.toUpperCase()
+      return rendah.charAt(0).toUpperCase() + rendah.slice(1)
+    })
+    .join(' ')
+}
+
 /** Format angka bulat dengan pemisah ribuan Indonesia agar mudah dibaca (mis. 6357 -> 6.357). */
 export function formatAngka(n: number): string {
   return Number.isFinite(n) ? n.toLocaleString('id-ID') : '0'
