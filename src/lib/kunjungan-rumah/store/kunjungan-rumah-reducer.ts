@@ -109,7 +109,14 @@ function emptyPenilaian(
   }
 }
 
-function umurDariTglLahir(tgl: string, now?: Date): string | null {
+export const IDENTITAS_DARI_ANGGOTA: ReadonlySet<string> = new Set([
+  'nama',
+  'tglLahir',
+  'jk',
+  'umur',
+])
+
+export function umurDariTglLahir(tgl: string, now?: Date): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) return null
   const lahir = new Date(`${tgl}T00:00:00`)
   if (Number.isNaN(lahir.getTime())) return null
@@ -122,18 +129,25 @@ function umurDariTglLahir(tgl: string, now?: Date): string | null {
   return umur >= 0 ? String(umur) : null
 }
 
-export function penilaianPrefill(
-  anggota: AnggotaKeluarga,
+function kunciIdentitasSasaran(
   sasaran: SasaranKey,
   templates?: KunjunganRumahTemplates,
-): Record<string, string> {
-  const ids = new Set<string>(
+): Set<string> {
+  return new Set<string>(
     templates
       ? templates.sasaran[sasaran].fields
           .filter((f) => f.section === 'sasaran:identitas')
           .map((f) => f.id)
       : sasaranDef(sasaran).identitas.map((f) => f.key),
   )
+}
+
+export function penilaianPrefill(
+  anggota: AnggotaKeluarga,
+  sasaran: SasaranKey,
+  templates?: KunjunganRumahTemplates,
+): Record<string, string> {
+  const ids = kunciIdentitasSasaran(sasaran, templates)
   const sumber: Record<string, string | null> = {
     nama: anggota.nama,
     tglLahir: anggota.tglLahir,
@@ -146,6 +160,31 @@ export function penilaianPrefill(
     if (v && v.trim()) values[id] = v.trim()
   }
   return values
+}
+
+/**
+ * Menyelaraskan field identitas yang diturunkan dari Anggota keluarga (nama,
+ * tanggal lahir, umur, jenis kelamin) ke penilaian terkait agar tidak perlu
+ * diisi ulang di tiap kartu sasaran.
+ */
+function sinkronIdentitasAnggota(
+  p: PenilaianForm,
+  anggota: AnggotaKeluarga,
+  templates?: KunjunganRumahTemplates,
+): PenilaianForm {
+  const ids = kunciIdentitasSasaran(p.sasaran, templates)
+  const prefill = penilaianPrefill(anggota, p.sasaran, templates)
+  let berubah = false
+  const nextValues = { ...p.values }
+  for (const id of IDENTITAS_DARI_ANGGOTA) {
+    if (!ids.has(id)) continue
+    const baru = prefill[id] ?? ''
+    if ((nextValues[id] ?? '') !== baru) {
+      nextValues[id] = baru
+      berubah = true
+    }
+  }
+  return berubah ? { ...p, values: nextValues } : p
 }
 
 function penilaianBaru(
@@ -270,13 +309,32 @@ export function kunjunganRumahReducer(
           { ...EMPTY_ANGGOTA, id: createRecordId() } as AnggotaKeluarga,
         ],
       }
-    case 'UPDATE_ANGGOTA':
+    case 'UPDATE_ANGGOTA': {
+      const nextAnggota = state.anggota.map((m) =>
+        m.id === action.id ? { ...m, [action.key]: action.value } : m,
+      )
+      const perluSinkron =
+        action.key === 'nama' ||
+        action.key === 'tglLahir' ||
+        action.key === 'jk'
+      if (!perluSinkron) return { ...state, anggota: nextAnggota }
+      const anggotaBaru = nextAnggota.find((m) => m.id === action.id)
+      if (!anggotaBaru) return { ...state, anggota: nextAnggota }
       return {
         ...state,
-        anggota: state.anggota.map((m) =>
-          m.id === action.id ? { ...m, [action.key]: action.value } : m,
+        anggota: nextAnggota,
+        penilaian: state.penilaian.map((p) =>
+          p.anggotaId === action.id
+            ? sinkronIdentitasAnggota(p, anggotaBaru)
+            : p,
+        ),
+        penilaianTersimpan: state.penilaianTersimpan.map((p) =>
+          p.anggotaId === action.id
+            ? sinkronIdentitasAnggota(p, anggotaBaru)
+            : p,
         ),
       }
+    }
     case 'REMOVE_ANGGOTA':
       return {
         ...state,
@@ -313,17 +371,21 @@ export function kunjunganRumahReducer(
         (p) => p.anggotaId === action.anggotaId && p.sasaran === action.sasaran,
       )
       const anggota = state.anggota.find((a) => a.id === action.anggotaId)
+      const aktifBaru = dipulihkan
+        ? anggota
+          ? sinkronIdentitasAnggota(dipulihkan, anggota, action.templates)
+          : dipulihkan
+        : penilaianBaru(
+            anggota,
+            action.anggotaId,
+            action.sasaran,
+            action.templates,
+          )
       return {
         ...state,
         penilaian: [
           ...state.penilaian.filter((p) => p.anggotaId !== action.anggotaId),
-          dipulihkan ??
-            penilaianBaru(
-              anggota,
-              action.anggotaId,
-              action.sasaran,
-              action.templates,
-            ),
+          aktifBaru,
         ],
         penilaianTersimpan: cache.filter((p) => p !== dipulihkan),
       }

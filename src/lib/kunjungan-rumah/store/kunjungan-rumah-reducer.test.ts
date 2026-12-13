@@ -193,6 +193,58 @@ describe('ADD_PENILAIAN dan penilaianPrefill', () => {
     expect(dewasa.tempatLahir).toBeUndefined()
     expect(dewasa.riwayatKeluarga).toBeUndefined()
   })
+
+  it('UPDATE_ANGGOTA menyelaraskan nama, tanggal lahir, umur, dan jenis kelamin ke penilaian terkait', () => {
+    const awal: KunjunganRumahState = {
+      ...initialKunjunganRumahState(),
+      anggota: [anggota],
+      penilaian: [
+        penilaian({
+          id: 'p-remaja',
+          anggotaId: 'a1',
+          sasaran: 'remaja',
+          values: { nama: 'Lama', tglLahir: '2010-01-01', jk: 'L' },
+        }),
+      ],
+      penilaianTersimpan: [
+        penilaian({
+          id: 'p-bumil',
+          anggotaId: 'a1',
+          sasaran: 'ibu-hamil',
+          values: { nama: 'Lama', umur: '16' },
+        }),
+      ],
+    }
+
+    const s1 = kunjunganRumahReducer(awal, {
+      type: 'UPDATE_ANGGOTA',
+      id: 'a1',
+      key: 'nama',
+      value: 'Rina Putri',
+    })
+    const s2 = kunjunganRumahReducer(s1, {
+      type: 'UPDATE_ANGGOTA',
+      id: 'a1',
+      key: 'tglLahir',
+      value: '2000-01-10',
+    })
+    const s3 = kunjunganRumahReducer(s2, {
+      type: 'UPDATE_ANGGOTA',
+      id: 'a1',
+      key: 'jk',
+      value: 'P',
+    })
+
+    expect(s3.penilaian[0]?.values).toMatchObject({
+      nama: 'Rina Putri',
+      tglLahir: '2000-01-10',
+      jk: 'P',
+    })
+    expect(s3.penilaianTersimpan[0]?.values).toMatchObject({
+      nama: 'Rina Putri',
+      umur: '26',
+    })
+  })
 })
 
 describe('GANTI_SASARAN dan cache penilaianTersimpan', () => {

@@ -6,11 +6,16 @@ import type { BarisPrioritas } from '@/lib/prioritas/prioritas'
 import { labelPrioritas } from '@/lib/prioritas/prioritas'
 import { fieldSasaranAktif } from '@/lib/service/kunjungan-rumah/conditional'
 import type { KunjunganRumahTemplates } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-templates'
+import {
+  IDENTITAS_DARI_ANGGOTA,
+  umurDariTglLahir,
+} from '@/lib/kunjungan-rumah/store/kunjungan-rumah-reducer'
 import type {
   KunjunganRumahAction,
   KunjunganRumahState,
 } from '@/lib/kunjungan-rumah/store/kunjungan-rumah-reducer'
 import type { PenilaianForm } from '@/lib/kunjungan-rumah/models'
+import { fmtDate } from '@/lib/utils'
 import { FieldCell } from './FieldCell'
 import {
   kelompokkanCentangSasaran,
@@ -134,12 +139,22 @@ export function SasaranForm({
       </label>
     ))
 
+  const anggotaIndex = state.anggota.findIndex((a) => a.id === p.anggotaId)
+  const anggota = anggotaIndex >= 0 ? state.anggota[anggotaIndex] : undefined
+
+  // Field identitas yang sudah ada di Anggota keluarga (nama, tglLahir, jk,
+  // umur) tidak ditampilkan sebagai input ulang saat penilaian terhubung ke
+  // anggota, cukup ditampilkan sebagai ringkasan baca-saja.
   const identitas = useMemo(
     () =>
       visibleFields
-        .filter((field) => field.section === 'sasaran:identitas')
+        .filter(
+          (field) =>
+            field.section === 'sasaran:identitas' &&
+            (!anggota || !IDENTITAS_DARI_ANGGOTA.has(field.id)),
+        )
         .map(rapikanLabelField),
-    [visibleFields],
+    [visibleFields, anggota],
   )
 
   const { subbagian, sisaBools } = useMemo(() => {
@@ -189,23 +204,49 @@ export function SasaranForm({
     [mergedTbc, mergedTbcVisible],
   )
 
-  const namaAnggota = state.anggota
-    .find((anggota) => anggota.id === p.anggotaId)
-    ?.nama.trim()
+  const ringkasanAnggota = useMemo(() => {
+    if (!anggota) return []
+    const item: Array<{ label: string; value: string; mono?: boolean }> = [
+      {
+        label: 'Nama',
+        value:
+          anggota.nama.trim() || `Anggota ${anggotaIndex + 1} (belum diisi)`,
+      },
+    ]
+    if (anggota.nik.trim()) {
+      item.push({ label: 'NIK', value: anggota.nik.trim(), mono: true })
+    }
+    if (anggota.tglLahir) {
+      const umur = umurDariTglLahir(anggota.tglLahir)
+      item.push({
+        label: 'Tanggal lahir',
+        value: umur
+          ? `${fmtDate(anggota.tglLahir)} (${umur} thn)`
+          : fmtDate(anggota.tglLahir),
+        mono: true,
+      })
+    }
+    if (anggota.jk) {
+      item.push({
+        label: 'Jenis kelamin',
+        value:
+          anggota.jk === 'L'
+            ? 'Laki-laki'
+            : anggota.jk === 'P'
+              ? 'Perempuan'
+              : anggota.jk,
+      })
+    }
+    if (anggota.hubKK.trim()) {
+      item.push({ label: 'Hubungan KK', value: anggota.hubKK.trim() })
+    }
+    return item
+  }, [anggota, anggotaIndex])
 
   return (
     <div className="rounded-[8px] border border-accent bg-surface p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <h3 className="text-base font-semibold text-ink-strong">
-            {tpl.label}
-          </h3>
-          {namaAnggota ? (
-            <span className="text-[13px] text-muted">
-              Anggota: {namaAnggota}
-            </span>
-          ) : null}
-        </div>
+        <h3 className="text-base font-semibold text-ink-strong">{tpl.label}</h3>
         <button
           type="button"
           onClick={() => dispatch({ type: 'REMOVE_PENILAIAN', id: p.id })}
@@ -217,10 +258,29 @@ export function SasaranForm({
       </div>
 
       <div className="grid gap-5">
+        {ringkasanAnggota.length > 0 ? (
+          <dl className="grid grid-cols-1 gap-x-5 gap-y-2 rounded-[6px] bg-surface-2 px-3.5 py-3 sm:grid-cols-2 lg:grid-cols-4">
+            {ringkasanAnggota.map((item) => (
+              <div key={item.label} className="min-w-0">
+                <dt className="text-xs text-muted">{item.label}</dt>
+                <dd
+                  className={
+                    item.mono
+                      ? 'num truncate text-sm font-semibold text-ink-strong'
+                      : 'truncate text-sm font-semibold text-ink-strong'
+                  }
+                >
+                  {item.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+
         {identitas.length > 0 ? (
           <section className="grid gap-3">
             <h4 className="text-[13px] font-semibold text-ink-strong">
-              Identitas
+              {anggota ? 'Identitas tambahan' : 'Identitas'}
             </h4>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {identitas.map(renderValue)}
