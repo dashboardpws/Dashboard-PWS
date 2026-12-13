@@ -443,9 +443,17 @@ pre code {
   color: var(--color-danger);
 }
 
-/* Di HP, angkat toast di atas nav bawah agar tidak menutupi tombol maupun header. */
+/* Wadah notifikasi kosong tidak boleh mencegat klik; hanya kartu notifikasinya yang interaktif. */
+.mantine-Notifications-root {
+  pointer-events: none;
+}
+.mantine-Notifications-root > * {
+  pointer-events: auto;
+}
+
+/* Di HP, angkat toast posisi bawah di atas nav bawah (jangan sentuh posisi top agar tidak meregang menutupi layar). */
 @media (max-width: 767px) {
-  .mantine-Notifications-root {
+  .mantine-Notifications-root[data-position^='bottom'] {
     bottom: 5rem !important;
   }
 }
