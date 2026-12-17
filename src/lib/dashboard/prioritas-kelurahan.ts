@@ -47,6 +47,8 @@ export interface KunjunganPrioritas {
 export interface WargaPrioritasRingkas {
   nama: string
   ref: string
+  /** Kelurahan domisili warga (dipakai pada tampilan rekap lintas kelurahan). */
+  kelurahan: string
   /** Tanggal kunjungan terakhir yang menjadi sumber prioritas ini. */
   tanggal: string
 }
@@ -292,6 +294,7 @@ export function hitungPrioritasKelurahan({
       daftar.push({
         nama: w.nama,
         ref: w.ref,
+        kelurahan,
         tanggal: catatan?.tanggal ?? '',
       })
       agg.wargaPerKode.set(k, daftar)
@@ -347,4 +350,129 @@ export function hitungPrioritasKelurahan({
         prioritas,
       }
     })
+}
+
+function normalisasiWilayah(nilai: string): string {
+  return nilai.trim().toLocaleLowerCase('id-ID')
+}
+
+function urutkanWargaPrioritas(
+  a: WargaPrioritasRingkas,
+  b: WargaPrioritasRingkas,
+): number {
+  // Tanggal kunjungan terbaru tampil lebih dulu agar kader melihat kasus paling mutakhir.
+  if (a.tanggal !== b.tanggal) return b.tanggal.localeCompare(a.tanggal)
+  return a.nama.localeCompare(b.nama, 'id-ID')
+}
+
+/**
+ * Menggabungkan rekap prioritas dari beberapa kelurahan menjadi satu ringkasan
+ * (untuk tampilan "Semua kelurahan") atau mengambil satu kelurahan tertentu.
+ */
+export function gabungPrioritasKelurahan(
+  daftar: readonly PrioritasKelurahan[],
+  filterKelurahan = 'all',
+): PrioritasKelurahan {
+  const target = filterKelurahan.trim()
+  const semua = !target || target === 'all'
+
+  if (!semua) {
+    const kunciTarget = normalisasiWilayah(target)
+    const cocok = daftar.find(
+      (item) => normalisasiWilayah(item.kelurahan) === kunciTarget,
+    )
+    if (cocok) {
+      return {
+        ...cocok,
+        prioritas: cocok.prioritas.map((baris) => ({
+          ...baris,
+          warga: [...baris.warga].sort(urutkanWargaPrioritas),
+        })),
+      }
+    }
+
+    // Kelurahan belum punya warga terdata: tetap tampilkan struktur prioritas
+    // yang ada agar UI menampilkan 0 warga secara konsisten.
+    const namaPerKode = new Map<string, string>()
+    for (const item of daftar) {
+      for (const baris of item.prioritas) {
+        if (!namaPerKode.has(baris.kode)) {
+          namaPerKode.set(baris.kode, baris.nama)
+        }
+      }
+    }
+    return {
+      kelurahan: target,
+      total: 0,
+      dikunjungi: 0,
+      belumDikunjungi: 0,
+      denganPrioritas: 0,
+      tanpaPrioritas: 0,
+      prioritas: [...namaPerKode.entries()].map(([kode, nama]) => ({
+        kode,
+        nama,
+        jumlah: 0,
+        pct: 0,
+        warga: [],
+        wargaLainnya: 0,
+      })),
+    }
+  }
+
+  let total = 0
+  let dikunjungi = 0
+  let belumDikunjungi = 0
+  let denganPrioritas = 0
+  let tanpaPrioritas = 0
+
+  const perKode = new Map<
+    string,
+    { nama: string; jumlah: number; warga: WargaPrioritasRingkas[] }
+  >()
+
+  for (const item of daftar) {
+    total += item.total
+    dikunjungi += item.dikunjungi
+    belumDikunjungi += item.belumDikunjungi
+    denganPrioritas += item.denganPrioritas
+    tanpaPrioritas += item.tanpaPrioritas
+
+    for (const baris of item.prioritas) {
+      const ada = perKode.get(baris.kode)
+      if (!ada) {
+        perKode.set(baris.kode, {
+          nama: baris.nama,
+          jumlah: baris.jumlah,
+          warga: [...baris.warga],
+        })
+      } else {
+        ada.jumlah += baris.jumlah
+        ada.warga.push(...baris.warga)
+      }
+    }
+  }
+
+  const prioritas: BarisPrioritasKelurahan[] = [...perKode.entries()].map(
+    ([kode, agg]) => {
+      const warga = [...agg.warga].sort(urutkanWargaPrioritas)
+      return {
+        kode,
+        nama: agg.nama,
+        jumlah: agg.jumlah,
+        pct: pctOf(agg.jumlah, total),
+        warga,
+        wargaLainnya: Math.max(0, agg.jumlah - warga.length),
+      }
+    },
+  )
+
+  return {
+    kelurahan: 'Semua kelurahan',
+    total,
+    dikunjungi,
+    belumDikunjungi,
+    denganPrioritas,
+    tanpaPrioritas,
+    prioritas,
+  }
 }
