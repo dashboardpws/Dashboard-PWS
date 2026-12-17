@@ -3,8 +3,12 @@ import { X } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { DonutChart } from '@mantine/charts'
 import { useOverlayClose } from '@/hooks/use-overlay-close'
+import {
+  PrioritasAktifToggle,
+  useTogglePrioritasAktif,
+} from '@/components/shared/PrioritasAktifToggle'
 import { ProgressBar } from '@/components/ui'
-import { fmtDate, formatAngka, formatNamaWilayah } from '@/lib/utils'
+import { cn, fmtDate, formatAngka, formatNamaWilayah } from '@/lib/utils'
 import type { PrioritasKelurahan } from '@/lib/dashboard/prioritas-kelurahan'
 
 interface Props {
@@ -40,12 +44,13 @@ function Ringkasan({ label, value }: { label: string; value: number }) {
 
 export function PrioritasKelurahanDrawer({ data, onClose }: Props) {
   useOverlayClose(true, onClose)
+  const { pendingKode, toggle } = useTogglePrioritasAktif()
 
   const namaKelurahan = formatNamaWilayah(data.kelurahan)
 
   const chart = useMemo(() => {
     const segmen = data.prioritas
-      .filter((row) => row.jumlah > 0)
+      .filter((row) => row.aktif && row.jumlah > 0)
       .map((row) => ({
         name: row.nama,
         value: row.jumlah,
@@ -68,6 +73,7 @@ export function PrioritasKelurahanDrawer({ data, onClose }: Props) {
     return segmen
   }, [data])
 
+  const totalChart = chart.reduce((sum, item) => sum + item.value, 0)
   const kosong = chart.length === 0
 
   return (
@@ -122,7 +128,7 @@ export function PrioritasKelurahanDrawer({ data, onClose }: Props) {
                   size={160}
                   thickness={14}
                   withLabels={false}
-                  chartLabel={`${formatAngka(data.total)}`}
+                  chartLabel={formatAngka(totalChart)}
                   valueFormatter={(value) => `${formatAngka(value)} warga`}
                   tooltipDataSource="segment"
                 />
@@ -156,64 +162,88 @@ export function PrioritasKelurahanDrawer({ data, onClose }: Props) {
           </h3>
           <div className="mt-3 space-y-3">
             {data.prioritas.length === 0 ? (
-              <p className="text-sm text-muted">Belum ada prioritas aktif.</p>
+              <p className="text-sm text-muted">Belum ada prioritas.</p>
             ) : (
               data.prioritas.map((row) => (
                 <div
                   key={row.kode}
-                  className="rounded-xl border border-line bg-surface p-4"
+                  className={cn(
+                    'rounded-xl border border-line p-4 transition-colors',
+                    row.aktif ? 'bg-surface' : 'bg-surface-warm',
+                  )}
                 >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ background: colorPrioritas(row.kode) }}
-                      />
-                      <span className="text-sm font-semibold text-ink-strong">
-                        {row.nama}
+                  <div className="flex items-center justify-between gap-2.5">
+                    <div
+                      className={cn(
+                        'flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-2',
+                        !row.aktif && 'opacity-50 grayscale',
+                      )}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ background: colorPrioritas(row.kode) }}
+                        />
+                        <span className="text-sm font-semibold text-ink-strong">
+                          {row.nama}
+                        </span>
+                      </div>
+                      <span className="num text-sm text-muted">
+                        <strong className="text-ink-strong">{row.pct}%</strong>{' '}
+                        · {formatAngka(row.jumlah)} warga
                       </span>
                     </div>
-                    <span className="num text-sm text-muted">
-                      <strong className="text-ink-strong">{row.pct}%</strong> ·{' '}
-                      {formatAngka(row.jumlah)} warga
-                    </span>
+                    <PrioritasAktifToggle
+                      kode={row.kode}
+                      nama={row.nama}
+                      aktif={row.aktif}
+                      terdaftar={row.terdaftar}
+                      disabled={pendingKode === row.kode}
+                      onToggle={(aktif) =>
+                        void toggle(row.kode, row.nama, aktif)
+                      }
+                    />
                   </div>
-                  <ProgressBar
-                    value={row.pct}
-                    barColor={colorPrioritas(row.kode)}
-                    className="mt-2.5"
-                  />
-                  {row.warga.length === 0 ? (
-                    <p className="mt-2.5 text-[13px] text-muted">
-                      Belum ada warga dengan prioritas ini.
-                    </p>
-                  ) : (
-                    <ul className="mt-3 divide-y divide-line-2">
-                      {row.warga.map((w, i) => (
-                        <li
-                          key={`${w.ref}-${i}`}
-                          className="flex flex-wrap items-baseline justify-between gap-x-2 py-2 text-sm"
-                        >
-                          <Link
-                            to="/sasaran/$ref"
-                            params={{ ref: w.ref }}
-                            className="font-medium text-accent hover:underline"
+                  <div className={cn(!row.aktif && 'opacity-50 grayscale')}>
+                    <ProgressBar
+                      value={row.pct}
+                      barColor={colorPrioritas(row.kode)}
+                      className="mt-2.5"
+                    />
+                    {row.warga.length === 0 ? (
+                      <p className="mt-2.5 text-[13px] text-muted">
+                        {row.aktif
+                          ? 'Belum ada warga dengan prioritas ini.'
+                          : 'Prioritas ini sedang nonaktif.'}
+                      </p>
+                    ) : (
+                      <ul className="mt-3 divide-y divide-line-2">
+                        {row.warga.map((w, i) => (
+                          <li
+                            key={`${w.ref}-${i}`}
+                            className="flex flex-wrap items-baseline justify-between gap-x-2 py-2 text-sm"
                           >
-                            {w.nama}
-                          </Link>
-                          <span className="num text-[13px] text-muted">
-                            {w.tanggal ? fmtDate(w.tanggal) : '—'}
-                          </span>
-                        </li>
-                      ))}
-                      {row.wargaLainnya > 0 ? (
-                        <li className="pt-2 text-[13px] text-muted">
-                          +{formatAngka(row.wargaLainnya)} warga lainnya
-                        </li>
-                      ) : null}
-                    </ul>
-                  )}
+                            <Link
+                              to="/sasaran/$ref"
+                              params={{ ref: w.ref }}
+                              className="font-medium text-accent hover:underline"
+                            >
+                              {w.nama}
+                            </Link>
+                            <span className="num text-[13px] text-muted">
+                              {w.tanggal ? fmtDate(w.tanggal) : '—'}
+                            </span>
+                          </li>
+                        ))}
+                        {row.wargaLainnya > 0 ? (
+                          <li className="pt-2 text-[13px] text-muted">
+                            +{formatAngka(row.wargaLainnya)} warga lainnya
+                          </li>
+                        ) : null}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               ))
             )}

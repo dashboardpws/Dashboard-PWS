@@ -1,13 +1,12 @@
 import { SectionCard } from '@/components/ui/SectionCard'
 import { Button } from '@/components/ui/Button'
-import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useToast } from '@/providers/toast'
 import { usePrioritas } from '@/hooks/prioritas/use-prioritas'
 import { prioritasSistem } from '@/lib/prioritas/prioritas'
 
 export function PrioritasSection() {
   const toast = useToast()
-  const { prioritas, loading, save, setAktif } = usePrioritas()
+  const { prioritas, loading, save } = usePrioritas()
   const tambah = () => {
     const nama = window.prompt('Nama prioritas baru')
     if (nama === null) return
@@ -56,33 +55,11 @@ export function PrioritasSection() {
                     </span>
                   ) : null}
                 </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge
-                    variant={p.aktif ? 'on' : 'off'}
-                    value={p.aktif ? 'Aktif' : 'Nonaktif'}
-                  />
-                  {!sistem ? (
-                    <>
-                      <Button size="sm" onClick={() => ubah(p.kode, p.nama)}>
-                        Ubah nama
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={() =>
-                          void setAktif(p.kode, !p.aktif).catch((e: unknown) =>
-                            toast(
-                              e instanceof Error
-                                ? e.message
-                                : 'Gagal mengubah status.',
-                            ),
-                          )
-                        }
-                      >
-                        {p.aktif ? 'Nonaktifkan' : 'Aktifkan'}
-                      </Button>
-                    </>
-                  ) : null}
-                </div>
+                {!sistem ? (
+                  <Button size="sm" onClick={() => ubah(p.kode, p.nama)}>
+                    Ubah nama
+                  </Button>
+                ) : null}
               </div>
             )
           })}
