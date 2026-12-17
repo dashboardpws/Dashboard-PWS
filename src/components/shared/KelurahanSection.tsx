@@ -87,7 +87,7 @@ export function KelurahanSection({
                 </span>
                 {onSelect ? (
                   <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-[var(--color-accent-ink)]">
-                    <span>Prioritas</span>
+                    <span>Lebih Detail</span>
                     <ChevronRight size={14} aria-hidden="true" />
                   </span>
                 ) : null}
@@ -100,7 +100,7 @@ export function KelurahanSection({
               key={d.name}
               type="button"
               onClick={() => onSelect(d.name)}
-              aria-label={`Lihat prioritas Kelurahan ${namaRapi}`}
+              aria-label={`Lihat detail Kelurahan ${namaRapi}`}
               className={cn(
                 'group min-w-0 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent',
                 cellBorder,
