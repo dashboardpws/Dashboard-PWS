@@ -8,7 +8,8 @@ import { fmtDate, formatAngka, formatNamaWilayah } from '@/lib/utils'
 import type { PrioritasKelurahan } from '@/lib/dashboard/prioritas-kelurahan'
 
 interface Props {
-  data: PrioritasKelurahan
+  kelurahan: string
+  data: PrioritasKelurahan | null
   onClose: () => void
 }
 
@@ -38,12 +39,13 @@ function Ringkasan({ label, value }: { label: string; value: number }) {
   )
 }
 
-export function PrioritasKelurahanDrawer({ data, onClose }: Props) {
+export function PrioritasKelurahanDrawer({ kelurahan, data, onClose }: Props) {
   useOverlayClose(true, onClose)
 
-  const namaKelurahan = formatNamaWilayah(data.kelurahan)
+  const namaKelurahan = formatNamaWilayah(data?.kelurahan ?? kelurahan)
 
   const chart = useMemo(() => {
+    if (!data) return []
     const segmen = data.prioritas
       .filter((row) => row.jumlah > 0)
       .map((row) => ({
@@ -99,125 +101,148 @@ export function PrioritasKelurahanDrawer({ data, onClose }: Props) {
         </header>
 
         <div className="flex-1 overflow-y-auto p-5">
-          <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-2">
-            <Ringkasan label="Total warga" value={data.total} />
-            <Ringkasan label="Sudah dikunjungi" value={data.dikunjungi} />
-            <Ringkasan label="Belum dikunjungi" value={data.belumDikunjungi} />
-            <Ringkasan label="Punya prioritas" value={data.denganPrioritas} />
-            <Ringkasan label="Tanpa prioritas" value={data.tanpaPrioritas} />
-          </div>
-
-          <h3 className="mt-6 text-base font-semibold text-ink-strong">
-            Komposisi prioritas
-          </h3>
-          {kosong ? (
-            <p className="mt-2 rounded-xl border border-dashed border-control bg-surface-warm px-4 py-6 text-center text-sm text-muted">
-              Belum ada warga atau catatan kunjungan di kelurahan ini.
+          {!data ? (
+            // Kelurahan bisa muncul di kartu cakupan dari data_warga_import
+            // meski belum punya baris di data_warga, jadi tampilkan state kosong.
+            <p className="rounded-xl border border-dashed border-control bg-surface-warm px-4 py-10 text-center text-sm text-muted">
+              Belum ada Data Warga
             </p>
           ) : (
-            <div className="mt-3 flex flex-col items-center gap-6 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center">
-              <div className="shrink-0">
-                <DonutChart
-                  data={chart}
-                  size={160}
-                  thickness={14}
-                  withLabels={false}
-                  chartLabel={`${formatAngka(data.total)}`}
-                  valueFormatter={(value) => `${formatAngka(value)} warga`}
-                  tooltipDataSource="segment"
+            <>
+              <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-2">
+                <Ringkasan label="Total warga" value={data.total} />
+                <Ringkasan label="Sudah dikunjungi" value={data.dikunjungi} />
+                <Ringkasan
+                  label="Belum dikunjungi"
+                  value={data.belumDikunjungi}
+                />
+                <Ringkasan
+                  label="Punya prioritas"
+                  value={data.denganPrioritas}
+                />
+                <Ringkasan
+                  label="Tanpa prioritas"
+                  value={data.tanpaPrioritas}
                 />
               </div>
-              <ul className="w-full divide-y divide-line-2">
-                {chart.map((item) => (
-                  <li
-                    key={item.name}
-                    className="flex items-center gap-2.5 py-2 text-sm"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ background: item.color }}
-                    />
-                    <span className="min-w-0 flex-1 truncate text-ink">
-                      {item.name}
-                    </span>
-                    <span className="num font-semibold text-ink-strong">
-                      {formatAngka(item.value)}
-                    </span>
-                    <span className="text-[13px] text-muted">warga</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
 
-          <h3 className="mt-6 text-base font-semibold text-ink-strong">
-            Rincian per prioritas
-          </h3>
-          <div className="mt-3 space-y-3">
-            {data.prioritas.length === 0 ? (
-              <p className="text-sm text-muted">Belum ada prioritas aktif.</p>
-            ) : (
-              data.prioritas.map((row) => (
-                <div
-                  key={row.kode}
-                  className="rounded-xl border border-line bg-surface p-4"
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ background: colorPrioritas(row.kode) }}
-                      />
-                      <span className="text-sm font-semibold text-ink-strong">
-                        {row.nama}
-                      </span>
-                    </div>
-                    <span className="num text-sm text-muted">
-                      <strong className="text-ink-strong">{row.pct}%</strong> ·{' '}
-                      {formatAngka(row.jumlah)} warga
-                    </span>
+              <h3 className="mt-6 text-base font-semibold text-ink-strong">
+                Komposisi prioritas
+              </h3>
+              {kosong ? (
+                <p className="mt-2 rounded-xl border border-dashed border-control bg-surface-warm px-4 py-6 text-center text-sm text-muted">
+                  Belum ada warga atau catatan kunjungan di kelurahan ini.
+                </p>
+              ) : (
+                <div className="mt-3 flex flex-col items-center gap-6 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center">
+                  <div className="shrink-0">
+                    <DonutChart
+                      data={chart}
+                      size={160}
+                      thickness={14}
+                      withLabels={false}
+                      chartLabel={`${formatAngka(data.total)}`}
+                      valueFormatter={(value) => `${formatAngka(value)} warga`}
+                      tooltipDataSource="segment"
+                    />
                   </div>
-                  <ProgressBar
-                    value={row.pct}
-                    barColor={colorPrioritas(row.kode)}
-                    className="mt-2.5"
-                  />
-                  {row.warga.length === 0 ? (
-                    <p className="mt-2.5 text-[13px] text-muted">
-                      Belum ada warga dengan prioritas ini.
-                    </p>
-                  ) : (
-                    <ul className="mt-3 divide-y divide-line-2">
-                      {row.warga.map((w, i) => (
-                        <li
-                          key={`${w.ref}-${i}`}
-                          className="flex flex-wrap items-baseline justify-between gap-x-2 py-2 text-sm"
-                        >
-                          <Link
-                            to="/sasaran/$ref"
-                            params={{ ref: w.ref }}
-                            className="font-medium text-accent hover:underline"
-                          >
-                            {w.nama}
-                          </Link>
-                          <span className="num text-[13px] text-muted">
-                            {w.tanggal ? fmtDate(w.tanggal) : '—'}
-                          </span>
-                        </li>
-                      ))}
-                      {row.wargaLainnya > 0 ? (
-                        <li className="pt-2 text-[13px] text-muted">
-                          +{formatAngka(row.wargaLainnya)} warga lainnya
-                        </li>
-                      ) : null}
-                    </ul>
-                  )}
+                  <ul className="w-full divide-y divide-line-2">
+                    {chart.map((item) => (
+                      <li
+                        key={item.name}
+                        className="flex items-center gap-2.5 py-2 text-sm"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ background: item.color }}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-ink">
+                          {item.name}
+                        </span>
+                        <span className="num font-semibold text-ink-strong">
+                          {formatAngka(item.value)}
+                        </span>
+                        <span className="text-[13px] text-muted">warga</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              ))
-            )}
-          </div>
+              )}
+
+              <h3 className="mt-6 text-base font-semibold text-ink-strong">
+                Rincian per prioritas
+              </h3>
+              <div className="mt-3 space-y-3">
+                {data.prioritas.length === 0 ? (
+                  <p className="text-sm text-muted">
+                    Belum ada prioritas aktif.
+                  </p>
+                ) : (
+                  data.prioritas.map((row) => (
+                    <div
+                      key={row.kode}
+                      className="rounded-xl border border-line bg-surface p-4"
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ background: colorPrioritas(row.kode) }}
+                          />
+                          <span className="text-sm font-semibold text-ink-strong">
+                            {row.nama}
+                          </span>
+                        </div>
+                        <span className="num text-sm text-muted">
+                          <strong className="text-ink-strong">
+                            {row.pct}%
+                          </strong>{' '}
+                          · {formatAngka(row.jumlah)} warga
+                        </span>
+                      </div>
+                      <ProgressBar
+                        value={row.pct}
+                        barColor={colorPrioritas(row.kode)}
+                        className="mt-2.5"
+                      />
+                      {row.warga.length === 0 ? (
+                        <p className="mt-2.5 text-[13px] text-muted">
+                          Belum ada warga dengan prioritas ini.
+                        </p>
+                      ) : (
+                        <ul className="mt-3 divide-y divide-line-2">
+                          {row.warga.map((w, i) => (
+                            <li
+                              key={`${w.ref}-${i}`}
+                              className="flex flex-wrap items-baseline justify-between gap-x-2 py-2 text-sm"
+                            >
+                              <Link
+                                to="/sasaran/$ref"
+                                params={{ ref: w.ref }}
+                                className="font-medium text-accent hover:underline"
+                              >
+                                {w.nama}
+                              </Link>
+                              <span className="num text-[13px] text-muted">
+                                {w.tanggal ? fmtDate(w.tanggal) : '—'}
+                              </span>
+                            </li>
+                          ))}
+                          {row.wargaLainnya > 0 ? (
+                            <li className="pt-2 text-[13px] text-muted">
+                              +{formatAngka(row.wargaLainnya)} warga lainnya
+                            </li>
+                          ) : null}
+                        </ul>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
         </div>
       </section>
     </div>
