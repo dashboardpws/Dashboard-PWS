@@ -14,6 +14,7 @@ import {
   getFormAdaSubmit,
   getJumlahWargaTerdata,
   getLaporanKunjunganRumah,
+  getLaporanPrioritas,
   getRiwayatSubmit,
   listKegiatan,
 } from '@/lib/api/server-fns'
@@ -51,6 +52,7 @@ import {
 import { requireAuth } from '@/lib/auth/auth'
 import { DataSasaranSection } from '@/components/laporan/DataSasaranSection'
 import type { FilterSasaran } from '@/components/laporan/DataSasaranSection'
+import { PrioritasSection } from '@/components/laporan/PrioritasSection'
 import { RiwayatSubmitSection } from '@/components/laporan/RiwayatSubmitSection'
 import { AnggotaSubmitDetail } from '@/components/laporan/AnggotaSubmitDetail'
 import type { AnggotaRingkas } from '@/lib/laporan/anggota-submit'
@@ -61,7 +63,7 @@ import { KopTable } from '@/components/laporan/KopTable'
 import { paginate } from '@/lib/laporan/report-shared'
 import { cetakElemen } from '@/lib/laporan/cetak'
 
-type TabLaporan = 'kunjungan' | 'kegiatan' | 'riwayat' | 'sasaran'
+type TabLaporan = 'kunjungan' | 'kegiatan' | 'riwayat' | 'sasaran' | 'prioritas'
 
 interface SearchLaporan {
   period?: string
@@ -109,12 +111,14 @@ export const Route = createFileRoute('/laporan')({
       riwayatSubmit,
       formAdaSubmit,
       wargaTerdata,
+      prioritasKelurahan,
     ] = await Promise.all([
       getLaporanKunjunganRumah(),
       listKegiatan(),
       getRiwayatSubmit({ data: {} }),
       getFormAdaSubmit(),
       getJumlahWargaTerdata(),
+      getLaporanPrioritas(),
     ])
     return {
       kunjunganRumah,
@@ -122,6 +126,7 @@ export const Route = createFileRoute('/laporan')({
       riwayatSubmit,
       formAdaSubmit,
       wargaTerdata,
+      prioritasKelurahan,
     }
   },
   pendingComponent: LaporanPending,
@@ -146,6 +151,7 @@ function Laporan() {
     riwayatSubmit,
     formAdaSubmit,
     wargaTerdata,
+    prioritasKelurahan,
   } = Route.useLoaderData()
   const kegiatanRows = kegiatanRaw as unknown as KegiatanRecord[]
   const { opsi: fasilitas } = useFasilitas()
@@ -185,7 +191,9 @@ function Laporan() {
         ? 'riwayat'
         : nilai === 'sasaran'
           ? 'sasaran'
-          : 'kunjungan'
+          : nilai === 'prioritas'
+            ? 'prioritas'
+            : 'kunjungan'
   const [activeTab, setActiveTab] = useState<TabLaporan>(() =>
     tabDariSection(section),
   )
@@ -507,6 +515,14 @@ function Laporan() {
           onClick={() => pilihTab('sasaran')}
         >
           Data Sasaran
+        </Tab>
+        <Tab
+          role="tab"
+          aria-selected={activeTab === 'prioritas'}
+          active={activeTab === 'prioritas'}
+          onClick={() => pilihTab('prioritas')}
+        >
+          Prioritas
         </Tab>
       </div>
 
@@ -1034,6 +1050,15 @@ function Laporan() {
           kel={sasaranKel}
           page={sasaranPage}
           onFilterChange={ubahFilterSasaran}
+        />
+      ) : null}
+
+      {/* TAB 5: PRIORITAS */}
+      {activeTab === 'prioritas' ? (
+        <PrioritasSection
+          data={prioritasKelurahan}
+          kel={kel}
+          onKelChange={setKel}
         />
       ) : null}
     </AppShell>
