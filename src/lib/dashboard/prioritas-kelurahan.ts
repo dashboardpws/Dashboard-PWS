@@ -411,11 +411,18 @@ export function gabungPrioritasKelurahan(
 
     // Kelurahan belum punya warga terdata: tetap tampilkan struktur prioritas
     // yang ada agar UI menampilkan 0 warga secara konsisten.
-    const namaPerKode = new Map<string, string>()
+    const metaPerKode = new Map<
+      string,
+      { nama: string; aktif: boolean; terdaftar: boolean }
+    >()
     for (const item of daftar) {
       for (const baris of item.prioritas) {
-        if (!namaPerKode.has(baris.kode)) {
-          namaPerKode.set(baris.kode, baris.nama)
+        if (!metaPerKode.has(baris.kode)) {
+          metaPerKode.set(baris.kode, {
+            nama: baris.nama,
+            aktif: baris.aktif,
+            terdaftar: baris.terdaftar,
+          })
         }
       }
     }
@@ -426,9 +433,11 @@ export function gabungPrioritasKelurahan(
       belumDikunjungi: 0,
       denganPrioritas: 0,
       tanpaPrioritas: 0,
-      prioritas: [...namaPerKode.entries()].map(([kode, nama]) => ({
+      prioritas: [...metaPerKode.entries()].map(([kode, meta]) => ({
         kode,
-        nama,
+        nama: meta.nama,
+        aktif: meta.aktif,
+        terdaftar: meta.terdaftar,
         jumlah: 0,
         pct: 0,
         warga: [],
@@ -445,7 +454,13 @@ export function gabungPrioritasKelurahan(
 
   const perKode = new Map<
     string,
-    { nama: string; jumlah: number; warga: WargaPrioritasRingkas[] }
+    {
+      nama: string
+      aktif: boolean
+      terdaftar: boolean
+      jumlah: number
+      warga: WargaPrioritasRingkas[]
+    }
   >()
 
   for (const item of daftar) {
@@ -460,10 +475,14 @@ export function gabungPrioritasKelurahan(
       if (!ada) {
         perKode.set(baris.kode, {
           nama: baris.nama,
+          aktif: baris.aktif,
+          terdaftar: baris.terdaftar,
           jumlah: baris.jumlah,
           warga: [...baris.warga],
         })
       } else {
+        ada.aktif = ada.aktif || baris.aktif
+        ada.terdaftar = ada.terdaftar || baris.terdaftar
         ada.jumlah += baris.jumlah
         ada.warga.push(...baris.warga)
       }
@@ -476,6 +495,8 @@ export function gabungPrioritasKelurahan(
       return {
         kode,
         nama: agg.nama,
+        aktif: agg.aktif,
+        terdaftar: agg.terdaftar,
         jumlah: agg.jumlah,
         pct: pctOf(agg.jumlah, total),
         warga,

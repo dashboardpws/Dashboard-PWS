@@ -39,7 +39,7 @@ function IsiPrioritasKelurahan({ data }: { data: PrioritasKelurahan }) {
   const chart = useMemo(() => {
     const segmen = data.prioritas
       .filter((row) => row.aktif && row.jumlah > 0)
-      .map((row) => ({
+      .map((row, idx) => ({
         name: row.nama,
         value: row.jumlah,
         color: warnaPrioritas(row.kode, idx),
@@ -125,7 +125,7 @@ function IsiPrioritasKelurahan({ data }: { data: PrioritasKelurahan }) {
         {data.prioritas.length === 0 ? (
           <p className="text-sm text-muted">Belum ada prioritas.</p>
         ) : (
-          data.prioritas.map((row) => (
+          data.prioritas.map((row, idx) => (
             <div
               key={row.kode}
               className={cn(
@@ -144,7 +144,7 @@ function IsiPrioritasKelurahan({ data }: { data: PrioritasKelurahan }) {
                     <span
                       aria-hidden="true"
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ background: colorPrioritas(row.kode) }}
+                      style={{ background: warnaPrioritas(row.kode, idx) }}
                     />
                     <span className="text-sm font-semibold text-ink-strong">
                       {row.nama}
@@ -167,7 +167,7 @@ function IsiPrioritasKelurahan({ data }: { data: PrioritasKelurahan }) {
               <div className={cn(!row.aktif && 'opacity-50 grayscale')}>
                 <ProgressBar
                   value={row.pct}
-                  barColor={colorPrioritas(row.kode)}
+                  barColor={warnaPrioritas(row.kode, idx)}
                   className="mt-2.5"
                 />
                 {row.warga.length === 0 ? (
