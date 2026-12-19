@@ -1,7 +1,14 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { PrioritasKelurahanDrawer } from './PrioritasKelurahanDrawer'
+
+// PrioritasAktifToggle mengimpor server-fns yang menarik db.server di Node tanpa transform TanStack Start.
+vi.mock('@/lib/api/server-fns', () => ({
+  listPrioritasProgram: vi.fn(),
+  simpanPrioritasProgram: vi.fn(),
+  setPrioritasProgramAktif: vi.fn(),
+}))
 
 describe('PrioritasKelurahanDrawer', () => {
   it('tetap membuka drawer dan menampilkan pesan kosong saat data kelurahan null', () => {

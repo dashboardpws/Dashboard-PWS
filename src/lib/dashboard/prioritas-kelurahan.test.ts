@@ -136,13 +136,54 @@ describe('hitungPrioritasKelurahan', () => {
       daftar,
     )
 
-    const kode = hasil[0]!.prioritas.map((r) => r.kode)
-    expect(kode).toContain('TB')
-    expect(kode).not.toContain('LamaKosong')
-    expect(kode).toContain('LamaAda')
-    expect(
-      hasil[0]!.prioritas.find((r) => r.kode === 'Hipertensi'),
-    ).toMatchObject({ nama: 'Hipertensi', jumlah: 1 })
+    const daftarHasil = hasil[0]!.prioritas
+    // Warga dengan prioritas nonaktif tidak boleh digeser ke tanpaPrioritas.
+    expect(hasil[0]).toMatchObject({
+      denganPrioritas: 2,
+      tanpaPrioritas: 0,
+    })
+    expect(daftarHasil.find((r) => r.kode === 'TB')).toMatchObject({
+      aktif: true,
+      terdaftar: true,
+      jumlah: 0,
+    })
+    expect(daftarHasil.find((r) => r.kode === 'LamaKosong')).toMatchObject({
+      nama: 'Lama Kosong',
+      aktif: false,
+      terdaftar: true,
+      jumlah: 0,
+    })
+    expect(daftarHasil.find((r) => r.kode === 'LamaAda')).toMatchObject({
+      nama: 'Lama Ada',
+      aktif: false,
+      terdaftar: true,
+      jumlah: 1,
+    })
+    expect(daftarHasil.find((r) => r.kode === 'Hipertensi')).toMatchObject({
+      nama: 'Hipertensi',
+      aktif: false,
+      terdaftar: false,
+      jumlah: 1,
+    })
+  })
+
+  it('mempertahankan urutan prioritas master saat status aktif/nonaktif berubah', () => {
+    const a = NIK(1)
+    const aktifSemua: BarisPrioritas[] = [
+      ...master,
+      { id: 4, kode: 'Hipertensi', nama: 'Hipertensi', urutan: 4, aktif: true },
+      { id: 5, kode: 'Stunting', nama: 'Stunting', urutan: 5, aktif: true },
+    ]
+    const hipertensiNonaktif = aktifSemua.map((p) =>
+      p.kode === 'Hipertensi' ? { ...p, aktif: false } : p,
+    )
+
+    const sebelum = hitung([warga(a, 'A')], [], [], aktifSemua)[0]!.prioritas
+    const sesudah = hitung([warga(a, 'A')], [], [], hipertensiNonaktif)[0]!
+      .prioritas
+
+    expect(sesudah.map((r) => r.kode)).toEqual(sebelum.map((r) => r.kode))
+    expect(sesudah.find((r) => r.kode === 'Hipertensi')?.aktif).toBe(false)
   })
 
   it('membatasi contoh warga dan menghitung wargaLainnya', () => {

@@ -54,6 +54,9 @@ export interface WargaPrioritasRingkas {
 export interface BarisPrioritasKelurahan {
   kode: string
   nama: string
+  aktif: boolean
+  /** True bila kode terdaftar di master `prioritas_program` sehingga statusnya dapat diubah. */
+  terdaftar: boolean
   jumlah: number
   /** Persen dari total warga kelurahan. */
   pct: number
@@ -217,17 +220,29 @@ interface KelurahanAgg {
   wargaPerKode: Map<string, WargaPrioritasRingkas[]>
 }
 
-function buatBarisPrioritas(
-  kode: string,
-  nama: string,
-  daftar: WargaPrioritasRingkas[],
-  total: number,
-  batasWarga: number,
-): BarisPrioritasKelurahan {
+function buatBarisPrioritas({
+  kode,
+  nama,
+  aktif,
+  terdaftar,
+  daftar,
+  total,
+  batasWarga,
+}: {
+  kode: string
+  nama: string
+  aktif: boolean
+  terdaftar: boolean
+  daftar: WargaPrioritasRingkas[]
+  total: number
+  batasWarga: number
+}): BarisPrioritasKelurahan {
   const warga = daftar.slice(0, batasWarga)
   return {
     kode,
     nama,
+    aktif,
+    terdaftar,
     jumlah: daftar.length,
     pct: pctOf(daftar.length, total),
     warga,
@@ -309,17 +324,18 @@ export function hitungPrioritasKelurahan({
       const prioritas: BarisPrioritasKelurahan[] = []
       for (const item of urutMaster) {
         const daftar = agg.wargaPerKode.get(item.kode) ?? []
-        // Prioritas nonaktif tetap tampil kalau ada warganya: datanya nyata,
-        // menyembunyikannya justru membuat angka tidak bisa ditelusuri.
-        if (!item.aktif && daftar.length === 0) continue
+        // Prioritas nonaktif tetap dikirim meski belum ada warganya agar user
+        // sadar ada prioritas yang dinonaktifkan dan bisa menyalakannya langsung.
         prioritas.push(
-          buatBarisPrioritas(
-            item.kode,
-            item.nama,
+          buatBarisPrioritas({
+            kode: item.kode,
+            nama: item.nama,
+            aktif: item.aktif,
+            terdaftar: true,
             daftar,
-            agg.total,
+            total: agg.total,
             batasWarga,
-          ),
+          }),
         )
       }
       const kodeLain = [...agg.wargaPerKode.keys()]
@@ -327,13 +343,15 @@ export function hitungPrioritasKelurahan({
         .sort((a, b) => a.localeCompare(b, 'id-ID'))
       for (const kode of kodeLain) {
         prioritas.push(
-          buatBarisPrioritas(
+          buatBarisPrioritas({
             kode,
-            kode,
-            agg.wargaPerKode.get(kode) ?? [],
-            agg.total,
+            nama: kode,
+            aktif: false,
+            terdaftar: false,
+            daftar: agg.wargaPerKode.get(kode) ?? [],
+            total: agg.total,
             batasWarga,
-          ),
+          }),
         )
       }
 
