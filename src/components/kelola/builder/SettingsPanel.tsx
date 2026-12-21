@@ -439,7 +439,7 @@ function FieldSettings({
             className={`inline-flex h-8 w-8 items-center justify-center rounded-md border transition-colors ${
               field.aktif
                 ? 'border-accent-border bg-accent-light text-accent'
-                : 'border-line bg-surface text-muted hover:text-ink'
+                : 'border-warn-border bg-warn-soft text-amber-500 hover:bg-warn-soft/80'
             }`}
           >
             {field.aktif ? (
@@ -454,7 +454,7 @@ function FieldSettings({
       <div className="grid gap-3">
         <div>
           <label className="block text-xs font-medium text-ink-2 mb-1">
-            Pertanyaan (label)
+            Pertanyaan
           </label>
           <Input
             value={field.label}
@@ -467,7 +467,7 @@ function FieldSettings({
 
         <div>
           <label className="block text-xs font-medium text-ink-2 mb-1">
-            Kode teknis (opsional)
+            Kode Pertanyaan (opsional)
           </label>
           <Input
             value={field.nama}
@@ -648,7 +648,7 @@ function FieldSettings({
                 (hasOptions || sumberAktif ? (
                   <StatusBadge variant="done">Siap</StatusBadge>
                 ) : (
-                  <AlertTriangle className="w-3 h-3 text-warning" />
+                  <AlertTriangle className="h-3.5 w-3.5 text-danger" />
                 ))}
             </legend>
 
@@ -769,7 +769,7 @@ function FieldSettings({
                                 onClick={() =>
                                   deleteOpsi(fieldClientId, o.clientId)
                                 }
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-destructive transition-colors hover:bg-destructive/10"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-danger transition-colors hover:bg-danger-soft"
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
@@ -792,7 +792,7 @@ function FieldSettings({
             ) : isSuggest ? (
               <>
                 <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
-                  <Lightbulb className="h-3.5 w-3.5 text-warning" /> Daftar
+                  <Lightbulb className="h-3.5 w-3.5 text-amber-500" /> Daftar
                   saran
                 </div>
                 {field.opsi.length === 0 ? (
@@ -846,7 +846,7 @@ function FieldSettings({
                                 onClick={() =>
                                   deleteOpsi(fieldClientId, o.clientId)
                                 }
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-destructive transition-colors hover:bg-destructive/10"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-danger transition-colors hover:bg-danger-soft"
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
