@@ -12,7 +12,6 @@ import type {
 import { kolomGroupDefault } from '@/lib/form-builder/group-columns'
 import {
   SUMBER_CARI_WARGA,
-  SUMBER_SUGGEST,
   cariSumber,
   opsiEnum,
 } from '@/lib/service/form-builder/sumber-opsi'
@@ -38,13 +37,6 @@ function opsiKeRuntime(opsi: readonly DraftOpsi[]): OpsiRuntime[] {
 
 function opsiLokal(field: DraftField): OpsiDinamisRuntime[] | null {
   if (!field.optionSourceType) return null
-
-  if (field.optionSourceType === SUMBER_SUGGEST) {
-    return opsiKeRuntime(field.opsi).map((o) => ({
-      value: o.value,
-      label: o.label ?? o.value,
-    }))
-  }
 
   const source = cariSumber(field.optionSourceType, field.optionSourceKey)
   if (!source || source.perluServer) return null
@@ -82,10 +74,6 @@ export function fieldKeRuntime(
     ),
     sumberOpsiLabel:
       cariSumber(field.optionSourceType, field.optionSourceKey)?.label ?? null,
-    saran:
-      field.optionSourceType === SUMBER_SUGGEST
-        ? opsiKeRuntime(field.opsi).map((o) => o.label ?? o.value)
-        : [],
     cariWarga:
       field.optionSourceType === SUMBER_CARI_WARGA
         ? (cariSumber(field.optionSourceType, field.optionSourceKey)?.kolom ??

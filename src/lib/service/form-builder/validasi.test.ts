@@ -250,13 +250,6 @@ describe('validasiSumberOpsi', () => {
         optionSourceKey: 'agama',
       }),
     ).toEqual({ ok: true })
-    expect(
-      validasiSumberOpsi({
-        tipe: 'text',
-        opsi: [{ value: 'Budi' }],
-        optionSourceType: 'suggest',
-      }),
-    ).toEqual({ ok: true })
   })
 
   it.each([
@@ -306,11 +299,6 @@ describe('validasiSumberOpsi', () => {
         optionSourceType: 'enum',
         optionSourceKey: 'agama',
       },
-      'SUMBER_OPSI_TIPE_SALAH',
-    ],
-    [
-      'suggest di select',
-      { optionSourceType: 'suggest' },
       'SUMBER_OPSI_TIPE_SALAH',
     ],
     [

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   SUMBER_CARI_WARGA,
   SUMBER_OPSI,
-  SUMBER_SUGGEST,
   WARGA_KEYS,
   cariSumber,
   labelEnum,
@@ -28,13 +27,12 @@ describe('katalog SUMBER_OPSI', () => {
 })
 
 describe('cariSumber', () => {
-  it('mencocokkan type+key, fallback saat key kosong untuk data lama, dan mengabaikan key pada suggest', () => {
+  it('mencocokkan type+key dan fallback saat key kosong untuk data lama', () => {
     expect(cariSumber('enum', 'agama')?.key).toBe('agama')
     expect(cariSumber('enum', 'entah')).toBeNull()
     expect(cariSumber(null, 'agama')).toBeNull()
     expect(cariSumber('users', null)?.type).toBe('users')
     expect(cariSumber('users', '')?.type).toBe('users')
-    expect(cariSumber(SUMBER_SUGGEST, null)?.type).toBe(SUMBER_SUGGEST)
   })
 })
 
@@ -89,7 +87,6 @@ describe('tipeBolehPakaiSumber', () => {
       key: 'kelurahan',
       boleh: false,
     },
-    { tipe: 'text' as const, type: SUMBER_SUGGEST, key: 'text', boleh: true },
     {
       tipe: 'text' as const,
       type: SUMBER_CARI_WARGA,
@@ -100,12 +97,6 @@ describe('tipeBolehPakaiSumber', () => {
     { tipe: 'number' as const, type: null, key: null, boleh: true },
     { tipe: 'text' as const, type: 'enum', key: 'agama', boleh: false },
     { tipe: 'text' as const, type: 'users', key: 'petugas', boleh: false },
-    {
-      tipe: 'select' as const,
-      type: SUMBER_SUGGEST,
-      key: 'text',
-      boleh: false,
-    },
     {
       tipe: 'select' as const,
       type: SUMBER_CARI_WARGA,
