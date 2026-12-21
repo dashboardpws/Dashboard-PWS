@@ -17,6 +17,18 @@ export function normalisasiPayloadBuild(
 
   const fieldsPayload = dokumen.fields.map((f) => {
     const label = f.label.trim()
+    const groupColumns =
+      f.tipe === 'group' && f.groupColumns
+        ? f.groupColumns.map((col) => {
+            const colLabel = col.label.trim()
+            return {
+              ...col,
+              key: col.key.trim() || keCamelCase(colLabel),
+              label: colLabel,
+              options: col.options.map((o) => o.trim()).filter(Boolean),
+            }
+          })
+        : f.groupColumns
     return {
       clientId: f.clientId,
       id: f.id,
@@ -28,8 +40,11 @@ export function normalisasiPayloadBuild(
       aktif: f.aktif,
       placeholder: f.placeholder?.trim() ?? null,
       deskripsi: f.deskripsi?.trim() ?? null,
-      jumlahKolom: f.jumlahKolom,
-      groupColumns: f.groupColumns,
+      jumlahKolom:
+        f.tipe === 'group'
+          ? (groupColumns?.length ?? f.jumlahKolom)
+          : f.jumlahKolom,
+      groupColumns,
       bucket: f.bucket ?? null,
       optionSourceType: f.optionSourceType,
       optionSourceKey: f.optionSourceKey,
