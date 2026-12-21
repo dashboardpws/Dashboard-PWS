@@ -1,6 +1,6 @@
 import { isValidNik } from '@/lib/utils'
 import { MAX_FOTO, PATH_FOTO_FORM } from '@/lib/constants'
-import { cariSumber, SUMBER_CARI_WARGA, SUMBER_SUGGEST } from './sumber-opsi'
+import { cariSumber, SUMBER_CARI_WARGA } from './sumber-opsi'
 import type { GroupColumnDefinition } from '@/lib/form-builder/group-columns'
 
 export type KodeValidasi =
@@ -220,17 +220,6 @@ export function validasiSumberOpsi(params: {
       'SUMBER_OPSI_TIDAK_DIKENAL',
       `Sumber pilihan "${optionSourceType}" tidak dikenali. Pilih salah satu sumber yang tersedia di pengaturan field.`,
     )
-  }
-
-  // suggest menyimpan daftar sarannya di opsi, sehingga opsi terisi bukan konflik.
-  if (optionSourceType === SUMBER_SUGGEST) {
-    if (!source.tipeField?.includes(tipe)) {
-      return gagal(
-        'SUMBER_OPSI_TIPE_SALAH',
-        `Daftar saran hanya bisa dipakai pada field ${source.tipeField?.join(', ') ?? 'teks'}.`,
-      )
-    }
-    return lolos
   }
 
   if (optionSourceType === SUMBER_CARI_WARGA) {

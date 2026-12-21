@@ -280,10 +280,6 @@ function FieldGambar({
   )
 }
 
-export function saranDatalistId(fieldId: string): string {
-  return `saran-${fieldId}`
-}
-
 function DynamicFieldImpl({
   field,
   formId,
@@ -539,16 +535,11 @@ function DynamicFieldImpl({
         )
       }
 
-      const idDatalist = saranDatalistId(field.id)
       return (
         <FormField
           label={field.label}
           required={field.wajib}
-          hint={
-            field.saran.length > 0
-              ? `${hint ? `${hint} · ` : ''}Ada daftar saran; isi bebas.`
-              : hint
-          }
+          hint={hint}
           error={error}
           invalid={invalid}
         >
@@ -558,15 +549,7 @@ function DynamicFieldImpl({
             placeholder={placeholder}
             invalid={invalid}
             disabled={readOnly}
-            list={field.saran.length > 0 ? idDatalist : undefined}
           />
-          {field.saran.length > 0 ? (
-            <datalist id={idDatalist}>
-              {field.saran.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
-          ) : null}
         </FormField>
       )
     }

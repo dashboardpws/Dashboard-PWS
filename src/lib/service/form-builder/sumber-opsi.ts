@@ -11,7 +11,7 @@ import { TIPE_BUTUH_OPSI } from './validasi'
 import type { TipeField } from './validasi'
 
 export type KelompokSumber =
-  'Kategori warga' | 'Petugas & fasilitas' | 'Data warga' | 'Saran'
+  'Kategori warga' | 'Petugas & fasilitas' | 'Data warga'
 
 export interface SumberOpsi {
   type: string
@@ -211,22 +211,12 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     perluServer: true,
     tipeField: TIPE_DINAMIS_OPSI,
   },
-
-  {
-    type: 'suggest',
-    key: 'text',
-    label: 'Daftar saran dari admin (petugas bebas isi)',
-    kelompok: 'Saran',
-    perluServer: false,
-    tipeField: ['text'],
-  },
 ]
 
 const KELOMPOK_URUT: readonly KelompokSumber[] = [
   'Kategori warga',
   'Petugas & fasilitas',
   'Data warga',
-  'Saran',
 ]
 
 export function sumberOpsiPerKelompok(): Array<{
@@ -244,7 +234,6 @@ export function cariSumber(
   key: string | null | undefined,
 ): SumberOpsi | null {
   if (!type) return null
-  if (type === SUMBER_SUGGEST) return typeSumber(SUMBER_SUGGEST)
 
   // Data lama seperti optionSourceType: 'users' bisa tanpa key.
   if (!key) return typeSumber(type)
@@ -302,8 +291,6 @@ export function opsiEnum(
   if (!nilai) return null
   return nilai.map((v) => ({ value: v, label: labelEnum(v) }))
 }
-
-export const SUMBER_SUGGEST = 'suggest'
 
 export function tipeBolehPakaiSumber(params: {
   tipe: TipeField

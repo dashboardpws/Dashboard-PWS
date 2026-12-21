@@ -1,4 +1,3 @@
-import { SUMBER_SUGGEST } from '@/lib/service/form-builder/sumber-opsi'
 import { keCamelCase } from '@/lib/service/form-builder/validasi'
 import type {
   BuildFormVersionInput,
@@ -33,8 +32,7 @@ export function normalisasiPayloadBuild(
       groupColumns: f.groupColumns,
       bucket: f.bucket ?? null,
       optionSourceType: f.optionSourceType,
-      optionSourceKey:
-        f.optionSourceType === SUMBER_SUGGEST ? null : f.optionSourceKey,
+      optionSourceKey: f.optionSourceKey,
       opsi: f.opsi.map((o, idx) => {
         const labelOpsi = o.label.trim()
         const valueOpsi = o.value.trim() || keCamelCase(labelOpsi)
