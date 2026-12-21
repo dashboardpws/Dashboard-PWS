@@ -40,6 +40,9 @@ export type WarnaKey = (typeof WARGA_KEYS)[number]
 
 export const BATAS_NILAI_DISTINCT = 300
 
+const TIPE_ENUM_OPSI: readonly string[] = ['select', 'radio', 'checkbox']
+const TIPE_DINAMIS_OPSI: readonly string[] = ['select']
+
 export const SUMBER_OPSI: readonly SumberOpsi[] = [
   {
     type: 'enum',
@@ -47,6 +50,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Agama',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'enum',
@@ -54,6 +58,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Jenis kelamin',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'enum',
@@ -61,6 +66,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Pendidikan',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'enum',
@@ -68,6 +74,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Pekerjaan',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'enum',
@@ -75,6 +82,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Status kawin',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'enum',
@@ -82,6 +90,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Hubungan dalam keluarga',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
 
   {
@@ -90,6 +99,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Nama petugas (akun aktif)',
     kelompok: 'Petugas & fasilitas',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'faskes',
@@ -97,6 +107,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Fasilitas kesehatan',
     kelompok: 'Petugas & fasilitas',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'faskes',
@@ -104,6 +115,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Jenis fasilitas (Posyandu / Pustu)',
     kelompok: 'Petugas & fasilitas',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'wilayah',
@@ -111,6 +123,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Kelurahan (wilayah kerja)',
     kelompok: 'Petugas & fasilitas',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'wilayah',
@@ -118,6 +131,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Kecamatan (wilayah kerja)',
     kelompok: 'Petugas & fasilitas',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
 
   {
@@ -154,6 +168,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Kelurahan yang ada di data warga',
     kelompok: 'Data warga',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'warga',
@@ -161,6 +176,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Kecamatan yang ada di data warga',
     kelompok: 'Data warga',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'warga',
@@ -168,6 +184,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: `Nama warga (maks ${BATAS_NILAI_DISTINCT} nilai)`,
     kelompok: 'Data warga',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'warga',
@@ -175,6 +192,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: `Alamat warga (maks ${BATAS_NILAI_DISTINCT} nilai)`,
     kelompok: 'Data warga',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'warga',
@@ -182,6 +200,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Jenis jamban saniter (data riwayat)',
     kelompok: 'Data warga',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'warga',
@@ -189,6 +208,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Jenis sumber air terlindung (data riwayat)',
     kelompok: 'Data warga',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
 
   {
@@ -266,16 +286,9 @@ export function tipeBolehPakaiSumber(params: {
   const { tipe, type, key } = params
   if (!type) return true
 
-  if (type === SUMBER_SUGGEST)
-    return (typeSumber(SUMBER_SUGGEST)?.tipeField ?? []).includes(tipe)
+  const source = cariSumber(type, key)
+  if (!source) return false
 
-  // cari_warga wajib cocok di katalog karena key menentukan kolom target saat baris dipilih.
-  if (type === SUMBER_CARI_WARGA) {
-    const source = cariSumber(type, key)
-    if (!source) return false
-    return (source.tipeField ?? []).includes(tipe)
-  }
-
-  if (!TIPE_BUTUH_OPSI.includes(tipe)) return false
-  return cariSumber(type, key) !== null
+  if (source.tipeField) return source.tipeField.includes(tipe)
+  return TIPE_BUTUH_OPSI.includes(tipe)
 }

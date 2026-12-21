@@ -39,6 +39,29 @@ describe('cariSumber', () => {
 describe('tipeBolehPakaiSumber', () => {
   it.each([
     { tipe: 'select' as const, type: 'enum', key: 'agama', boleh: true },
+    { tipe: 'radio' as const, type: 'enum', key: 'agama', boleh: true },
+    { tipe: 'checkbox' as const, type: 'enum', key: 'agama', boleh: true },
+    { tipe: 'radio' as const, type: 'faskes', key: 'jenis', boleh: true },
+    { tipe: 'select' as const, type: 'users', key: 'petugas', boleh: true },
+    {
+      tipe: 'select' as const,
+      type: 'warga',
+      key: 'jenis_jamban_saniter',
+      boleh: true,
+    },
+    { tipe: 'radio' as const, type: 'users', key: 'petugas', boleh: false },
+    {
+      tipe: 'radio' as const,
+      type: 'warga',
+      key: 'jenis_jamban_saniter',
+      boleh: false,
+    },
+    {
+      tipe: 'checkbox' as const,
+      type: 'warga',
+      key: 'kelurahan',
+      boleh: false,
+    },
     { tipe: 'text' as const, type: SUMBER_SUGGEST, key: 'text', boleh: true },
     {
       tipe: 'text' as const,

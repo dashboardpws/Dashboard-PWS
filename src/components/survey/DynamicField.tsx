@@ -131,8 +131,21 @@ function PeringatanOpsi({ pesan }: { pesan: string }) {
   )
 }
 
-function CatatanOpsiKosong({ formId }: { formId?: number }) {
+function CatatanOpsiKosong({
+  formId,
+  sumberOpsiLabel,
+}: {
+  formId?: number
+  sumberOpsiLabel?: string | null
+}) {
   const { user } = useAuth()
+  if (sumberOpsiLabel) {
+    return (
+      <div className="rounded-[6px] border border-dashed border-line bg-surface-2 px-3 py-2 text-xs text-muted">
+        Pilihan diambil otomatis dari {sumberOpsiLabel} saat form diisi.
+      </div>
+    )
+  }
   if (!user?.isAdmin) {
     return (
       <div className="rounded-[6px] border border-dashed border-line bg-surface-2 px-3 py-2 text-xs text-muted">
@@ -631,7 +644,10 @@ function DynamicFieldImpl({
             <PeringatanOpsi pesan={pesanSumberTidakDikenali} />
           ) : null}
           {opsi.length === 0 && !field.sumberOpsiTidakDikenali ? (
-            <CatatanOpsiKosong formId={formId} />
+            <CatatanOpsiKosong
+              formId={formId}
+              sumberOpsiLabel={field.sumberOpsiLabel}
+            />
           ) : null}
           <Select
             value={teksNilai(value)}
@@ -664,7 +680,10 @@ function DynamicFieldImpl({
             <PeringatanOpsi pesan={pesanSumberTidakDikenali} />
           ) : null}
           {opsi.length === 0 && !field.sumberOpsiTidakDikenali ? (
-            <CatatanOpsiKosong formId={formId} />
+            <CatatanOpsiKosong
+              formId={formId}
+              sumberOpsiLabel={field.sumberOpsiLabel}
+            />
           ) : null}
           <div className="grid gap-1.5 max-md:grid-cols-1 sm:grid-cols-2">
             {opsi.map((o) => (
@@ -701,7 +720,10 @@ function DynamicFieldImpl({
             <PeringatanOpsi pesan={pesanSumberTidakDikenali} />
           ) : null}
           {opsi.length === 0 && !field.sumberOpsiTidakDikenali ? (
-            <CatatanOpsiKosong formId={formId} />
+            <CatatanOpsiKosong
+              formId={formId}
+              sumberOpsiLabel={field.sumberOpsiLabel}
+            />
           ) : null}
           <div className="grid gap-1.5">
             {opsi.map((o) => (
