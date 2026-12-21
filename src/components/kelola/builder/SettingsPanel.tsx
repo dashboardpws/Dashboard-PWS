@@ -19,7 +19,11 @@ import type {
   TipeFieldEditor,
   SelectedItem,
 } from './types'
-import { TIPE_FIELD_LABELS, TIPE_BUTUH_OPSI, SEMUA_TIPE_FIELD } from './types'
+import {
+  TIPE_FIELD_LABELS,
+  TIPE_FIELD_TERSEDIA,
+  TIPE_BUTUH_OPSI,
+} from './types'
 import { keCamelCase } from '@/lib/service/form-builder/validasi'
 import {
   SUMBER_SUGGEST,
@@ -385,9 +389,10 @@ function FieldSettings({
   }
   // Field bawaan seperti record_legacy (group) bisa bertipe di luar kunci.tipe; tetap ditampilkan agar select tidak kosong.
   const tipeTersedia = kunci.tipe
-    ? SEMUA_TIPE_FIELD.filter((t) => kunci.tipe!.has(t))
-    : SEMUA_TIPE_FIELD
+    ? TIPE_FIELD_TERSEDIA.filter((t) => kunci.tipe!.has(t))
+    : TIPE_FIELD_TERSEDIA
   const tipeDiKunci = kunci.tipe !== null && !kunci.tipe.has(field.tipe)
+  const tipeDiLuarDaftar = !tipeTersedia.includes(field.tipe)
   const bolehHapusField = !kunci.namaFieldTidakBolehDihapus(field.nama)
   const sumberTersedia = useMemo(
     () =>
@@ -516,7 +521,7 @@ function FieldSettings({
             }}
             disabled={tipeDiKunci}
           >
-            {tipeDiKunci ? (
+            {tipeDiLuarDaftar ? (
               <option value={field.tipe}>
                 {TIPE_FIELD_LABELS[field.tipe]}
               </option>

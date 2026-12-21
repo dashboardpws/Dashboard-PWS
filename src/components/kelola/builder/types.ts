@@ -13,6 +13,10 @@ export type TipeFieldEditor = TipeField
 
 export { SEMUA_TIPE_FIELD, TIPE_BUTUH_OPSI }
 
+// Tipe 'file' tetap dipertahankan di schema DB untuk kompatibilitas, tetapi tidak ditawarkan di builder karena belum didukung saat submit.
+export const TIPE_FIELD_TERSEDIA: readonly TipeFieldEditor[] =
+  SEMUA_TIPE_FIELD.filter((t) => t !== 'file')
+
 export const TIPE_FIELD_LABELS: Record<TipeFieldEditor, string> = {
   text: 'Teks pendek',
   textarea: 'Teks panjang',

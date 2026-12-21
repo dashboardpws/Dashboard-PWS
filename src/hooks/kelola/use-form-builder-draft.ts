@@ -1,7 +1,10 @@
 import { useCallback, useState, useMemo } from 'react'
 import { buildFormBuilder } from '@/lib/api/server-fns'
 import type { DefinisiVersi } from './use-form-builder'
-import { TIPE_FIELD_LABELS } from '@/components/kelola/builder/types'
+import {
+  TIPE_FIELD_LABELS,
+  TIPE_FIELD_TERSEDIA,
+} from '@/components/kelola/builder/types'
 import type {
   DraftFormDocument,
   DraftSection,
@@ -16,10 +19,7 @@ import type { DragEndEvent } from '@dnd-kit/react'
 import { isSortable } from '@dnd-kit/react/sortable'
 import { move } from '@dnd-kit/helpers'
 import { flattenDatar } from '@/components/kelola/builder/flat-tree'
-import {
-  SEMUA_TIPE_FIELD,
-  TIPE_BUTUH_OPSI,
-} from '@/lib/service/form-builder/validasi'
+import { TIPE_BUTUH_OPSI } from '@/lib/service/form-builder/validasi'
 import {
   SUMBER_SUGGEST,
   tipeBolehPakaiSumber,
@@ -180,7 +180,7 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
 
   const palette = useMemo<PaletteItem[]>(
     () =>
-      SEMUA_TIPE_FIELD.map((t) => ({
+      TIPE_FIELD_TERSEDIA.map((t) => ({
         tipe: t,
         label: TIPE_FIELD_LABELS[t],
         icon: t,
