@@ -267,10 +267,6 @@ export function normalkanNik(nik: string): string {
   return String(nik).replace(/\D/g, '').slice(0, 16)
 }
 
-export function normalkanPin(pin: string): string {
-  return String(pin).replace(/\D/g, '').slice(0, 16)
-}
-
 export function isValidNik(nik: string): boolean {
   return /^\d{16}$/.test(nik)
 }

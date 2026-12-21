@@ -16,7 +16,15 @@ export interface CatatanAudit {
   ip?: string | null
 }
 
-const KOLOM_SENSITIF = new Set(['nik', 'pinHash', 'token', 'value', 'payload'])
+const KOLOM_SENSITIF = new Set([
+  'nik',
+  'pinHash',
+  'passwordHash',
+  'password',
+  'token',
+  'value',
+  'payload',
+])
 
 function bersihkan(nilai: unknown): unknown {
   if (nilai === null || nilai === undefined) return null

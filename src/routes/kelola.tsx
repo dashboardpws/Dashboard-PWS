@@ -6,7 +6,7 @@ import { useUserRegistry } from '@/hooks/petugas/use-user-registry'
 import { useKunjunganRumahTemplates } from '@/hooks/kunjungan-rumah/use-kunjungan-rumah-templates'
 import { AppShell } from '@/components/layout'
 import { PageHeader, StatCard, Tab } from '@/components/ui'
-import { requireAuth } from '@/lib/auth/auth'
+import { requireAdmin } from '@/lib/auth/auth'
 import { TABS } from '@/lib/kelola/types'
 import type { KelolaTab } from '@/lib/kelola/types'
 import { FormBuilderSection } from '@/components/kelola/FormBuilderSection'
@@ -15,7 +15,7 @@ import { PrioritasSection } from '@/components/kelola/PrioritasSection'
 import { FasilitasSection } from '@/components/kelola/FasilitasSection'
 
 export const Route = createFileRoute('/kelola')({
-  beforeLoad: requireAuth,
+  beforeLoad: requireAdmin,
   component: Kelola,
 })
 
@@ -46,7 +46,9 @@ function Kelola() {
       (a, s) => a + s.fields.filter((f) => f.active).length,
       0,
     )
-  const petugasAktif = pengguna.filter((p) => p.aktif).length
+  const petugasAktif = pengguna.filter(
+    (p) => p.aktif && p.fasKesId !== null,
+  ).length
 
   return (
     <AppShell>

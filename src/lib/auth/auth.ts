@@ -1,25 +1,40 @@
-import { redirect } from '@tanstack/react-router'
+import { isRedirect, redirect } from '@tanstack/react-router'
 import { getSessionToken } from '@/lib/api/server-fns'
 
 export interface AuthUser {
-  username: string
+  id: string
+  email: string
   name: string
-  role: string
+  isAdmin: boolean
 }
 
 export interface AuthContext {
   user: AuthUser
 }
 
-async function ambilProfil(): Promise<AuthUser> {
+async function ambilProfil(fresh = false): Promise<AuthUser> {
   try {
-    const session = await getSessionToken()
+    const session = await getSessionToken({ data: { fresh } })
     return session.profile
   } catch {
-    throw redirect({ to: '/pin' })
+    throw redirect({ to: '/login' })
   }
 }
 
 export async function requireAuth(): Promise<AuthContext> {
-  return { user: await ambilProfil() }
+  return { user: await ambilProfil(false) }
+}
+
+export async function requireAdmin(): Promise<AuthContext> {
+  try {
+    // fresh: true melewati cache sesi agar promosi/pencabutan admin lewat CLI langsung berlaku.
+    const user = await ambilProfil(true)
+    if (!user.isAdmin) {
+      throw redirect({ to: '/' })
+    }
+    return { user }
+  } catch (err) {
+    if (isRedirect(err)) throw err
+    throw redirect({ to: '/login' })
+  }
 }

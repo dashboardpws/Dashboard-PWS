@@ -1,12 +1,15 @@
 export interface BarisPengguna {
   id: string
   nama: string
+  email: string | null
+  hasPassword: boolean
+  isAdmin: boolean
   phone: string | null
   aktif: boolean
-  fasKesId: number
-  fasKes: string
-  kel: string
-  kecamatan: string
+  fasKesId: number | null
+  fasKes: string | null
+  kel: string | null
+  kecamatan: string | null
 }
 
 export interface OpsiFasilitas {

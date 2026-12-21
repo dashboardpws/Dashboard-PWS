@@ -10,6 +10,7 @@ import { pastikanDatabaseUji } from '../src/lib/uji/validasi-database-uji'
 
 const NIK_DUMMY = ['9000000000000001', '9000000000000002'] as const
 
+// Kredensial login sengaja tidak di-seed agar tidak ada kata sandi hard-coded.
 const PENGGUNA_UJI = [
   {
     nama: 'Bidan Uji',

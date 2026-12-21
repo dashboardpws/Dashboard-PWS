@@ -113,25 +113,34 @@ export const prioritasProgram = pgTable.withRLS('prioritas_program', {
   updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
 
-// Daftar kader/petugas pencatat (bukan akun login; auth memakai satu PIN global di session.server.ts).
+// email, passwordHash, dan fasKesId nullable untuk baris kader lama dan akun admin murni via CLI.
 export const users = pgTable.withRLS(
   'users',
   {
     id: uuid().primaryKey().defaultRandom(),
     // RESTRICT agar hapus faskes tidak ikut menghapus referensi petugas yang dipakai audit_logs.
-    fasKesId: smallint()
-      .notNull()
-      .references(() => fasilitasKesehatan.id, {
-        onDelete: 'restrict',
-        onUpdate: 'cascade',
-      }),
+    fasKesId: smallint().references(() => fasilitasKesehatan.id, {
+      onDelete: 'restrict',
+      onUpdate: 'cascade',
+    }),
     nama: varchar({ length: 255 }).notNull(),
+    email: varchar({ length: 255 }),
+    passwordHash: text('password_hash'),
+    isAdmin: boolean('is_admin').notNull().default(false),
     phone: varchar({ length: 20 }),
     aktif: boolean().notNull().default(true),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index('users_fas_kes_id_idx').on(t.fasKesId)],
+  (t) => [
+    index('users_fas_kes_id_idx').on(t.fasKesId),
+    uniqueIndex('users_email_unique').on(t.email),
+    // Jaga agar input langsung lewat SQL tetap huruf kecil tanpa spasi pinggir.
+    check(
+      'users_email_lowercase_check',
+      sql`(email IS NULL OR email = lower(btrim(email)))`,
+    ),
+  ],
 )
 
 export const forms = pgTable.withRLS(
@@ -246,21 +255,35 @@ export const auditLogs = pgTable.withRLS(
   ],
 )
 
-export const validSession = pgTable.withRLS('valid_session', {
-  uid: uuid().primaryKey().defaultRandom(),
-  token: text().notNull().unique(),
-  expiresAt: timestamp({ withTimezone: true }).notNull(),
-})
+export const validSession = pgTable.withRLS(
+  'valid_session',
+  {
+    uid: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    token: text().notNull().unique(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('valid_session_user_id_idx').on(t.userId),
+    index('valid_session_expires_at_idx').on(t.expiresAt),
+  ],
+)
 
-// Rate limit PIN disimpan di DB karena instance serverless Vercel tidak berbagi memori.
-export const pinAttempts = pgTable.withRLS('pin_attempts', {
-  ip: varchar({ length: 64 }).primaryKey(),
-  gagalBerturut: integer('gagal_berturut').notNull().default(0),
-  terkunciSampai: timestamp('terkunci_sampai', { withTimezone: true }),
-  terakhirGagal: timestamp('terakhir_gagal', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-})
+// Disimpan di DB agar rate limit berlaku lintas instance serverless.
+export const loginAttempts = pgTable.withRLS(
+  'login_attempts',
+  {
+    kunci: varchar({ length: 64 }).primaryKey(),
+    gagalBerturut: integer('gagal_berturut').notNull().default(0),
+    terkunciSampai: timestamp('terkunci_sampai', { withTimezone: true }),
+    terakhirGagal: timestamp('terakhir_gagal', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('login_attempts_terakhir_gagal_idx').on(t.terakhirGagal)],
+)
 
 export const pushSubscriptions = pgTable.withRLS(
   'push_subscriptions',

@@ -12,7 +12,7 @@ const FASILITAS_AWAL: ReadonlyArray<{ nama: string; kelurahan: string }> = [
   { nama: 'Flamboyan', kelurahan: 'Mayangan' },
 ]
 
-/** Agus Wijaya sengaja `aktif: false` untuk mempertahankan status nonaktif data awal agar tidak ikut terhitung di rekap. */
+// Kredensial login sengaja tidak diisi di seeder agar tidak ada kata sandi bawaan di DB.
 const PENGGUNA_AWAL: ReadonlyArray<{
   nama: string
   phone: string | null

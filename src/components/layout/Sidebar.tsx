@@ -109,7 +109,7 @@ export function Sidebar({
   collapsed = false,
   onToggleCollapsed,
 }: SidebarProps) {
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   const { mulaiTour, tersedia: adaTour } = useTour()
   const navigate = useNavigate()
   const [logoutOpened, { open: openLogout, close: closeLogout }] =
@@ -158,7 +158,7 @@ export function Sidebar({
     try {
       await logout()
       closeLogout()
-      await navigate({ to: '/pin', replace: true })
+      await navigate({ to: '/login', replace: true })
     } catch (error) {
       console.error('Gagal logout:', error)
     } finally {
@@ -166,7 +166,7 @@ export function Sidebar({
     }
   }
 
-  const items = navItemsForUser()
+  const items = navItemsForUser(user)
 
   return (
     <aside
@@ -282,6 +282,22 @@ export function Sidebar({
       </nav>
 
       <div className="shrink-0 space-y-1 border-t border-line p-3">
+        {user && !collapsed ? (
+          <div className="mb-1 rounded-[6px] bg-surface-2 px-3 py-2">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-xs font-semibold text-ink-strong">
+                {user.name}
+              </span>
+              {user.isAdmin ? (
+                <span className="shrink-0 rounded bg-nav-active px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-accent-ink)]">
+                  Admin
+                </span>
+              ) : null}
+            </div>
+            <div className="truncate text-[11px] text-muted">{user.email}</div>
+          </div>
+        ) : null}
+
         {adaTour ? (
           <button
             type="button"
@@ -340,7 +356,8 @@ export function Sidebar({
         }}
       >
         <Text size="sm" c="var(--color-muted)">
-          Anda perlu memasukkan PIN lagi saat membuka aplikasi kembali.
+          Anda perlu masuk kembali dengan email dan kata sandi saat membuka
+          aplikasi lagi.
         </Text>
 
         <Group justify="flex-end" mt="lg">

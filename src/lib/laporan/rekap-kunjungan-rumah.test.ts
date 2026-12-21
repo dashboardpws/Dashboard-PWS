@@ -104,7 +104,6 @@ const staff = (nama: string, kel: string, posy: string): Staff => ({
   nama,
   kel,
   posy,
-  hp: '',
   on: true,
 })
 

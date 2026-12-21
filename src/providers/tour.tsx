@@ -63,7 +63,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!user || pathname === '/pin') {
+    if (!user || pathname === '/login') {
       setAktif(false)
     }
   }, [user, pathname])
@@ -77,7 +77,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   }, [aktif, pathname])
 
   useEffect(() => {
-    if (!user || pathname === '/pin') return
+    if (!user || pathname === '/login') return
     if (!tersedia) return
     if (sudahMengikutiTour(pathname)) return
 

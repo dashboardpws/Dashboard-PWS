@@ -19,6 +19,7 @@ import type { FieldRuntime } from '@/lib/server/survey/form-runtime.server'
 import type { SasaranSuggestion } from '@/lib/kunjungan-rumah/sasaran/warga-row'
 import { cn } from '@/lib/utils'
 import { daftarTeks, teksNilai } from '@/lib/survey/format-jawaban'
+import { useAuth } from '@/providers/auth'
 
 export function fieldAnchorId(fieldId: string): string {
   return `field-${fieldId}`
@@ -131,6 +132,15 @@ function PeringatanOpsi({ pesan }: { pesan: string }) {
 }
 
 function CatatanOpsiKosong({ formId }: { formId?: number }) {
+  const { user } = useAuth()
+  if (!user?.isAdmin) {
+    return (
+      <div className="rounded-[6px] border border-dashed border-line bg-surface-2 px-3 py-2 text-xs text-muted">
+        Belum ada pilihan tersedia. Hubungi admin untuk menambahkan opsi.
+      </div>
+    )
+  }
+
   return (
     <div className="rounded-[6px] border border-dashed border-line bg-surface-2 px-3 py-2 text-xs text-muted">
       {formId ? (

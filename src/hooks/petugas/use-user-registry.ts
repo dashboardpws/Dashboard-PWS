@@ -10,6 +10,8 @@ import type { BarisPengguna, OpsiFasilitas } from '@/lib/petugas/user-registry'
 
 export interface DraftPengguna {
   nama: string
+  email: string
+  password?: string
   fasKesId: number | null
   phone: string
   on: boolean

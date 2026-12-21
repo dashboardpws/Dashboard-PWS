@@ -2,10 +2,10 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { AppShell } from '@/components/layout'
 import { FormBuilderSection } from '@/components/kelola/FormBuilderSection'
 import { DetailHeader } from '@/components/shared'
-import { requireAuth } from '@/lib/auth/auth'
+import { requireAdmin } from '@/lib/auth/auth'
 
 export const Route = createFileRoute('/kelola_/form-builder/$formId')({
-  beforeLoad: requireAuth,
+  beforeLoad: requireAdmin,
   component: FormBuilderPage,
 })
 

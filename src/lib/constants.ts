@@ -40,12 +40,6 @@ export const STORAGE_KEYS = {
 export const SESSION_IDLE_MS = 60 * 60 * 1000 // sliding; diperpanjang saat sisa waktu mendekati habis
 export const SESSION_TTL_MS = 12 * 60 * 60 * 1000 // plafon absolut untuk exp JWT dan umur cookie
 
-export const SESSION_PROFILE = {
-  username: 'admin',
-  name: 'A. Jubaidi',
-  role: 'Admin',
-} as const
-
 export const PAGE_SIZE = 10
 
 export const MAX_FOTO = 6
