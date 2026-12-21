@@ -1,9 +1,9 @@
 import { createMiddleware, createServerFn } from '@tanstack/react-start'
 import { getCookie } from '@tanstack/react-start/server'
-import type { HasilPin } from '@/lib/auth/pin-attempt'
+import type { HasilLogin } from '@/lib/auth/login-policy'
 import {
   destroySession,
-  isValidPin,
+  loginWithEmailPassword,
   touchSession,
 } from '@/lib/auth/session.server'
 import {
@@ -115,30 +115,32 @@ import {
   simpanFasilitas as saveFasilitas,
 } from '@/lib/server/faskes/fasilitas.server'
 
-/* ALUR LOGIN
-1. cek sessionToken pake beforeLoad di /laporan (form)
-2. sessionToken di crosscheck ke validSessions di DB
-3. kalo gk ada kredensial redirect ke pin
-4. pin valid redirect ke /laporan
-5. update expireTime sessionToken kalo akses /laporan
-*/
-
-// ganti method GET → POST — expect: login tak bisa dipicu lewat link/GET
-export const pinLogin = createServerFn({ method: 'POST' })
-  .validator((data: { pin: string }) => data)
-  .handler(async ({ data }): Promise<HasilPin> => {
-    // Selalu menolak: bentuk hasil hanya membedakan "terkunci" dari
-    // "PIN salah" supaya halaman login bisa memberi tahu sisa waktu.
-    return await isValidPin(data.pin)
+export const emailLogin = createServerFn({ method: 'POST' })
+  .validator((data: { email: string; password: string }) => {
+    const raw = data as unknown
+    if (
+      !raw ||
+      typeof raw !== 'object' ||
+      typeof (raw as { email?: unknown }).email !== 'string' ||
+      typeof (raw as { password?: unknown }).password !== 'string'
+    ) {
+      throw new Error('Input login tidak valid.')
+    }
+    return data
+  })
+  .handler(async ({ data }): Promise<HasilLogin> => {
+    return await loginWithEmailPassword(data.email, data.password)
   })
 
-export const getSessionToken = createServerFn({ method: 'GET' }).handler(
-  async () => {
+export const getSessionToken = createServerFn({ method: 'GET' })
+  .validator((data?: { fresh?: boolean }) => ({
+    fresh: Boolean(data?.fresh),
+  }))
+  .handler(async ({ data }) => {
     const sessionToken = getCookie('session')
-    if (!sessionToken) throw new Error('Unauthorized') // gak pernah login
-    return await touchSession(sessionToken)
-  },
-)
+    if (!sessionToken) throw new Error('Unauthorized')
+    return await touchSession(sessionToken, { bypassCache: data.fresh })
+  })
 
 export const logoutSession = createServerFn({ method: 'POST' }).handler(
   async () => {
@@ -147,12 +149,22 @@ export const logoutSession = createServerFn({ method: 'POST' }).handler(
   },
 )
 
-//   crosscheck sessionToken ke valid_session ? beres; token bajakan/ kedaluwarsa ditolak.
 export const authSessionToken = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
     const sessionToken = getCookie('session')
     if (!sessionToken) throw new Error('Unauthorized')
     const session = await touchSession(sessionToken)
+    return next({ context: { sessionToken, profile: session.profile } })
+  },
+)
+
+// bypassCache agar pencabutan hak admin lewat CLI langsung ditolak.
+export const authAdminSession = createMiddleware({ type: 'function' }).server(
+  async ({ next }) => {
+    const sessionToken = getCookie('session')
+    if (!sessionToken) throw new Error('Unauthorized')
+    const session = await touchSession(sessionToken, { bypassCache: true })
+    if (!session.profile.isAdmin) throw new Error('Forbidden')
     return next({ context: { sessionToken, profile: session.profile } })
   },
 )
@@ -636,16 +648,8 @@ export const saveKegiatan = createServerFn({ method: 'POST' })
   .validator((data: { record: Record<string, unknown> }) => data)
   .handler(async ({ data }) => await simpanKegiatan(data.record))
 
-// ---- registry kader (pengganti master admin /kelola) ----
-// Penulisan hanya bisa dari /kelola, yang route-nya dilindungi `requireAuth`.
-//
-// CATATAN: di sistem ini tidak ada penjaga akses berbasis peran sama sekali.
-// Satu PIN global, satu profil sesi konstan, jadi siapa pun yang punya sesi
-// valid sudah setara dengan admin (lihat catatan di `src/lib/auth/auth.ts`).
-// Yang divalidasi di sini murni data: fasilitas yang dipilih harus benar-benar
-// ada, dan kader yang dipilih harus aktif.
 export const listUserRegistry = createServerFn({ method: 'GET' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .handler(async () => await listPengguna())
 
 export const listFasKesOpsi = createServerFn({ method: 'GET' })
@@ -653,26 +657,32 @@ export const listFasKesOpsi = createServerFn({ method: 'GET' })
   .handler(async () => await listFasKes())
 
 export const saveUserRegistry = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
-  .validator((data: { namaLama: string | null; row: unknown }) => data)
-  .handler(async ({ data }) => await simpanPengguna(data.namaLama, data.row))
+  .middleware([authAdminSession])
+  .validator((data: { id: string | null; row: unknown }) => data)
+  .handler(
+    async ({ data, context }) =>
+      await simpanPengguna(data.id, data.row, {
+        actorId: context.profile.id,
+        currentSessionToken: context.sessionToken,
+      }),
+  )
 
 export const setUserRegistryAktif = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
-  .validator((data: { nama: string; aktif: boolean }) => data)
-  .handler(async ({ data }) => {
-    await setPenggunaAktif(data.nama, data.aktif)
+  .middleware([authAdminSession])
+  .validator((data: { id: string; aktif: boolean }) => data)
+  .handler(async ({ data, context }) => {
+    await setPenggunaAktif(data.id, data.aktif, context.profile.id)
   })
 
 export const listPrioritasProgram = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
   .handler(async () => await queryPrioritas())
 export const simpanPrioritasProgram = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: { kode?: string; nama: string }) => data)
   .handler(async ({ data }) => await savePrioritas(data))
 export const setPrioritasProgramAktif = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: { kode: string; aktif: boolean }) => data)
   .handler(async ({ data }) => await togglePrioritas(data.kode, data.aktif))
 export const listFasilitasKelola = createServerFn({ method: 'GET' })
@@ -682,7 +692,7 @@ export const listWilayahKerjaOpsi = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
   .handler(async () => await queryWilayah())
 export const simpanFasilitas = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator(
     (data: {
       id?: number
@@ -694,7 +704,7 @@ export const simpanFasilitas = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => await saveFasilitas(data))
 export const hapusFasilitas = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: { id: number }) => data)
   .handler(async ({ data }) => await deleteFasilitas(data.id))
 
@@ -710,30 +720,17 @@ export const listKaderUntukRekap = createServerFn({ method: 'GET' })
   .validator((data: { fasKesId?: number | null }) => data)
   .handler(async ({ data }) => await listKaderAktif(data.fasKesId ?? null))
 
-// ---- form builder (tab /kelola) ----
-// Lapisan server function untuk editor form. Semua bentuk datanya milik modul
-// form-builder, validator di sini hanya meneruskan supaya tidak ada bentuk kedua
-// yang bisa berbeda dari yang dipakai validasi backend.
-//
-// `actorId` selalu null: login aplikasi memakai satu PIN global dan tidak ada
-// pemetaan session -> `users.id` (lihat catatan autentikasi di
-// src/lib/server/petugas/user-registry.server.ts), jadi petugas tidak bisa disimpulkan dari
-// sesi. Audit tetap terekam karena `audit_logs.userId` nullable.
-//
-// `KesalahanValidasi` sengaja dibiarkan terlempar apa adanya supaya petugas
-// melihat `pesan` yang sudah ditulis modul form-builder, bukan pesan generik.
-
 export const listFormBuilder = createServerFn({ method: 'GET' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .handler(async () => await listFormBaru())
 
 export const ambilEditorForm = createServerFn({ method: 'GET' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: { formVersionId: string }) => data)
   .handler(async ({ data }) => await ambilDefinisiVersi(data.formVersionId))
 
 export const daftarVersiBuilder = createServerFn({ method: 'GET' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: { formId: number }) => data)
   .handler(async ({ data }) => await daftarVersiForm(data.formId))
 
@@ -743,21 +740,21 @@ export const daftarVersiBuilder = createServerFn({ method: 'GET' })
  *  Enum `form_field_type` tidak dibaca langsung: mengimpornya menarik drizzle
  *  pg-core ke bundle klien. */
 export const daftarJenisField = createServerFn({ method: 'GET' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .handler(async () => ({
     semua: [...SEMUA_TIPE_FIELD],
     butuhOpsi: [...TIPE_BUTUH_OPSI],
   }))
 
 export const buatFormBuilder = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: { nama: string; deskripsi?: string }) => data)
   .handler(
-    async ({ data }) =>
+    async ({ data, context }) =>
       await buatFormBaru({
         nama: data.nama,
         deskripsi: data.deskripsi,
-        actorId: null,
+        actorId: context.profile.id,
       }),
   )
 
@@ -765,7 +762,7 @@ export const buatFormBuilder = createServerFn({ method: 'POST' })
  *  `dariVersiId` hanya dipakai service untuk memastikan versi asal benar milik
  *  form ini; tidak diisi berarti pemanggil memang meminta versi berikutnya. */
 export const buatDraftBuilder = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: { formId: number; dariVersiId?: string }) => data)
   .handler(
     async ({ data }) =>
@@ -773,11 +770,13 @@ export const buatDraftBuilder = createServerFn({ method: 'POST' })
   )
 
 export const terbitkanVersiBuilder = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: { formVersionId: string }) => data)
   .handler(
-    async ({ data }) =>
-      await terbitkanVersiForm(data.formVersionId, { actorId: null }),
+    async ({ data, context }) =>
+      await terbitkanVersiForm(data.formVersionId, {
+        actorId: context.profile.id,
+      }),
   )
 
 /**
@@ -786,7 +785,7 @@ export const terbitkanVersiBuilder = createServerFn({ method: 'POST' })
  * kedaluwarsa di antara dialog dibuka dan tombol ditekan.
  */
 export const ringkasanHapusDraftBuilder = createServerFn({ method: 'GET' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: { formVersionId: string }) => data)
   .handler(
     async ({ data }) => await ringkasanHapusDraftVersiForm(data.formVersionId),
@@ -800,11 +799,13 @@ export const ringkasanHapusDraftBuilder = createServerFn({ method: 'GET' })
  * validator supaya aturan itu tidak bercabang.
  */
 export const hapusDraftBuilder = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: { formVersionId: string }) => data)
   .handler(
-    async ({ data }) =>
-      await hapusDraftVersiForm(data.formVersionId, { actorId: null }),
+    async ({ data, context }) =>
+      await hapusDraftVersiForm(data.formVersionId, {
+        actorId: context.profile.id,
+      }),
   )
 
 /**
@@ -815,7 +816,7 @@ export const hapusDraftBuilder = createServerFn({ method: 'POST' })
  * dari klien bisa saja kedaluwarsa di antara dialog dibuka dan tombol ditekan.
  */
 export const ringkasanHapusFormBuilder = createServerFn({ method: 'GET' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: { formId: number }) => data)
   .handler(async ({ data }) => await ringkasanHapusForm(data.formId))
 
@@ -825,7 +826,7 @@ export const ringkasanHapusFormBuilder = createServerFn({ method: 'GET' })
  * pesan yang menyebutkan berapa banyak data yang akan hilang.
  */
 export const hapusFormBuilder = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator(
     (data: {
       formId: number
@@ -834,20 +835,21 @@ export const hapusFormBuilder = createServerFn({ method: 'POST' })
     }) => data,
   )
   .handler(
-    async ({ data }) =>
+    async ({ data, context }) =>
       await hapusForm({
         formId: data.formId,
         hapusPermanent: data.hapusPermanent,
         konfirmasiNama: data.konfirmasiNama ?? null,
-        actorId: null,
+        actorId: context.profile.id,
       }),
   )
 
 export const buildFormBuilder = createServerFn({ method: 'POST' })
-  .middleware([authSessionToken])
+  .middleware([authAdminSession])
   .validator((data: BuildFormVersionInput) => data)
-  .handler(async ({ data }): Promise<BuildFormVersionResult> => {
-    return await buildFormVersion(data)
+  .handler(async ({ data, context }): Promise<BuildFormVersionResult> => {
+    // Timpa actorId dari sisi server agar klien tidak bisa memalsukan jejak audit.
+    return await buildFormVersion({ ...data, actorId: context.profile.id })
   })
 
 // ---- runtime form generik (isi form dari definisi yang tayang) ----
@@ -863,10 +865,6 @@ export const buildFormBuilder = createServerFn({ method: 'POST' })
 // Semua yang tampil dan semua yang divalidasi berasal dari database, diambil
 // lewat id atau status, supaya form baru yang dibuat admin langsung bisa diisi
 // tanpa perubahan kode.
-//
-// `actorId` selalu null, sama seperti section builder di atas: login memakai satu
-// PIN global dan tidak ada pemetaan session -> `users.id`. Pencatat yang sebenarnya
-// ada di `surveys.petugasId`, jadi isian tetap punya pelaku.
 //
 // `KesalahanValidasi` dibiarkan terlempar apa adanya supaya petugas melihat
 // `pesan` yang sudah ditulis modul form-builder — termasuk daftar field wajib yang kosong
@@ -892,5 +890,6 @@ export const simpanFormulir = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: Omit<SimpanFormulirInput, 'actorId'>) => data)
   .handler(
-    async ({ data }) => await simpanFormulirRuntime({ ...data, actorId: null }),
+    async ({ data, context }) =>
+      await simpanFormulirRuntime({ ...data, actorId: context.profile.id }),
   )

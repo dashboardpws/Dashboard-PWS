@@ -75,10 +75,10 @@ export function TourProvider({ children }: { children: ReactNode }) {
     tandaiTourSelesai(halamanTour.current)
   }, [])
 
-  // Tur hanya untuk sesi yang valid. Logout atau redirect ke /pin harus
+  // Tur hanya untuk sesi yang valid. Logout atau redirect ke /login harus
   // menutup overlay, bukan meninggalkannya menutupi halaman login.
   useEffect(() => {
-    if (!user || pathname === '/pin') {
+    if (!user || pathname === '/login') {
       setAktif(false)
     }
   }, [user, pathname])
@@ -97,7 +97,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   // Auto-start sekali per halaman per perangkat. Hanya setelah sesi valid dan
   // hanya kalau timer selesai saat user masih di halaman yang sama.
   useEffect(() => {
-    if (!user || pathname === '/pin') return
+    if (!user || pathname === '/login') return
     if (!tersedia) return
     if (sudahMengikutiTour(pathname)) return
 

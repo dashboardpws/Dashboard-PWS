@@ -1,8 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { bottomNavItemsForUser } from '@/lib/nav/nav'
+import { useAuth } from '@/providers/auth'
 
 export function BottomNav() {
-  const items = bottomNavItemsForUser()
+  const { user } = useAuth()
+  const items = bottomNavItemsForUser(user)
 
   return (
     <nav

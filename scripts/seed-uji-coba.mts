@@ -2,8 +2,8 @@
  * Seed data uji coba yang persisten.
  *
  * Isi database uji dengan akun petugas sintetis dan dua warga dummy supaya alur
- * utama bisa dicoba lewat UI tanpa memakai data nyata. Tidak membuat akun login:
- * login tetap memakai satu PIN global dari environment.
+ * utama bisa dicoba lewat UI tanpa memakai data nyata. Jalankan
+ * `pnpm make-admin <email> --create` setelahnya jika butuh akun login admin.
  *
  * PENGAMAN DATABASE
  * -----------------
@@ -30,9 +30,7 @@ import { pastikanDatabaseUji } from '../src/lib/uji/database-uji'
 
 const NIK_DUMMY = ['9000000000000001', '9000000000000002'] as const
 
-// Tidak ada akun 'Admin Uji' lagi. Tabel `users` sekarang murni daftar kader:
-// kolom `role` sudah dihapus dari skema, jadi tidak ada cara menandai seseorang
-// sebagai admin di sini — dan memang tidak perlu, karena semua sesi valid setara.
+// Kredensial login sengaja tidak di-seed agar tidak ada kata sandi hard-coded.
 const PENGGUNA_UJI = [
   {
     nama: 'Bidan Uji',

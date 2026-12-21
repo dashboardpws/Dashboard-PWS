@@ -400,11 +400,6 @@ async function muatDefinisiRuntime(
     opsiPerField.set(field.id, field.opsi)
   }
 
-  // Opsi dinamis di-resolve sekali per pasangan sumber yang berbeda, bukan sekali
-  // per field. `fasKesId` sengaja tidak diisi: sesi tidak pernah tahu
-  // `users.id` pemohon (login satu PIN global, lihat
-  // src/lib/server/petugas/user-registry.server.ts), jadi daftar petugas yang sah tetap
-  // dijaga `pastikanPetugasValid()` saat penyimpanan.
   const cacheOpsiDinamis = new Map<
     string,
     { opsi: OpsiDinamisRuntime[]; tidakDikenali: boolean; label: string | null }
@@ -531,11 +526,6 @@ export interface SimpanFormulirInput {
   /** `YYYY-MM-DD`. */
   tanggal: string
   jawaban: readonly JawabanFormulir[]
-  /**
-   * Selalu null: login aplikasi memakai satu PIN global tanpa pemetaan ke
-   * `users.id` (lihat catatan autentikasi di src/lib/server/petugas/user-registry.server.ts).
-   * Fieldnya tetap ada supaya bentuknya sama dengan service Form Builder.
-   */
   actorId?: string | null
 }
 

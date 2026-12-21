@@ -23,7 +23,6 @@ pnpm dev
 | -------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------- |
 | `DATABASE_URL`                                           | ya             | Koneksi Postgres. Server-only.                                               |
 | `SECRET_KEY`                                             | ya             | Base64, dipakai `jose` untuk menandatangani session JWT. Server-only.        |
-| `PIN`                                                    | ya             | PIN login global. Server-only.                                               |
 | `CRON_SECRET`                                            | ya di produksi | Bearer untuk `/cron/notifikasi`. Tanpa nilai ini endpoint selalu 401.        |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | tidak          | Kunci Web Push. Buat dengan `npx web-push generate-vapid-keys`. Server-only. |
 | `VITE_VAPID_PUBLIC_KEY`                                  | tidak          | Salinan publik `VAPID_PUBLIC_KEY`, ikut ter-bundle ke browser.               |
@@ -41,19 +40,19 @@ sama tidak mengirim push dua kali (lihat tabel `cron_notifikasi_terkirim`).
 
 ## Route
 
-| Route                  | Halaman                                                    |
-| ---------------------- | ---------------------------------------------------------- |
-| `/pin`                 | Login PIN. Redirect ke `/` kalau sesi sudah ada.           |
-| `/`                    | Dashboard: statistik dan tren kegiatan.                    |
-| `/sasaran`             | Daftar warga sasaran, dengan filter dan ekspor CSV.        |
-| `/sasaran/$ref`        | Detail sasaran per ref publik (bukan NIK).                 |
-| `/kunjungan-rumah`     | Formulir kunjungan rumah baru.                             |
-| `/kunjungan-rumah/$id` | Buka/ubah kunjungan rumah yang tersimpan.                  |
-| `/kegiatan`            | Wizard kegiatan Posyandu.                                  |
-| `/laporan`             | Laporan: kunjungan rumah, kegiatan, rekap, riwayat submit. |
-| `/kelola`              | Admin: Form Builder dan daftar petugas.                    |
-| `/form`                | Daftar form.                                               |
-| `/isi/$formVersionId`  | Isi form hasil Form Builder.                               |
+| Route                  | Halaman                                                           |
+| ---------------------- | ----------------------------------------------------------------- |
+| `/login`               | Login email dan kata sandi. Redirect ke `/` kalau sesi sudah ada. |
+| `/`                    | Dashboard: statistik dan tren kegiatan.                           |
+| `/sasaran`             | Daftar warga sasaran, dengan filter dan ekspor CSV.               |
+| `/sasaran/$ref`        | Detail sasaran per ref publik (bukan NIK).                        |
+| `/kunjungan-rumah`     | Formulir kunjungan rumah baru.                                    |
+| `/kunjungan-rumah/$id` | Buka/ubah kunjungan rumah yang tersimpan.                         |
+| `/kegiatan`            | Wizard kegiatan Posyandu.                                         |
+| `/laporan`             | Laporan: kunjungan rumah, kegiatan, rekap, riwayat submit.        |
+| `/kelola`              | Khusus admin: Form Builder, akun kader, prioritas, faskes.        |
+| `/form`                | Daftar form.                                                      |
+| `/isi/$formVersionId`  | Isi form hasil Form Builder.                                      |
 
 | Fitur             | Komponen                      | Logika dan server                                                                                                             |
 | ----------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -69,12 +68,28 @@ Setiap fitur dipecah per lapisan di `src/`: `components/<fitur>/`, `hooks/<fitur
 
 Struktur lengkap setiap folder dan file yang harus diubah per tugas ada di [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Database
+## Database dan migrasi akun
+
+Untuk migrasi skema (terutama saat beralih dari PIN global ke akun per-pengguna), jalankan `pnpm db:migrate`, **bukan** `pnpm db:push`, agar pembersihan sesi lama di file migrasi ikut tereksekusi:
 
 ```bash
-pnpm db:push
-pnpm db:sql
+pnpm db:migrate
 pnpm db:seed
+pnpm make-admin admin@puskesmas.id --create --nama "Admin Puskesmas"
+```
+
+Urutan cutover produksi dari login PIN lama:
+
+1. Jalankan `pnpm db:migrate` (menambah kolom akun, membuang `pin_attempts`, dan mengosongkan `valid_session` lama).
+2. Deploy versi aplikasi baru (variabel `PIN` di `.env` sudah tidak dipakai).
+3. Buat akun admin pertama lewat `pnpm make-admin <email> --create --nama "<Nama>"` (kata sandi diminta tersembunyi di terminal agar tidak masuk riwayat shell).
+4. Masuk lewat `/login`, buka `/kelola` tab Kader, lalu atur email dan kata sandi untuk akun kader.
+
+Untuk promosi atau pencabutan admin setelahnya:
+
+```bash
+pnpm make-admin user@puskesmas.id
+pnpm make-admin user@puskesmas.id --revoke
 ```
 
 ## Dokumentasi teknis

@@ -9,23 +9,30 @@ import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { AdminModal } from './AdminModal'
+import {
+  isValidEmail,
+  normalkanEmail,
+  validasiPasswordBaru,
+} from '@/lib/auth/login-policy'
 import type { BarisPengguna, OpsiFasilitas } from '@/lib/petugas/user-registry'
 import type { DraftPengguna } from '@/hooks/petugas/use-user-registry'
 
 interface Props {
   pengguna: BarisPengguna[]
   fasilitas: OpsiFasilitas[]
-  /** `namaLama` = nama lama (null kalau kader baru). */
-  save: (namaLama: string | null, draft: DraftPengguna) => Promise<void>
-  setAktif: (nama: string, aktif: boolean) => Promise<void>
+  save: (id: string | null, draft: DraftPengguna) => Promise<void>
+  setAktif: (id: string, aktif: boolean) => Promise<void>
 }
 
 interface FormDlg {
   title: string
-  /** Nama lama kalau sedang mengubah, supaya server tahu baris mana. */
-  lama: string | null
+  id: string | null
+  isAdmin: boolean
+  hasPassword: boolean
   form: {
     nama: string
+    email: string
+    password: string
     fasKesId: string
     phone: string
     on: boolean
@@ -33,38 +40,27 @@ interface FormDlg {
   errs: Record<string, string>
 }
 
-/**
- * Tab "Kader" di /kelola.
- *
- * Menulis ke tabel `users`, yang isinya murni daftar kader: satu baris = satu
- * orang yang boleh dipilih sebagai petugas pencatat di Form Kunjungan Rumah dan
- * Form Kegiatan, dan sebagai daftar kader di Rekap.
- *
- * Tidak ada kolom hak akses di sini. Kolom `users.role` sudah dihapus dari
- * skema karena tidak pernah membatasi apa pun — semua sesi valid setara. Field
- * username juga tidak pernah ada: login memakai satu PIN global dari
- * environment, jadi username per-akun tidak pernah dipakai untuk masuk.
- */
 export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
   const toast = useToast()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('all')
   const [filterFasilitas, setFilterFasilitas] = useState('all')
   const [dlg, setDlg] = useState<FormDlg | null>(null)
+  const [saving, setSaving] = useState(false)
 
-  const terfilter = useMemo(
-    () =>
-      pengguna.filter(
-        (p) =>
-          (filter === 'all' || (filter === 'on' ? p.aktif : !p.aktif)) &&
-          (filterFasilitas === 'all' ||
-            String(p.fasKesId) === filterFasilitas) &&
-          (!q ||
-            p.nama.toLowerCase().includes(q.toLowerCase()) ||
-            p.fasKes.toLowerCase().includes(q.toLowerCase())),
-      ),
-    [pengguna, filter, filterFasilitas, q],
-  )
+  const terfilter = useMemo(() => {
+    const query = q.trim().toLowerCase()
+    return pengguna.filter(
+      (p) =>
+        (filter === 'all' || (filter === 'on' ? p.aktif : !p.aktif)) &&
+        (filterFasilitas === 'all' ||
+          String(p.fasKesId ?? '') === filterFasilitas) &&
+        (!query ||
+          p.nama.toLowerCase().includes(query) ||
+          (p.email ?? '').toLowerCase().includes(query) ||
+          (p.fasKes ?? '').toLowerCase().includes(query)),
+    )
+  }, [pengguna, filter, filterFasilitas, q])
 
   const setForm = (key: keyof FormDlg['form'], value: string) =>
     setDlg((d) =>
@@ -80,11 +76,19 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
   const bukaDlg = (edit?: BarisPengguna) => {
     const defaultFas = fasilitas[0] ? String(fasilitas[0].id) : ''
     setDlg({
-      title: edit ? 'Ubah kader' : 'Tambah kader',
-      lama: edit?.nama ?? null,
+      title: edit ? 'Ubah akun' : 'Tambah kader',
+      id: edit?.id ?? null,
+      isAdmin: edit?.isAdmin ?? false,
+      hasPassword: edit?.hasPassword ?? false,
       form: {
         nama: edit?.nama ?? '',
-        fasKesId: edit ? String(edit.fasKesId) : defaultFas,
+        email: edit?.email ?? '',
+        password: '',
+        fasKesId: edit
+          ? edit.fasKesId !== null
+            ? String(edit.fasKesId)
+            : ''
+          : defaultFas,
         phone: edit?.phone ?? '',
         on: edit?.aktif ?? true,
       },
@@ -93,41 +97,61 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
   }
 
   const simpanDlg = () => {
-    if (!dlg) return
+    if (!dlg || saving) return
     const nama = dlg.form.nama.trim()
-    const fasKesId = Number(dlg.form.fasKesId)
+    const email = normalkanEmail(dlg.form.email)
+    const password = dlg.form.password
+    const fasKesIdRaw = dlg.form.fasKesId.trim()
+    const fasKesId = fasKesIdRaw ? Number(fasKesIdRaw) : null
+
+    const errs: Record<string, string> = {}
 
     if (!nama) {
-      setDlg((d) =>
-        d ? { ...d, errs: { ...d.errs, nama: 'Wajib isi nama.' } } : d,
-      )
-      return
+      errs.nama = 'Wajib isi nama.'
     }
-    if (!dlg.form.fasKesId || !Number.isInteger(fasKesId)) {
-      setDlg((d) =>
-        d
-          ? {
-              ...d,
-              errs: { ...d.errs, fasKesId: 'Wajib pilih fasilitas kesehatan.' },
-            }
-          : d,
-      )
+
+    if (!email) {
+      errs.email = 'Wajib isi email.'
+    } else if (!isValidEmail(email)) {
+      errs.email = 'Format email tidak valid.'
+    }
+
+    const butuhPassword = !dlg.id || !dlg.hasPassword
+    if (butuhPassword && !password) {
+      errs.password = 'Kata sandi wajib diisi.'
+    } else if (password.length > 0) {
+      const errPw = validasiPasswordBaru(password)
+      if (errPw) errs.password = errPw
+    }
+
+    if (fasKesIdRaw && (fasKesId === null || !Number.isInteger(fasKesId))) {
+      errs.fasKesId = 'Fasilitas kesehatan tidak valid.'
+    } else if (!fasKesIdRaw && !dlg.isAdmin) {
+      errs.fasKesId = 'Wajib pilih fasilitas kesehatan.'
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setDlg((d) => (d ? { ...d, errs } : d))
       return
     }
 
-    void save(dlg.lama, {
+    setSaving(true)
+    void save(dlg.id, {
       nama,
+      email,
+      password: password || undefined,
       fasKesId,
       phone: dlg.form.phone.trim(),
       on: dlg.form.on,
     })
       .then(() => {
-        toast('Kader tersimpan.')
+        toast('Akun tersimpan.')
         setDlg(null)
       })
       .catch((e: unknown) =>
-        toast(e instanceof Error ? e.message : 'Gagal menyimpan kader.'),
+        toast(e instanceof Error ? e.message : 'Gagal menyimpan akun.'),
       )
+      .finally(() => setSaving(false))
   }
 
   const toggle = (p: BarisPengguna) => {
@@ -135,21 +159,21 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
     if (
       !next &&
       !window.confirm(
-        `Nonaktifkan "${p.nama}"? Kader ini tidak akan muncul lagi sebagai pilihan petugas, tapi riwayat pencatatan tetap ada.`,
+        `Nonaktifkan "${p.nama}"? Akun ini tidak bisa masuk lagi dan tidak muncul sebagai pilihan petugas, tapi riwayat pencatatan tetap ada.`,
       )
     )
       return
-    void setAktif(p.nama, next)
+    void setAktif(p.id, next)
       .then(() => toast(`${p.nama} ${next ? 'diaktifkan' : 'dinonaktifkan'}.`))
       .catch((e: unknown) =>
-        toast(e instanceof Error ? e.message : 'Gagal mengubah status kader.'),
+        toast(e instanceof Error ? e.message : 'Gagal mengubah status akun.'),
       )
   }
 
   return (
     <>
       <SectionCard
-        title="Daftar Kader"
+        title="Daftar Akun & Kader"
         actions={
           <Button size="sm" variant="primary" onClick={() => bukaDlg()}>
             + Tambah kader
@@ -160,14 +184,14 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Cari nama atau fasilitas…"
-            aria-label="Cari kader"
-            className="max-w-56 max-md:max-w-none"
+            placeholder="Cari nama, email, atau fasilitas…"
+            aria-label="Cari akun"
+            className="max-w-60 max-md:max-w-none"
           />
           <Select
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            aria-label="Filter status kader"
+            aria-label="Filter status akun"
             className="max-w-44 max-md:max-w-none"
           >
             <option value="all">Semua status</option>
@@ -188,13 +212,14 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
             ))}
           </Select>
           <span className="num ml-auto text-sm font-medium text-muted max-md:ml-0">
-            {terfilter.length} dari {pengguna.length} kader
+            {terfilter.length} dari {pengguna.length} akun
           </span>
         </Toolbar>
 
         <DataTable
           columns={[
             { key: 'nama', label: 'Nama' },
+            { key: 'email', label: 'Email' },
             { key: 'wilayah', label: 'Wilayah tugas' },
             { key: 'fasilitas', label: 'Fasilitas' },
             { key: 'kontak', label: 'Kontak' },
@@ -202,14 +227,28 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
             { key: 'aksi', label: '' },
           ]}
           rows={terfilter}
-          emptyMessage="Tidak ada kader cocok."
+          emptyMessage="Tidak ada akun cocok."
           renderRow={(p) => (
             <Tr key={p.id}>
               <Td className="truncate">
-                <div className="font-semibold text-ink">{p.nama}</div>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-semibold text-ink">{p.nama}</span>
+                  {p.isAdmin ? (
+                    <span className="shrink-0 rounded bg-nav-active px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-accent-ink)]">
+                      Admin
+                    </span>
+                  ) : null}
+                </div>
               </Td>
-              <Td>Kel. {p.kel}</Td>
-              <Td>{p.fasKes}</Td>
+              <Td className="truncate">
+                {p.email ? (
+                  <span className="text-ink">{p.email}</span>
+                ) : (
+                  <span className="text-muted">Belum diatur</span>
+                )}
+              </Td>
+              <Td>{p.kel ? `Kel. ${p.kel}` : '—'}</Td>
+              <Td>{p.fasKes ?? '—'}</Td>
               <Td className="whitespace-nowrap">{p.phone ?? '—'}</Td>
               <Td>
                 <StatusBadge
@@ -231,9 +270,20 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
             <MobileRow key={p.id}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-semibold text-ink">{p.nama}</div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-semibold text-ink">{p.nama}</span>
+                    {p.isAdmin ? (
+                      <span className="shrink-0 rounded bg-nav-active px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-accent-ink)]">
+                        Admin
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="truncate text-xs text-muted">
+                    {p.email ?? 'Email belum diatur'}
+                  </div>
                   <div className="text-xs text-muted">
-                    Kel. {p.kel} · {p.fasKes}
+                    {p.kel ? `Kel. ${p.kel}` : 'Tanpa wilayah'} ·{' '}
+                    {p.fasKes ?? 'Tanpa fasilitas'}
                   </div>
                 </div>
                 <StatusBadge
@@ -260,6 +310,7 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
           title={dlg.title}
           onClose={() => setDlg(null)}
           onSave={simpanDlg}
+          saving={saving}
         >
           <FormField
             label="Nama lengkap"
@@ -276,8 +327,49 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
           </FormField>
 
           <FormField
-            label="Fasilitas kesehatan"
+            label="Email"
             required
+            error={dlg.errs.email}
+            invalid={!!dlg.errs.email}
+          >
+            <Input
+              type="email"
+              value={dlg.form.email}
+              onChange={(e) => setForm('email', e.target.value)}
+              invalid={!!dlg.errs.email}
+              placeholder="cth. warsini@puskesmas.id"
+              autoComplete="off"
+            />
+          </FormField>
+
+          <FormField
+            label="Kata sandi"
+            required={!dlg.id || !dlg.hasPassword}
+            hint={
+              dlg.id && dlg.hasPassword
+                ? 'Minimal 8 karakter. Kosongkan jika tidak ingin mengubah kata sandi.'
+                : 'Minimal 8 karakter.'
+            }
+            error={dlg.errs.password}
+            invalid={!!dlg.errs.password}
+          >
+            <Input
+              type="password"
+              value={dlg.form.password}
+              onChange={(e) => setForm('password', e.target.value)}
+              invalid={!!dlg.errs.password}
+              placeholder={
+                dlg.id && dlg.hasPassword
+                  ? 'Kosongkan untuk mempertahankan'
+                  : 'Minimal 8 karakter'
+              }
+              autoComplete="new-password"
+            />
+          </FormField>
+
+          <FormField
+            label="Fasilitas kesehatan"
+            required={!dlg.isAdmin}
             error={dlg.errs.fasKesId}
             invalid={!!dlg.errs.fasKesId}
           >
@@ -286,7 +378,9 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
               onChange={(e) => setForm('fasKesId', e.target.value)}
               invalid={!!dlg.errs.fasKesId}
             >
-              {fasilitas.length === 0 ? (
+              {dlg.isAdmin ? (
+                <option value="">Tanpa fasilitas (Admin saja)</option>
+              ) : fasilitas.length === 0 ? (
                 <option value="">Belum ada fasilitas</option>
               ) : null}
               {fasilitas.map((f) => (

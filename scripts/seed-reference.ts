@@ -8,10 +8,10 @@
  *
  * MENGAPA DATA INI ADA DI SEEDER
  * ------------------------------
- * `users.fasKesId` NOT NULL, jadi tidak ada akun petugas yang bisa dibuat
- * sebelum `fasilitas_kesehatan` terisi. Keduanya kosong setelah database di-reset,
- * dan tanpa isinya dropdown petugas di Form Kunjungan Rumah / Form Kegiatan,
- * form Staff di /kelola, dan daftar kader di Rekap semuanya kosong.
+ * Setiap kader pencatat terikat ke satu fasilitas di `fasilitas_kesehatan`.
+ * Keduanya kosong setelah database di-reset, dan tanpa isinya dropdown petugas
+ * di Form Kunjungan Rumah / Form Kegiatan, tab Kader di /kelola, dan daftar
+ * kader di Rekap semuanya kosong.
  *
  * SEMUA ANGKA DI BAWAH DARI DATA NYATA, BUKAN TEBAKAN
  * ---------------------------------------------------
@@ -62,19 +62,7 @@ const FASILITAS_AWAL: ReadonlyArray<{ nama: string; kelurahan: string }> = [
   { nama: 'Flamboyan', kelurahan: 'Mayangan' },
 ]
 
-/**
- * Kader yang dibuat ulang dari baris `admin_staff` pra-reset.
- *
- * `username` lama DIBUANG: tidak ada kolomnya di `users`, dan login memakai PIN
- * global, jadi username tidak pernah dipakai untuk masuk. `peran` lama juga
- * dibuang: kolom `users.role` sudah dihapus dari skema karena tidak pernah
- * membatasi apa pun, dan tabel `users` sekarang murni daftar kader. Baris yang
- * dulu berperan admin (dr. Ayu Rahmawati) ikut dibuang — dia mengelola aplikasi,
- * bukan mencatat kunjungan, jadi tidak punya tempat di registry kader.
- *
- * `aktif` mengikuti kolom "on" lama. Agus Wijaya sengaja `aktif: false` karena
- * sudah nonaktif sebelum reset, jadi rekap lama juga tidak menghitungnya.
- */
+// Kredensial login sengaja tidak diisi di seeder agar tidak ada kata sandi bawaan di DB.
 const PENGGUNA_AWAL: ReadonlyArray<{
   nama: string
   phone: string | null

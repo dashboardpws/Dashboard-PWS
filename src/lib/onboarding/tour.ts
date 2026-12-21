@@ -72,7 +72,7 @@ export const TOUR_HALAMAN: Partial<Record<RuteTour, readonly LangkahTour[]>> = {
       },
       position: { desktop: 'right', mobile: 'top' },
       title: 'Menu utama',
-      body: 'Semua fitur ada di menu ini. Di HP, menu lengkap termasuk Kelola ada di tombol menu (tiga garis) di kiri atas.',
+      body: 'Semua fitur ada di menu ini. Di HP, menu lengkap ada di tombol menu (tiga garis) di kiri atas.',
     },
   ],
   '/kunjungan-rumah': [

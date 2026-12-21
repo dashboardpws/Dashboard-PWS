@@ -13,6 +13,7 @@ import {
   Settings,
 } from '@mui/icons-material'
 import type { SvgIconProps } from '@mui/material/SvgIcon'
+import type { AuthUser } from '@/lib/auth/auth'
 
 export interface NavItem {
   label: string
@@ -23,6 +24,7 @@ export interface NavItem {
   IconFilled?: React.ComponentType<SvgIconProps>
   children?: NavItem[]
   isDropdownTrigger?: boolean
+  adminOnly?: boolean
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -63,21 +65,20 @@ export const NAV_ITEMS: NavItem[] = [
     to: '/kelola',
     Icon: SettingsOutlined,
     IconFilled: Settings,
+    adminOnly: true,
   },
 ] as const
 
-/**
- * Semua pengguna melihat menu yang sama.
- */
-export function navItemsForUser(): NavItem[] {
-  return NAV_ITEMS
+export function navItemsForUser(user?: AuthUser | null): NavItem[] {
+  const isAdmin = Boolean(user?.isAdmin)
+  return NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin)
 }
 
-export function bottomNavItemsForUser(): NavItem[] {
+export function bottomNavItemsForUser(user?: AuthUser | null): NavItem[] {
   // Notifikasi sudah punya lonceng di header atas HP, jadi slot nav bawah
   // dipakai untuk kedua form utama kader (Kunjungan Rumah & Kegiatan).
-  return navItemsForUser()
-    .filter((item) => item.to !== '/notifikasi' && item.label !== 'Kelola')
+  return navItemsForUser(user)
+    .filter((item) => item.to !== '/notifikasi' && !item.adminOnly)
     .slice(0, 5)
     .map((item) => ({ ...item, children: undefined }))
 }

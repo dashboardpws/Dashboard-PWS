@@ -132,44 +132,34 @@ export const prioritasProgram = pgTable.withRLS('prioritas_program', {
   updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
 
-/**
- * Daftar kader — bukan tabel akun.
- *
- * Dulunya tabel ini punya kolom `role` (enum 'admin'/'kader') dan `pinHash`.
- * Keduanya dihapus: login memakai satu PIN global dari environment
- * (`isValidPin` di `src/lib/auth/session.server.ts`), jadi tidak ada hash per-akun yang
- * perlu diverifikasi, dan `role` tidak pernah membatasi apa pun — semua sesi
- * valid setara (lihat `src/lib/auth/auth.ts`). Yang tersisa adalah data referensi:
- * siapa saja yang boleh dipilih sebagai petugas pencatat.
- *
- * `pinHash` dihapus, bukan dibiarkan terisi penanda. Kolom itu tidak pernah
- * dibaca, dan kolom yang terlihat seperti kredensial tapi tidak pernah dipakai
- * hanya menimbulkan pertanyaan "ini kredensial atau bukan" bagi siapa pun yang
- * nanti membaca basis data.
- */
+// email, passwordHash, dan fasKesId nullable untuk baris kader lama dan akun admin murni via CLI.
 export const users = pgTable.withRLS(
   'users',
   {
     id: uuid().primaryKey().defaultRandom(),
     // RESTRICT, bukan CASCADE: menghapus fasilitas tidak boleh ikut menghapus akun
-    // petugas. Akun petugas adalah audit trail (lihat audit_logs.userId), jadi harus
-    // bertahan walau fasilitasnya dihapus.
-    fasKesId: smallint()
-      .notNull()
-      .references(() => fasilitasKesehatan.id, {
-        onDelete: 'restrict',
-        onUpdate: 'cascade',
-      }),
+    // petugas karena dipakai sebagai jejak audit.
+    fasKesId: smallint().references(() => fasilitasKesehatan.id, {
+      onDelete: 'restrict',
+      onUpdate: 'cascade',
+    }),
     nama: varchar({ length: 255 }).notNull(),
+    email: varchar({ length: 255 }),
+    passwordHash: text('password_hash'),
+    isAdmin: boolean('is_admin').notNull().default(false),
     phone: varchar({ length: 20 }),
     aktif: boolean().notNull().default(true),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    // Login selalu menyaring lewat fasKesId untuk membatasi petugas ke fasilitas
-    // nya sendiri. Index ini sudah ada di database, cuma belum dicatat di sini.
     index('users_fas_kes_id_idx').on(t.fasKesId),
+    uniqueIndex('users_email_unique').on(t.email),
+    // Jaga agar input langsung lewat SQL tetap huruf kecil tanpa spasi pinggir.
+    check(
+      'users_email_lowercase_check',
+      sql`(email IS NULL OR email = lower(btrim(email)))`,
+    ),
   ],
 )
 
@@ -315,33 +305,35 @@ export const auditLogs = pgTable.withRLS(
   ],
 )
 
-export const validSession = pgTable.withRLS('valid_session', {
-  uid: uuid().primaryKey().defaultRandom(),
-  token: text().notNull().unique(),
-  expiresAt: timestamp({ withTimezone: true }).notNull(),
-})
+export const validSession = pgTable.withRLS(
+  'valid_session',
+  {
+    uid: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    token: text().notNull().unique(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('valid_session_user_id_idx').on(t.userId),
+    index('valid_session_expires_at_idx').on(t.expiresAt),
+  ],
+)
 
-/**
- * Penghitung kegagalan login per alamat IP.
- *
- * Satu-satunya gerbang aplikasi adalah satu PIN global (lihat `isValidPin`),
- * jadi ini yang menjaga PIN itu tidak bisa ditebak. Tanpa tabel ini, rate limit
- * hanya bisa hidup di memory proses — di Vercel tiap instance punya memory
- * sendiri dan restart saat cold start, jadi penghitungnya bisa direset dengan
- * mengirim request ke instance berbeda. Disimpan di DB karena satu-satunya
- * tempat yang benar-benar shared antar-instance.
- *
- * `ip` adalah kunci: tidak ada tabel user karena tidak ada user per-akun.
- * Baris dihapus setelah tidak ada lock (lihat `bersihkanKedaluwarsa`).
- */
-export const pinAttempts = pgTable.withRLS('pin_attempts', {
-  ip: varchar({ length: 64 }).primaryKey(),
-  gagalBerturut: integer('gagal_berturut').notNull().default(0),
-  terkunciSampai: timestamp('terkunci_sampai', { withTimezone: true }),
-  terakhirGagal: timestamp('terakhir_gagal', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-})
+// Disimpan di DB agar rate limit berlaku lintas instance serverless.
+export const loginAttempts = pgTable.withRLS(
+  'login_attempts',
+  {
+    kunci: varchar({ length: 64 }).primaryKey(),
+    gagalBerturut: integer('gagal_berturut').notNull().default(0),
+    terkunciSampai: timestamp('terkunci_sampai', { withTimezone: true }),
+    terakhirGagal: timestamp('terakhir_gagal', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('login_attempts_terakhir_gagal_idx').on(t.terakhirGagal)],
+)
 
 export const pushSubscriptions = pgTable.withRLS(
   'push_subscriptions',

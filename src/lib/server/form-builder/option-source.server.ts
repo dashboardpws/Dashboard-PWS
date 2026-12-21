@@ -184,11 +184,6 @@ function opsiSuggest(
  * `form_field_options`; hasilnya kosong dan pemanggil harus pakai baris
  * `form_field_options`, bukan hasil fungsi ini.
  *
- * `fasKesId` membatasi pilihan ke satu fasilitas. null berarti semua fasilitas,
- * dan itu dipakai ketika pemanggil tidak tahu fasilitas mana yang relevan —
- * misalnya sesi login masih memakai PIN global sehingga tidak ada `users.id`
- * yang diketahui (lihat `useKaderAktif`).
- *
  * `fieldId` dibutuhkan hanya oleh sumber `suggest`, karena sarannya menempel di
  * field itu sendiri.
  */

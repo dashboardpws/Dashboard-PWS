@@ -18,8 +18,8 @@
  * diisi — tapi keduanya dirender sebagai baris meta di luar daftar section, bukan
  * sebagai section. Alasannya: section di layar ini harus sama persis dengan yang
  * disusun admin di Form Builder, dan admin tidak bisa menyunting section sistem.
- * Petugas tidak bisa diambil dari sesi login karena sesinya satu PIN global
- * (lihat `SESSION_PROFILE` di src/lib/constants.ts).
+ * Petugas pencatat tetap dipilih manual karena satu perangkat/akun kadang
+ * menginputkan catatan milik kader lain di lapangan.
  */
 import { useCallback } from 'react'
 import { AppShell } from '@/components/layout'

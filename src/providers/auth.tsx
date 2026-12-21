@@ -33,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const ctxUser = useMatches({
     select: (matches) => {
       // Context diwarisi ke bawah, jadi match terakhir (route yang sedang dibuka)
-      // sudah membawa `user` dari `beforeLoad` leluhurnya. `/pin` tidak memanggil
+      // sudah membawa `user` dari `beforeLoad` leluhurnya. `/login` tidak memanggil
       // `requireAuth`, jadi tidak ada `user` di sana.
       for (let i = matches.length - 1; i >= 0; i -= 1) {
         const user = (matches[i]!.context as { user?: AuthUser }).user
@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   //
   // Penandanya harus DIRESET begitu context berubah, kalau tidak user yang login
   // lagi di sesi berikutnya tetap tampil sebagai `null`: `AuthProvider` lived di
-  // shell router dan tidak remount saat pindah `/pin` ke halaman terlindungi.
+  // shell router dan tidak remount saat pindah `/login` ke halaman terlindungi.
   // Reset-nya lewat `useEffect` (bukan `useState` langsung) karena `ctxUser` masih
   // objek yang sama pada render pertama setelah logout.
   const [sudahKeluar, setSudahKeluar] = useState(false)

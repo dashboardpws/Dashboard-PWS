@@ -7,6 +7,7 @@ import { listFormulir } from '@/lib/api/server-fns'
 import type { BarisFormulirTerisi } from '@/lib/server/survey/form-runtime.server'
 import { KODE_FORM_BAWAAN } from '@/lib/constants'
 import { requireAuth } from '@/lib/auth/auth'
+import { useAuth } from '@/providers/auth'
 
 function opsiSearch(search: Record<string, unknown>): { jenis: string } {
   return { jenis: typeof search.jenis === 'string' ? search.jenis : '' }
@@ -24,6 +25,7 @@ function jumlah(nilai: number): number {
 }
 
 function DaftarFormulir() {
+  const { user } = useAuth()
   const {
     data: rows,
     loading,
@@ -61,7 +63,11 @@ function DaftarFormulir() {
 
         {!loading && filteredRows.length === 0 ? (
           <EmptyState title="Belum ada formulir yang tersedia.">
-            <p>Terbitkan formulir terlebih dahulu di menu Kelola.</p>
+            <p>
+              {user?.isAdmin
+                ? 'Terbitkan formulir terlebih dahulu di menu Kelola.'
+                : 'Hubungi admin untuk menerbitkan formulir.'}
+            </p>
           </EmptyState>
         ) : null}
 
