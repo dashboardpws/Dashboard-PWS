@@ -19,7 +19,10 @@ import type { DragEndEvent } from '@dnd-kit/react'
 import { isSortable } from '@dnd-kit/react/sortable'
 import { move } from '@dnd-kit/helpers'
 import { flattenDatar } from '@/components/kelola/builder/flat-tree'
-import { TIPE_BUTUH_OPSI } from '@/lib/service/form-builder/validasi'
+import {
+  TIPE_BUTUH_OPSI,
+  keCamelCase,
+} from '@/lib/service/form-builder/validasi'
 import { tipeBolehPakaiSumber } from '@/lib/service/form-builder/sumber-opsi'
 import {
   cariTemplate,
@@ -27,7 +30,22 @@ import {
 } from '@/lib/service/form-builder/template-field'
 import type { PresetField } from '@/lib/service/form-builder/template-field'
 import { useToast } from '@/providers/toast'
-import { kolomGroupDefault } from '@/lib/form-builder/group-columns'
+import {
+  bolehDiDalamGroup,
+  buatKeyKolomUnik,
+  buatKolomDariPalette,
+  buatKolomDariTemplate,
+  hapusKolomGroup,
+  kolomGroupDefault,
+  snapKolomKeGroup,
+  terapkanPresetBaris,
+  ubahSpanKolomGroup,
+} from '@/lib/form-builder/group-columns'
+import type {
+  GroupColumnDefinition,
+  GroupColumnSpan,
+  SnapTargetGroup,
+} from '@/lib/form-builder/group-columns'
 import { normalisasiPayloadBuild } from '@/components/kelola/builder/payload-build'
 import { cariSectionTargetUntukPalette } from '@/components/kelola/builder/drag-target'
 import {
@@ -62,7 +80,8 @@ function createDefaultField(
     aktif: true,
     placeholder: null,
     deskripsi: null,
-    jumlahKolom: tipe === 'group' ? 2 : null,
+    jumlahKolom: tipe === 'group' ? 0 : null,
+    groupColumns: tipe === 'group' ? [] : undefined,
     bucket: null,
     optionSourceType: preset?.optionSourceType ?? null,
     optionSourceKey: preset?.optionSourceKey ?? null,
@@ -162,6 +181,27 @@ interface UseFormBuilderDraftReturn {
     patch: Partial<DraftOpsi>,
   ) => void
   deleteOpsi: (fieldClientId: string, opsiClientId: string) => void
+  addGroupColumn: (
+    fieldClientId: string,
+    column: GroupColumnDefinition,
+    snap?: SnapTargetGroup,
+  ) => void
+  updateGroupColumn: (
+    fieldClientId: string,
+    columnKey: string,
+    patch: Partial<GroupColumnDefinition>,
+  ) => void
+  deleteGroupColumn: (fieldClientId: string, columnKey: string) => void
+  resizeGroupColumn: (
+    fieldClientId: string,
+    columnKey: string,
+    span: GroupColumnSpan,
+  ) => void
+  applyGroupRowPreset: (
+    fieldClientId: string,
+    rowIndex: number,
+    spans: readonly GroupColumnSpan[],
+  ) => void
   handleDragEnd: (event: DragEndEvent) => void
   buildForm: (
     overrideVersionId?: string,
@@ -279,7 +319,10 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
         ),
       }))
       setSelectedItem((prev) =>
-        prev?.type === 'field' && prev.clientId === clientId ? null : prev,
+        (prev?.type === 'field' && prev.clientId === clientId) ||
+        (prev?.type === 'group-column' && prev.fieldClientId === clientId)
+          ? null
+          : prev,
       )
     },
     [updateDocument],
@@ -409,6 +452,148 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
     [updateDocument],
   )
 
+  const addGroupColumn = useCallback(
+    (
+      fieldClientId: string,
+      column: GroupColumnDefinition,
+      snap?: SnapTargetGroup,
+    ) => {
+      updateDocument((doc) => ({
+        ...doc,
+        fields: doc.fields.map((f) => {
+          if (f.clientId !== fieldClientId || f.tipe !== 'group') return f
+          const current = f.groupColumns ?? []
+          const target: SnapTargetGroup =
+            snap ??
+            (current.length === 0
+              ? { posisi: 'kosong' }
+              : {
+                  posisi: 'bawah',
+                  rowIndex: Math.max(0, ...current.map((c) => c.row ?? 0)),
+                })
+          const nextCols = snapKolomKeGroup(current, column, target)
+          return {
+            ...f,
+            groupColumns: nextCols,
+            jumlahKolom: nextCols.length,
+          }
+        }),
+      }))
+      setSelectedItem({
+        type: 'group-column',
+        fieldClientId,
+        columnKey: column.key,
+      })
+    },
+    [updateDocument],
+  )
+
+  const updateGroupColumn = useCallback(
+    (
+      fieldClientId: string,
+      columnKey: string,
+      patch: Partial<GroupColumnDefinition>,
+    ) => {
+      updateDocument((doc) => ({
+        ...doc,
+        fields: doc.fields.map((f) => {
+          if (f.clientId !== fieldClientId || f.tipe !== 'group') return f
+          const nextCols = (f.groupColumns ?? []).map((col) =>
+            col.key === columnKey ? { ...col, ...patch } : col,
+          )
+          return {
+            ...f,
+            groupColumns: nextCols,
+            jumlahKolom: nextCols.length,
+          }
+        }),
+      }))
+      if (patch.key && patch.key !== columnKey) {
+        setSelectedItem((prev) =>
+          prev?.type === 'group-column' &&
+          prev.fieldClientId === fieldClientId &&
+          prev.columnKey === columnKey
+            ? { type: 'group-column', fieldClientId, columnKey: patch.key! }
+            : prev,
+        )
+      }
+    },
+    [updateDocument],
+  )
+
+  const deleteGroupColumn = useCallback(
+    (fieldClientId: string, columnKey: string) => {
+      updateDocument((doc) => ({
+        ...doc,
+        fields: doc.fields.map((f) => {
+          if (f.clientId !== fieldClientId || f.tipe !== 'group') return f
+          const nextCols = hapusKolomGroup(f.groupColumns ?? [], columnKey)
+          return {
+            ...f,
+            groupColumns: nextCols,
+            jumlahKolom: nextCols.length,
+          }
+        }),
+      }))
+      setSelectedItem((prev) =>
+        prev?.type === 'group-column' &&
+        prev.fieldClientId === fieldClientId &&
+        prev.columnKey === columnKey
+          ? { type: 'field', clientId: fieldClientId }
+          : prev,
+      )
+    },
+    [updateDocument],
+  )
+
+  const resizeGroupColumn = useCallback(
+    (fieldClientId: string, columnKey: string, span: GroupColumnSpan) => {
+      updateDocument((doc) => ({
+        ...doc,
+        fields: doc.fields.map((f) => {
+          if (f.clientId !== fieldClientId || f.tipe !== 'group') return f
+          const nextCols = ubahSpanKolomGroup(
+            f.groupColumns ?? [],
+            columnKey,
+            span,
+          )
+          return {
+            ...f,
+            groupColumns: nextCols,
+            jumlahKolom: nextCols.length,
+          }
+        }),
+      }))
+    },
+    [updateDocument],
+  )
+
+  const applyGroupRowPreset = useCallback(
+    (
+      fieldClientId: string,
+      rowIndex: number,
+      spans: readonly GroupColumnSpan[],
+    ) => {
+      updateDocument((doc) => ({
+        ...doc,
+        fields: doc.fields.map((f) => {
+          if (f.clientId !== fieldClientId || f.tipe !== 'group') return f
+          const nextCols = terapkanPresetBaris(
+            f.groupColumns ?? [],
+            rowIndex,
+            spans,
+          )
+          return {
+            ...f,
+            groupColumns: nextCols,
+            jumlahKolom: nextCols.length,
+          }
+        }),
+      }))
+    },
+    [updateDocument],
+  )
+
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       if (event.canceled || !document) return
@@ -420,8 +605,199 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
         kind?: string
         clientId?: string
         fieldType?: TipeFieldEditor
+        fieldClientId?: string
+        columnKey?: string
       }
-      const targetData = target.data as { kind?: string; clientId?: string }
+      const targetData = target.data as {
+        kind?: string
+        clientId?: string
+        fieldClientId?: string
+        snap?: SnapTargetGroup
+      }
+
+      if (
+        targetData.kind === 'group-snap' &&
+        targetData.fieldClientId &&
+        targetData.snap
+      ) {
+        const groupField = document.fields.find(
+          (f) => f.clientId === targetData.fieldClientId && f.tipe === 'group',
+        )
+        if (!groupField) return
+
+        const existing = groupField.groupColumns ?? []
+        const existingKeys = new Set(existing.map((c) => c.key))
+
+        if (
+          sourceData.kind === 'palette' &&
+          sourceData.fieldType &&
+          bolehDiDalamGroup(sourceData.fieldType)
+        ) {
+          const baru = buatKolomDariPalette(sourceData.fieldType, existingKeys)
+          addGroupColumn(groupField.clientId, baru, targetData.snap)
+          return
+        }
+
+        if (sourceData.kind === 'template') {
+          const template = cariTemplate(sourceId)
+          if (!template) return
+          const baru = buatKolomDariTemplate(template, existingKeys)
+          if (!baru) return
+          addGroupColumn(groupField.clientId, baru, targetData.snap)
+          return
+        }
+
+        if (
+          sourceData.kind === 'group-column' &&
+          sourceData.fieldClientId &&
+          sourceData.columnKey
+        ) {
+          if (sourceData.fieldClientId === groupField.clientId) {
+            const sumber = existing.find((c) => c.key === sourceData.columnKey)
+            if (!sumber) return
+            const nextCols = snapKolomKeGroup(existing, sumber, targetData.snap)
+            updateField(groupField.clientId, {
+              groupColumns: nextCols,
+              jumlahKolom: nextCols.length,
+            })
+            setSelectedItem({
+              type: 'group-column',
+              fieldClientId: groupField.clientId,
+              columnKey: sumber.key,
+            })
+            return
+          }
+
+          const sourceGroup = document.fields.find(
+            (f) =>
+              f.clientId === sourceData.fieldClientId && f.tipe === 'group',
+          )
+          const sumber = sourceGroup?.groupColumns?.find(
+            (c) => c.key === sourceData.columnKey,
+          )
+          if (!sourceGroup || !sumber) return
+
+          const keyBaru = buatKeyKolomUnik(sumber.key, existingKeys)
+          const pindah = { ...sumber, key: keyBaru }
+          const sisaAsal = hapusKolomGroup(
+            sourceGroup.groupColumns ?? [],
+            sumber.key,
+          )
+          const nextTujuan = snapKolomKeGroup(existing, pindah, targetData.snap)
+          updateDocument((doc) => ({
+            ...doc,
+            fields: doc.fields.map((f) => {
+              if (f.clientId === sourceGroup.clientId) {
+                return {
+                  ...f,
+                  groupColumns: sisaAsal,
+                  jumlahKolom: sisaAsal.length,
+                }
+              }
+              if (f.clientId === groupField.clientId) {
+                return {
+                  ...f,
+                  groupColumns: nextTujuan,
+                  jumlahKolom: nextTujuan.length,
+                }
+              }
+              return f
+            }),
+          }))
+          setSelectedItem({
+            type: 'group-column',
+            fieldClientId: groupField.clientId,
+            columnKey: pindah.key,
+          })
+          return
+        }
+
+        if (
+          sourceData.kind === 'field' &&
+          sourceData.clientId &&
+          sourceData.clientId !== groupField.clientId
+        ) {
+          const sourceField = document.fields.find(
+            (f) => f.clientId === sourceData.clientId,
+          )
+          if (!sourceField || !bolehDiDalamGroup(sourceField.tipe)) return
+          const keyBaru = buatKeyKolomUnik(
+            sourceField.nama || sourceField.label || sourceField.tipe,
+            existingKeys,
+          )
+          const opsiItems = sourceField.opsi
+            .filter((o) => o.aktif && (o.label.trim() || o.value.trim()))
+            .map((o) => {
+              const labelOpsi = o.label.trim()
+              const valueOpsi = o.value.trim() || keCamelCase(labelOpsi)
+              return {
+                value: valueOpsi || labelOpsi,
+                label: labelOpsi || valueOpsi,
+                aktif: true,
+              }
+            })
+          const opsiLabel = opsiItems.map((o) => o.value)
+          const baru: GroupColumnDefinition = {
+            key: keyBaru,
+            label:
+              sourceField.label.trim() || sourceField.nama.trim() || 'Field',
+            type: sourceField.tipe,
+            options:
+              !sourceField.optionSourceType &&
+              (sourceField.tipe === 'select' || sourceField.tipe === 'radio')
+                ? opsiLabel.length > 0
+                  ? opsiLabel
+                  : ['Pilihan 1', 'Pilihan 2']
+                : opsiLabel,
+            optionItems: opsiItems,
+            optionSourceType: sourceField.optionSourceType,
+            optionSourceKey: sourceField.optionSourceKey,
+            required: sourceField.wajib,
+            active: sourceField.aktif,
+            placeholder: sourceField.placeholder,
+            description: sourceField.deskripsi,
+            span: 12,
+          }
+          const nextCols = snapKolomKeGroup(existing, baru, targetData.snap)
+          updateDocument((doc) => ({
+            ...doc,
+            fields: doc.fields
+              .filter((f) => f.clientId !== sourceField.clientId)
+              .map((f) =>
+                f.clientId === groupField.clientId
+                  ? {
+                      ...f,
+                      groupColumns: nextCols,
+                      jumlahKolom: nextCols.length,
+                    }
+                  : f,
+              ),
+            rulesAutofill: (doc.rulesAutofill ?? []).filter(
+              (rule) =>
+                rule.triggerFieldId !== sourceField.clientId &&
+                rule.targetFieldId !== sourceField.clientId,
+            ),
+            rulesVisibilitas: (doc.rulesVisibilitas ?? []).filter(
+              (rule) =>
+                rule.triggerFieldId !== sourceField.clientId &&
+                !(
+                  rule.targetType === 'field' &&
+                  rule.targetId === sourceField.clientId
+                ),
+            ),
+          }))
+          setSelectedItem({
+            type: 'group-column',
+            fieldClientId: groupField.clientId,
+            columnKey: baru.key,
+          })
+          return
+        }
+
+        return
+      }
+
+      if (sourceData.kind === 'group-column') return
 
       if (sourceData.kind === 'palette' || sourceData.kind === 'template') {
         const targetSection = cariSectionTargetUntukPalette(
@@ -482,7 +858,14 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
       )
       setDocument({ ...document, sections: newSections })
     },
-    [document, addField, setSelectedItem],
+    [
+      document,
+      addField,
+      addGroupColumn,
+      setSelectedItem,
+      updateDocument,
+      updateField,
+    ],
   )
 
   const buildForm = useCallback(
@@ -541,6 +924,11 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
     addOpsi,
     updateOpsi,
     deleteOpsi,
+    addGroupColumn,
+    updateGroupColumn,
+    deleteGroupColumn,
+    resizeGroupColumn,
+    applyGroupRowPreset,
     setSumberOpsi,
     setRulesAutofill,
     setRulesVisibilitas,
