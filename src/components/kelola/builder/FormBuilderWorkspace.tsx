@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DragDropProvider, DragOverlay } from '@dnd-kit/react'
 import { Loader } from '@mantine/core'
 import {
+  Check,
   FolderPlus,
   Save,
   ChevronsLeft,
@@ -29,7 +30,9 @@ import type { useFormBuilderDraft } from '@/hooks/kelola/use-form-builder-draft'
 
 interface FormBuilderWorkspaceProps {
   formVersionId: string
+  namaForm: string
   bisaUbah: boolean
+  bisaAktifkan?: boolean
   sedangAktif?: boolean
   kodeForm: string | null
   document: DraftFormDocument | null
@@ -37,18 +40,22 @@ interface FormBuilderWorkspaceProps {
     ReturnType<typeof useFormBuilderDraft>,
     'document' | 'loadDocument' | 'clearDocument'
   >
-  onSaveAndActivate: () => Promise<void>
+  onSave: () => Promise<void>
+  onActivate: () => Promise<void>
   activating?: boolean
 }
 
 export function FormBuilderWorkspace({
   formVersionId,
+  namaForm,
   bisaUbah,
+  bisaAktifkan = false,
   sedangAktif = false,
   kodeForm,
   document,
   draft,
-  onSaveAndActivate,
+  onSave,
+  onActivate,
   activating = false,
 }: FormBuilderWorkspaceProps) {
   const {
@@ -239,8 +246,8 @@ export function FormBuilderWorkspace({
                 </Button>
                 <Button
                   size="sm"
-                  variant="primary"
-                  onClick={() => void onSaveAndActivate()}
+                  variant={sedangAktif ? 'primary' : 'default'}
+                  onClick={() => void onSave()}
                   disabled={sedangSimpan}
                 >
                   <Save className="w-4 h-4" />{' '}
@@ -250,8 +257,25 @@ export function FormBuilderWorkspace({
                       : 'Menyimpan...'
                     : sedangAktif
                       ? 'Simpan sebagai Draft Baru'
-                      : 'Save & Aktifkan'}
+                      : 'Save'}
                 </Button>
+                {sedangAktif ? (
+                  <span
+                    aria-disabled="true"
+                    className="inline-flex min-h-11 select-none items-center gap-1.5 rounded-[6px] border border-accent-border bg-accent-light px-3.5 text-sm font-semibold text-accent"
+                  >
+                    <Check className="h-4 w-4" /> Aktif
+                  </span>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="export"
+                    onClick={() => void onActivate()}
+                    disabled={!bisaAktifkan || sedangSimpan}
+                  >
+                    Aktifkan
+                  </Button>
+                )}
               </>
             ) : (
               <Button size="sm" variant="ghost" disabled>
@@ -342,12 +366,7 @@ export function FormBuilderWorkspace({
                 {document ? (
                   <div className="mx-auto min-h-full max-w-3xl rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6 md:p-8">
                     <div className="mb-5 border-b border-line pb-3.5">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent">
-                        Canvas form
-                      </p>
-                      <h2 className="mt-1 text-lg font-bold text-ink">
-                        Susun pertanyaan
-                      </h2>
+                      <h2 className="text-lg font-bold text-ink">{namaForm}</h2>
                       <p className="mt-1 text-xs text-muted">
                         Nilai yang dicoba di sini hanya sementara.
                       </p>

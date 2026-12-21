@@ -17,7 +17,7 @@ import { useFormBuilder } from '@/hooks/kelola/use-form-builder'
 import { useFormBuilderDraft } from '@/hooks/kelola/use-form-builder-draft'
 import { Loader } from '@mantine/core'
 import { useNavigate } from '@tanstack/react-router'
-import { Check, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 
 export interface FormBuilderSectionProps {
   mode?: 'list' | 'editor'
@@ -136,6 +136,11 @@ export function FormBuilderSection({
   const sedangAktif = versiTerpilih?.status === 'published'
   const bisaEdit = bisaUbah || sedangAktif
 
+  const simpanDraft = async () => {
+    if (!bisaUbah || saving || draftRest.saving) return
+    await draftRest.buildForm()
+  }
+
   const terbitkanDraft = async () => {
     if (!bisaUbah || saving || draftRest.saving) return
     const hasilBuild = await draftRest.buildForm()
@@ -253,73 +258,57 @@ export function FormBuilderSection({
       {mode === 'editor' && formTerpilih ? (
         <>
           <Card className="my-3">
-            <CardHeader
-              title={`Versi: ${formTerpilih.nama}`}
-              actions={
-                <>
-                  {sedangAktif ? (
-                    <span
-                      aria-disabled="true"
-                      className="inline-flex min-h-11 select-none items-center gap-1.5 rounded-[6px] border border-accent-border bg-accent-light px-3.5 text-sm font-semibold text-accent"
-                    >
-                      <Check className="h-4 w-4" /> Aktif
-                    </span>
-                  ) : (
-                    <Button
-                      size="sm"
-                      disabled={!bisaUbah || saving || draftRest.saving}
-                      variant="export"
-                      onClick={() => void terbitkanDraft()}
-                    >
-                      Aktifkan
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    disabled={saving || draftRest.saving}
-                    onClick={() => void buatDraftBerikutnya()}
-                  >
-                    + Draft
-                  </Button>
-                  {versiTerpilih &&
-                  (versiTerpilih.status === 'draft' ||
-                    versiTerpilih.status === 'archived') &&
-                  versi.length > 1 ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-danger hover:bg-danger-soft"
-                      disabled={saving || draftRest.saving}
-                      onClick={() =>
-                        formVersionId
-                          ? void bukaDialogHapusDraft(formVersionId)
-                          : null
-                      }
-                      aria-label={
-                        versiTerpilih.status === 'draft'
-                          ? 'Hapus Draft'
-                          : 'Hapus Arsip'
-                      }
-                      title="Hapus versi ini beserta section dan pertanyaannya"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  ) : null}
-                </>
-              }
-            />
+            <h2 className="text-xl font-bold leading-snug text-ink-strong">
+              {formTerpilih.nama}
+            </h2>
 
-            <div className="mt-3 flex flex-wrap items-end gap-2">
-              {versi.map((v) => (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
-                  key={v.id}
                   size="sm"
-                  variant={v.id === formVersionId ? 'export' : 'default'}
-                  onClick={() => void pilihVersi(v.id)}
+                  disabled={saving || draftRest.saving}
+                  onClick={() => void buatDraftBerikutnya()}
+                  aria-label="Buat draft baru"
+                  title="Buat draft baru"
                 >
-                  v{v.version} · {LABEL_STATUS[v.status] ?? v.status}
+                  <Plus className="h-4 w-4" />
                 </Button>
-              ))}
+                {versi.map((v) => (
+                  <Button
+                    key={v.id}
+                    size="sm"
+                    variant={v.id === formVersionId ? 'export' : 'default'}
+                    onClick={() => void pilihVersi(v.id)}
+                  >
+                    v{v.version} · {LABEL_STATUS[v.status] ?? v.status}
+                  </Button>
+                ))}
+              </div>
+
+              {versiTerpilih &&
+              (versiTerpilih.status === 'draft' ||
+                versiTerpilih.status === 'archived') &&
+              versi.length > 1 ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="ml-auto text-danger hover:bg-danger-soft"
+                  disabled={saving || draftRest.saving}
+                  onClick={() =>
+                    formVersionId
+                      ? void bukaDialogHapusDraft(formVersionId)
+                      : null
+                  }
+                  aria-label={
+                    versiTerpilih.status === 'draft'
+                      ? 'Hapus Draft'
+                      : 'Hapus Arsip'
+                  }
+                  title="Hapus versi ini beserta section dan pertanyaannya"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              ) : null}
             </div>
 
             {sedangAktif ? (
@@ -354,14 +343,17 @@ export function FormBuilderSection({
           ) : (
             <FormBuilderWorkspace
               formVersionId={formVersionId!}
+              namaForm={formTerpilih.nama}
               bisaUbah={bisaEdit}
+              bisaAktifkan={bisaUbah}
               sedangAktif={sedangAktif}
               kodeForm={formTerpilih.kode ?? null}
               document={document}
               draft={draftRest}
-              onSaveAndActivate={
-                sedangAktif ? simpanEditAktifSebagaiDraftBaru : terbitkanDraft
+              onSave={
+                sedangAktif ? simpanEditAktifSebagaiDraftBaru : simpanDraft
               }
+              onActivate={terbitkanDraft}
               activating={saving}
             />
           )}
