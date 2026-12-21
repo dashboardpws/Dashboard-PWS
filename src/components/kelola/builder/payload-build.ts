@@ -21,11 +21,37 @@ export function normalisasiPayloadBuild(
       f.tipe === 'group' && f.groupColumns
         ? f.groupColumns.map((col) => {
             const colLabel = col.label.trim()
+            const { opsiDinamis: _dinamis, ...colBersih } = col
+            const optionSourceType = col.optionSourceType ?? null
+            const optionSourceKey = col.optionSourceKey ?? null
+            const optionItems = col.optionItems
+              ? col.optionItems
+                  .map((o) => {
+                    const labelOpsi = o.label.trim()
+                    const valueOpsi = o.value.trim() || keCamelCase(labelOpsi)
+                    return {
+                      value: valueOpsi,
+                      label: labelOpsi || valueOpsi,
+                      aktif: o.aktif ?? true,
+                    }
+                  })
+                  .filter((o) => o.value !== '')
+              : undefined
+            const options = optionItems
+              ? optionItems.filter((o) => o.aktif).map((o) => o.value)
+              : col.options.map((o) => o.trim()).filter(Boolean)
             return {
-              ...col,
+              ...colBersih,
               key: col.key.trim() || keCamelCase(colLabel),
               label: colLabel,
-              options: col.options.map((o) => o.trim()).filter(Boolean),
+              options,
+              optionItems,
+              optionSourceType,
+              optionSourceKey,
+              required: col.required ?? false,
+              active: col.active ?? true,
+              placeholder: col.placeholder?.trim() || null,
+              description: col.description?.trim() || null,
             }
           })
         : f.groupColumns

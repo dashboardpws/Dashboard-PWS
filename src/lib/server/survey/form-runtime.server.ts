@@ -329,6 +329,35 @@ async function muatDefinisiRuntime(
     opsiDinamisField.set(field.id, hasil)
   }
 
+  // Selesaikan opsi dinamis untuk sub-field di dalam Group dengan cache sumber yang sama.
+  const opsiDinamisKolomGroup = new Map<string, OpsiDinamisRuntime[] | null>()
+  for (const field of fields) {
+    if (field.tipe !== 'group') continue
+    for (const col of field.groupColumns) {
+      if (!col.optionSourceType) continue
+      const kunci = kunciSumber(
+        col.optionSourceType,
+        col.optionSourceKey ?? null,
+      )
+      let hasil = cacheOpsiDinamis.get(kunci)
+      if (!hasil) {
+        const resolved = await resolveOpsiDinamis({
+          optionSourceType: col.optionSourceType,
+          optionSourceKey: col.optionSourceKey ?? null,
+          fieldId: `${field.id}:${col.key}`,
+          options: [],
+        })
+        hasil = {
+          opsi: resolved.opsi,
+          tidakDikenali: resolved.sumberTidakDikenali,
+          label: resolved.label,
+        }
+        cacheOpsiDinamis.set(kunci, hasil)
+      }
+      opsiDinamisKolomGroup.set(`${field.id}:${col.key}`, hasil.opsi)
+    }
+  }
+
   return {
     form: {
       id: baris.formId,
@@ -349,6 +378,17 @@ async function muatDefinisiRuntime(
       urutan: section.order,
       fields: (fieldsBySection.get(section.id) ?? []).map((field) => {
         const dinamis = opsiDinamisField.get(field.id) ?? null
+        const groupColumns =
+          field.tipe === 'group'
+            ? field.groupColumns.map((col) => {
+                const resolved = opsiDinamisKolomGroup.get(
+                  `${field.id}:${col.key}`,
+                )
+                return resolved !== undefined
+                  ? { ...col, opsiDinamis: resolved }
+                  : col
+              })
+            : field.groupColumns
         return {
           id: field.id,
           nama: field.nama,
@@ -359,7 +399,7 @@ async function muatDefinisiRuntime(
           wajib: field.wajib,
           urutan: field.urutan,
           jumlahKolom: field.jumlahKolom,
-          groupColumns: field.groupColumns,
+          groupColumns,
           aktif: field.aktif,
           cariWarga: kolomCariWarga(
             field.optionSourceType,

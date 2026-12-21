@@ -38,15 +38,45 @@ export const LABEL_SPAN_GROUP: Record<GroupColumnSpan, string> = {
 
 export const MAKS_KOLOM_PER_BARIS = 4
 
+export interface GroupColumnOptionItem {
+  value: string
+  label: string
+  aktif?: boolean
+}
+
 export interface GroupColumnDefinition {
   key: string
   label: string
   type: TipeKolomGroup
   options: string[]
+  /** Opsi terstruktur (label + key opsional); paralel dengan `options` untuk kompatibilitas data lama. */
+  optionItems?: GroupColumnOptionItem[]
+  optionSourceType?: string | null
+  optionSourceKey?: string | null
+  required?: boolean
+  active?: boolean
+  placeholder?: string | null
+  description?: string | null
+  /** Opsi hasil resolusi server/enum saat runtime (tidak disimpan ke schema). */
+  opsiDinamis?: Array<{ value: string; label: string }> | null
   /** Nomor baris pada grid 12-kolom (0-based). Absen pada data lama -> mengalir 2 kolom per baris. */
   row?: number
-  /** Lebar field pada grid 12-kolom (3, 4, 6, 8, 9, atau 12). */
+  /** Lebar field pada grid 12-kolom (2-10, atau 12). */
   span?: GroupColumnSpan
+}
+
+/** Baca daftar opsi terstruktur kolom group dengan fallback dari array string lama. */
+export function opsiKolomTerstruktur(
+  col: Pick<GroupColumnDefinition, 'options' | 'optionItems'>,
+): GroupColumnOptionItem[] {
+  if (col.optionItems !== undefined) {
+    return col.optionItems
+  }
+  return col.options.map((item) => ({
+    value: item,
+    label: item,
+    aktif: true,
+  }))
 }
 
 export type SnapTargetGroup =
@@ -441,12 +471,24 @@ export function buatKolomDariPalette(
 ): GroupColumnDefinition {
   const label = LABEL_DEFAULT_TIPE_KOLOM[tipe]
   const key = buatKeyKolomUnik(tipe, existingKeys)
+  const opsiAwal =
+    tipe === 'select' || tipe === 'radio' ? ['Pilihan 1', 'Pilihan 2'] : []
   return {
     key,
     label,
     type: tipe,
-    options:
-      tipe === 'select' || tipe === 'radio' ? ['Pilihan 1', 'Pilihan 2'] : [],
+    options: opsiAwal,
+    optionItems: opsiAwal.map((o) => ({
+      value: keCamelCase(o) || o,
+      label: o,
+      aktif: true,
+    })),
+    optionSourceType: null,
+    optionSourceKey: null,
+    required: false,
+    active: true,
+    placeholder: null,
+    description: null,
     span: 12,
   }
 }
@@ -459,12 +501,13 @@ export function buatKolomDariTemplate(
   const key = buatKeyKolomUnik(template.nama || template.label, existingKeys)
   const enumOpsi =
     template.optionSourceType === 'enum' && template.optionSourceKey
-      ? (opsiEnum(template.optionSourceKey)?.map((o) => o.label) ?? [])
+      ? (opsiEnum(template.optionSourceKey) ?? [])
       : []
   const options =
     enumOpsi.length > 0
-      ? enumOpsi
-      : template.tipe === 'select' || template.tipe === 'radio'
+      ? enumOpsi.map((o) => o.label)
+      : !template.optionSourceType &&
+          (template.tipe === 'select' || template.tipe === 'radio')
         ? ['Pilihan 1', 'Pilihan 2']
         : []
   return {
@@ -472,6 +515,20 @@ export function buatKolomDariTemplate(
     label: template.label,
     type: template.tipe,
     options,
+    optionItems:
+      template.optionSourceType !== null
+        ? []
+        : options.map((o) => ({
+            value: keCamelCase(o) || o,
+            label: o,
+            aktif: true,
+          })),
+    optionSourceType: template.optionSourceType,
+    optionSourceKey: template.optionSourceKey,
+    required: false,
+    active: true,
+    placeholder: null,
+    description: null,
     span: 12,
   }
 }
