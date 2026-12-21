@@ -87,17 +87,17 @@ export function FieldNode({
             {TIPE_FIELD_LABELS[field.tipe]}
           </span>
           {needsOptions && !hasOptions && !sumberDipakai && (
-            <AlertTriangle className="h-3 w-3 text-warning">
+            <AlertTriangle className="h-3.5 w-3.5 text-danger">
               <title>Butuh opsi jawaban</title>
             </AlertTriangle>
           )}
           {field.wajib && (
-            <span className="text-red-500" title="Wajib">
+            <span className="text-danger" title="Wajib">
               *
             </span>
           )}
           {!field.aktif && (
-            <EyeOff className="h-3 w-3 text-muted">
+            <EyeOff className="h-3.5 w-3.5 text-amber-500">
               <title>Nonaktif</title>
             </EyeOff>
           )}
@@ -125,7 +125,7 @@ export function FieldNode({
               type="button"
               aria-label="Hapus pertanyaan"
               title="Hapus pertanyaan"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-destructive transition-colors hover:border-destructive/40 hover:bg-destructive/10"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-danger transition-colors hover:border-danger-border hover:bg-danger-soft"
               onClick={(e) => {
                 e.stopPropagation()
                 onDeleteField(fieldClientId)

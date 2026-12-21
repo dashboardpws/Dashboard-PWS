@@ -102,7 +102,7 @@ export function SectionNode({
             <Button
               size="sm"
               variant="ghost"
-              className="text-destructive hover:bg-destructive/10"
+              className="text-danger hover:bg-danger-soft"
               onClick={(e) => {
                 e.stopPropagation()
                 onDeleteSection(section.clientId)

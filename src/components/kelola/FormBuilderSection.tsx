@@ -148,7 +148,7 @@ export function FormBuilderSection({
 
   return (
     <div className="mt-4">
-      {error ? <p className="mb-3 text-sm text-destructive">{error}</p> : null}
+      {error ? <p className="mb-3 text-sm text-danger">{error}</p> : null}
 
       {mode === 'editor' &&
       !loading &&
@@ -268,7 +268,7 @@ export function FormBuilderSection({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-destructive hover:bg-destructive/10"
+                      className="text-danger hover:bg-danger-soft"
                       disabled={saving || draftRest.saving}
                       onClick={() =>
                         formVersionId
@@ -315,7 +315,7 @@ export function FormBuilderSection({
 
           {loadingDefinisi || !definisi ? (
             definisiError ? (
-              <p className="mt-3 text-[13px] text-destructive">
+              <p className="mt-3 text-[13px] text-danger">
                 Gagal memuat definisi: {definisiError}
               </p>
             ) : (
