@@ -64,7 +64,7 @@ export function SectionNode({
       style={{ opacity: isDragging ? 0.5 : 1 }}
     >
       <div
-        className={`flex items-center gap-2 rounded-xl border p-3 transition-colors ${
+        className={`flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors ${
           isSelected
             ? 'border-accent-border bg-accent-light/70'
             : 'border-line bg-surface hover:border-accent-border'
@@ -85,11 +85,6 @@ export function SectionNode({
               className="flex-1 min-w-0 bg-transparent border-0 focus:ring-0 text-sm font-medium text-ink placeholder:text-muted"
               placeholder="Nama section"
             />
-            {section.id && (
-              <span className="text-[10px] text-muted font-mono px-1.5 py-0.5 rounded bg-line">
-                {section.id.slice(0, 8)}
-              </span>
-            )}
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -125,7 +120,7 @@ export function SectionNode({
         </div>
       )}
 
-      <div className="ml-3 grid gap-2 border-l border-line pl-3 sm:ml-5 sm:pl-4">
+      <div className="mt-1.5 ml-3 grid gap-1.5 border-l border-line pl-3 sm:ml-5 sm:pl-4">
         {fields.map((f, idx) => {
           const field = fieldsByClientId.get(f.clientId)
           if (!field) return null
