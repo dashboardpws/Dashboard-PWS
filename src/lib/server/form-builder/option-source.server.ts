@@ -10,7 +10,7 @@ import { riwayatKsImport } from '@/lib/schema/data-import'
 import {
   BATAS_NILAI_DISTINCT,
   cariSumber,
-  nilaiEnum,
+  opsiEnum,
   SUMBER_CARI_WARGA,
   SUMBER_SUGGEST,
 } from '@/lib/service/form-builder/sumber-opsi'
@@ -42,8 +42,7 @@ async function opsiPetugas(fasKesId: number | null): Promise<OpsiDinamis[]> {
 
 async function opsiFaskes(key: string): Promise<OpsiDinamis[]> {
   if (key === 'jenis') {
-    const values = nilaiEnum('jenis') ?? []
-    return values.map((v) => ({ value: v, label: v }))
+    return opsiEnum('jenis') ?? []
   }
 
   const baris = await db
@@ -136,10 +135,7 @@ export async function resolveOpsiDinamis(params: {
   let opsi: OpsiDinamis[]
   switch (optionSourceType) {
     case 'enum':
-      opsi = (nilaiEnum(optionSourceKey ?? '') ?? []).map((v) => ({
-        value: v,
-        label: v,
-      }))
+      opsi = opsiEnum(optionSourceKey ?? '') ?? []
       break
     case 'users':
       opsi = await opsiPetugas(fasKesId ?? null)

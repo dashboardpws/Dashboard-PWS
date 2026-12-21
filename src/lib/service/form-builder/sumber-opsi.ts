@@ -276,6 +276,32 @@ export function nilaiEnum(key: string): readonly string[] | null {
   }
 }
 
+// Label tampilan ramah baca tanpa mengubah nilai enum Postgres yang tersimpan di database.
+const LABEL_ENUM_KHUSUS: Record<string, string> = {
+  'belum kawin': 'Belum Kawin',
+  kawin: 'Kawin',
+  'cerai mati': 'Cerai Mati',
+  'cerai hidup': 'Cerai Hidup',
+  'laki-laki': 'Laki-Laki',
+  perempuan: 'Perempuan',
+  'Famili lain': 'Famili Lain',
+  SWASTA: 'Swasta',
+  'Akademi/Diploma III/ Sarjana Muda': 'Akademi/Diploma III/Sarjana Muda',
+  'Strata-II': 'Strata II',
+}
+
+export function labelEnum(value: string): string {
+  return LABEL_ENUM_KHUSUS[value] ?? value
+}
+
+export function opsiEnum(
+  key: string,
+): Array<{ value: string; label: string }> | null {
+  const nilai = nilaiEnum(key)
+  if (!nilai) return null
+  return nilai.map((v) => ({ value: v, label: labelEnum(v) }))
+}
+
 export const SUMBER_SUGGEST = 'suggest'
 
 export function tipeBolehPakaiSumber(params: {
