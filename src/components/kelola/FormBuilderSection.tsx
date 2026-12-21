@@ -17,6 +17,7 @@ import { useFormBuilder } from '@/hooks/kelola/use-form-builder'
 import { useFormBuilderDraft } from '@/hooks/kelola/use-form-builder-draft'
 import { Loader } from '@mantine/core'
 import { useNavigate } from '@tanstack/react-router'
+import { Trash2 } from 'lucide-react'
 
 export interface FormBuilderSectionProps {
   mode?: 'list' | 'editor'
@@ -25,7 +26,7 @@ export interface FormBuilderSectionProps {
 
 const LABEL_STATUS: Record<string, string> = {
   draft: 'Draft',
-  published: 'Tayang',
+  published: 'Aktif',
   archived: 'Diarsipkan',
 }
 
@@ -145,8 +146,6 @@ export function FormBuilderSection({
     await buatDraft()
   }
 
-  const handleBack = () => navigate({ to: '/kelola' })
-
   return (
     <div className="mt-4">
       {error ? <p className="mb-3 text-sm text-destructive">{error}</p> : null}
@@ -253,14 +252,14 @@ export function FormBuilderSection({
                     variant="export"
                     onClick={() => void terbitkanDraft()}
                   >
-                    Terbitkan
+                    Aktifkan
                   </Button>
                   <Button
                     size="sm"
                     disabled={saving || draftRest.saving}
                     onClick={() => void buatDraftBerikutnya()}
                   >
-                    Draft Berikutnya
+                    + Draft
                   </Button>
                   {versiTerpilih &&
                   (versiTerpilih.status === 'draft' ||
@@ -276,10 +275,14 @@ export function FormBuilderSection({
                           ? void bukaDialogHapusDraft(formVersionId)
                           : null
                       }
+                      aria-label={
+                        versiTerpilih.status === 'draft'
+                          ? 'Hapus Draft'
+                          : 'Hapus Arsip'
+                      }
                       title="Hapus versi ini beserta section dan pertanyaannya"
                     >
-                      Hapus{' '}
-                      {versiTerpilih.status === 'draft' ? 'Draft' : 'Arsip'}
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   ) : null}
                 </>
@@ -316,17 +319,22 @@ export function FormBuilderSection({
                 Gagal memuat definisi: {definisiError}
               </p>
             ) : (
-              <p className="mt-3 text-[13px] text-muted">Memuat isi form…</p>
+              <Card className="mt-3 flex min-h-60 flex-col items-center justify-center gap-3 py-12 text-center">
+                <Loader size="md" color="teal" />
+                <p className="text-base font-medium text-ink">
+                  Memuat isi form…
+                </p>
+              </Card>
             )
           ) : (
             <FormBuilderWorkspace
               formVersionId={formVersionId!}
               bisaUbah={bisaUbah}
               kodeForm={formTerpilih.kode ?? null}
-              onBack={handleBack}
               document={document}
               draft={draftRest}
-              loadDocument={loadDocument}
+              onSaveAndActivate={terbitkanDraft}
+              activating={saving}
             />
           )}
         </>
