@@ -8,7 +8,6 @@ import {
   Database,
   Lightbulb,
 } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
 import type { DraftField } from './types'
 import { TIPE_FIELD_LABELS, TIPE_BUTUH_OPSI } from './types'
 import {
@@ -54,10 +53,18 @@ export function FieldNode({
   })
 
   const needsOptions = TIPE_BUTUH_OPSI.includes(field.tipe)
-  const hasOptions = field.opsi.some((o) => o.value.trim() && o.aktif)
+  const jumlahOpsiAktif = field.opsi.filter(
+    (o) => o.aktif && o.value.trim(),
+  ).length
+  const hasOptions = jumlahOpsiAktif > 0
   const source = cariSumber(field.optionSourceType, field.optionSourceKey)
   const sumberDipakai =
     field.optionSourceType === SUMBER_SUGGEST || source !== null
+  const adaMetadata =
+    (field.tipe === 'group' && Boolean(field.jumlahKolom)) ||
+    field.optionSourceType === SUMBER_SUGGEST ||
+    source !== null ||
+    (hasOptions && !sumberDipakai)
   // Nonaktifkan pencarian warga di canvas agar ketikan tidak memicu request ke server.
   const fieldPreview = { ...fieldKeRuntime(field, index), cariWarga: null }
 
@@ -65,44 +72,73 @@ export function FieldNode({
     <div
       ref={ref}
       style={{ opacity: isDragging ? 0.4 : 1 }}
-      className={`group relative rounded-xl border p-3 transition-colors ${
+      className={`group relative rounded-xl border p-2.5 transition-colors ${
         isSelected
           ? 'border-accent bg-accent-light/60'
           : 'border-line bg-surface hover:border-control'
       } ${isDropTarget && !isDragging ? 'border-accent bg-accent-light/40' : ''}`}
       onClick={() => onSelect(fieldClientId)}
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted opacity-50 transition-opacity group-hover:opacity-100" />
-          <span className="rounded-md bg-surface-2 px-2 py-1 text-[10px] font-semibold text-muted">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <GripVertical className="h-3.5 w-3.5 shrink-0 cursor-grab text-muted opacity-50 transition-opacity group-hover:opacity-100" />
+          <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold text-muted">
             {TIPE_FIELD_LABELS[field.tipe]}
           </span>
           {needsOptions && !hasOptions && !sumberDipakai && (
-            <AlertTriangle className="w-3 h-3 text-warning">
+            <AlertTriangle className="h-3.5 w-3.5 text-danger">
               <title>Butuh opsi jawaban</title>
             </AlertTriangle>
           )}
           {field.wajib && (
-            <span className="text-red-500" title="Wajib">
+            <span className="text-danger" title="Wajib">
               *
             </span>
           )}
           {!field.aktif && (
-            <EyeOff className="w-3 h-3 text-muted">
+            <EyeOff className="h-3.5 w-3.5 text-amber-500">
               <title>Nonaktif</title>
             </EyeOff>
           )}
-          {field.id && (
-            <span className="text-[10px] text-muted font-mono px-1.5 py-0.5 rounded bg-line">
-              {field.id.slice(0, 8)}
-            </span>
-          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            aria-label="Pengaturan pertanyaan"
+            title="Pengaturan pertanyaan"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-muted transition-colors hover:border-control hover:text-ink"
+            onClick={(e) => {
+              e.stopPropagation()
+              if (isSelected) {
+                onDeselect()
+              } else {
+                onSelect(fieldClientId)
+              }
+            }}
+          >
+            <Settings className="h-3.5 w-3.5" />
+          </button>
+          {onDeleteField ? (
+            <button
+              type="button"
+              aria-label="Hapus pertanyaan"
+              title="Hapus pertanyaan"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-danger transition-colors hover:border-danger-border hover:bg-danger-soft"
+              onClick={(e) => {
+                e.stopPropagation()
+                onDeleteField(fieldClientId)
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
         </div>
       </div>
 
+      {/* Ringkas tinggi pratinjau di canvas supaya lebih banyak pertanyaan muat tanpa scroll panjang. */}
       <div
-        className="pointer-events-auto"
+        className="pointer-events-auto [&_textarea]:min-h-12 [&_textarea]:py-1.5"
         onClick={() => onSelect(fieldClientId)}
       >
         <DynamicField
@@ -112,66 +148,34 @@ export function FieldNode({
         />
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-muted">
-        {field.tipe === 'group' && field.jumlahKolom ? (
-          <span>{field.jumlahKolom} kolom</span>
-        ) : null}
-        {field.optionSourceType === SUMBER_SUGGEST ? (
-          <span className="inline-flex items-center gap-1">
-            <Lightbulb className="h-3 w-3" />
-            {hasOptions
-              ? `${field.opsi.filter((o) => o.aktif && o.value).length} saran`
-              : 'tanpa saran'}
-          </span>
-        ) : source ? (
-          <span
-            className="inline-flex items-center gap-1"
-            title={
-              source.perluServer
-                ? 'Dibaca dari database saat form diisi'
-                : 'Daftar tetap dari enum data warga'
-            }
-          >
-            <Database className="h-3 w-3" />
-            {source.label}
-          </span>
-        ) : null}
-        {hasOptions && !sumberDipakai ? (
-          <span>
-            {field.opsi.filter((o) => o.aktif && o.value).length} opsi
-          </span>
-        ) : null}
-      </div>
-
-      <div className="flex items-center gap-1">
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={(e) => {
-            e.stopPropagation()
-            if (isSelected) {
-              onDeselect()
-            } else {
-              onSelect(fieldClientId)
-            }
-          }}
-        >
-          <Settings className="w-3 h-3" />
-        </Button>
-        {onDeleteField ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-destructive hover:bg-destructive/10"
-            onClick={(e) => {
-              e.stopPropagation()
-              onDeleteField(fieldClientId)
-            }}
-          >
-            <Trash2 className="w-3 h-3" />
-          </Button>
-        ) : null}
-      </div>
+      {adaMetadata ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] text-muted">
+          {field.tipe === 'group' && field.jumlahKolom ? (
+            <span>{field.jumlahKolom} kolom</span>
+          ) : null}
+          {field.optionSourceType === SUMBER_SUGGEST ? (
+            <span className="inline-flex items-center gap-1">
+              <Lightbulb className="h-3 w-3" />
+              {hasOptions ? `${jumlahOpsiAktif} saran` : 'tanpa saran'}
+            </span>
+          ) : source ? (
+            <span
+              className="inline-flex items-center gap-1"
+              title={
+                source.perluServer
+                  ? 'Dibaca dari database saat form diisi'
+                  : 'Daftar tetap dari enum data warga'
+              }
+            >
+              <Database className="h-3 w-3" />
+              {source.label}
+            </span>
+          ) : null}
+          {hasOptions && !sumberDipakai ? (
+            <span>{jumlahOpsiAktif} opsi</span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DragDropProvider, DragOverlay } from '@dnd-kit/react'
+import { Loader } from '@mantine/core'
 import {
+  Check,
   FolderPlus,
-  RotateCcw,
   Save,
   ChevronsLeft,
   ChevronsRight,
@@ -16,8 +17,6 @@ import { BlockPalette } from './BlockPalette'
 import { DragOverlayKonten } from './DragOverlayKonten'
 import { SectionNode } from './SectionNode'
 import { SettingsPanel } from './SettingsPanel'
-import { BuildOverlay } from './BuildOverlay'
-import { PratinjauOverlay } from '@/components/kelola/builder/preview/PratinjauOverlay'
 import { SimulasiPreview } from '@/components/kelola/builder/preview/SimulasiPreview'
 import { getOrphanFieldIds } from './flat-tree'
 import { aturanForm } from '@/lib/form-builder/aturan-form-bawaan'
@@ -27,30 +26,37 @@ import type {
   TemplateField,
 } from '@/lib/service/form-builder/template-field'
 import { presetDariTemplate } from '@/lib/service/form-builder/template-field'
-import type { DefinisiVersi } from '@/hooks/kelola/use-form-builder'
 import type { useFormBuilderDraft } from '@/hooks/kelola/use-form-builder-draft'
 
 interface FormBuilderWorkspaceProps {
   formVersionId: string
+  namaForm: string
   bisaUbah: boolean
+  bisaAktifkan?: boolean
+  sedangAktif?: boolean
   kodeForm: string | null
-  onBack?: () => void
   document: DraftFormDocument | null
   draft: Omit<
     ReturnType<typeof useFormBuilderDraft>,
     'document' | 'loadDocument' | 'clearDocument'
   >
-  loadDocument: (definisi: DefinisiVersi) => void
+  onSave: () => Promise<void>
+  onActivate: () => Promise<void>
+  activating?: boolean
 }
 
 export function FormBuilderWorkspace({
   formVersionId,
+  namaForm,
   bisaUbah,
+  bisaAktifkan = false,
+  sedangAktif = false,
   kodeForm,
-  onBack,
   document,
   draft,
-  loadDocument,
+  onSave,
+  onActivate,
+  activating = false,
 }: FormBuilderWorkspaceProps) {
   const {
     flatTree,
@@ -60,7 +66,6 @@ export function FormBuilderWorkspace({
     addSection,
     addField,
     handleDragEnd: dragEnd,
-    buildForm,
     setSelectedItem,
     updateSection,
     deleteSection,
@@ -75,10 +80,8 @@ export function FormBuilderWorkspace({
     selectedItem,
   } = draft
 
-  const [showBuildOverlay, setShowBuildOverlay] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(true)
-  const [previewMode, setPreviewMode] = useState(false)
   const [simulasiMode, setSimulasiMode] = useState(false)
   const [mobilePanel, setMobilePanel] = useState<
     'components' | 'canvas' | 'settings'
@@ -199,37 +202,18 @@ export function FormBuilderWorkspace({
     addSection()
   }, [addSection])
 
-  const handleBuild = useCallback(async () => {
-    setShowBuildOverlay(true)
-    const result = await buildForm()
-    if (result) {
-      const { ambilEditorForm } = await import('@/lib/api/server-fns')
-      const fresh = await ambilEditorForm({ data: { formVersionId } })
-      loadDocument(fresh)
-    }
-    setShowBuildOverlay(false)
-    return result
-  }, [buildForm, formVersionId, loadDocument])
-  const handlePreviewMode = useCallback(() => {
-    setPreviewMode((v) => {
-      if (!v) setSimulasiMode(false)
-      return !v
-    })
-  }, [])
+  const sedangSimpan = saving || activating
 
   const handleSimulasiMode = useCallback(() => {
-    setSimulasiMode((v) => {
-      if (!v) setPreviewMode(false)
-      return !v
-    })
+    setSimulasiMode((v) => !v)
   }, [])
 
   const handleDragEnd = useCallback(
     (event: Parameters<NonNullable<typeof dragEnd>>[0]) => {
-      if (previewMode || simulasiMode) return
+      if (simulasiMode) return
       dragEnd(event)
     },
-    [previewMode, simulasiMode, dragEnd],
+    [simulasiMode, dragEnd],
   )
 
   return (
@@ -242,61 +226,62 @@ export function FormBuilderWorkspace({
           )}
         </DragOverlay>
 
-        <div className="flex h-[calc(100vh-200px)] min-h-125 flex-col max-md:h-[68dvh] max-md:min-h-48">
-          <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-            <div className="flex items-center gap-2">
-              {onBack && (
-                <Button size="sm" variant="ghost" onClick={onBack}>
-                  <RotateCcw className="w-4 h-4" /> Kembali
+        <div className="flex h-[calc(100dvh-72px)] min-h-[680px] flex-col max-md:h-[78dvh] max-md:min-h-96">
+          <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+            {bisaUbah ? (
+              <>
+                {kunci.tambahSection ? null : (
+                  <Button size="sm" variant="ghost" onClick={handleAddSection}>
+                    <FolderPlus className="w-4 h-4" /> Tambah Section
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant={simulasiMode ? 'primary' : 'default'}
+                  onClick={handleSimulasiMode}
+                  aria-pressed={simulasiMode}
+                  title="Isi form seperti petugas untuk mencoba alurnya. Isian hanya lokal, tidak disimpan."
+                >
+                  <FlaskConical className="w-4 h-4" /> Simulasi
                 </Button>
-              )}
-              <span className="text-sm font-medium text-ink">Form Builder</span>
-            </div>
-            <div className="flex items-center gap-2">
-              {bisaUbah ? (
-                <>
-                  {kunci.tambahSection ? null : (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={handleAddSection}
-                    >
-                      <FolderPlus className="w-4 h-4" /> Tambah Section
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant={previewMode ? 'primary' : 'default'}
-                    onClick={handlePreviewMode}
-                    aria-pressed={previewMode}
-                  >
-                    <Eye className="w-4 h-4" /> Pratinjau
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={simulasiMode ? 'primary' : 'default'}
-                    onClick={handleSimulasiMode}
-                    aria-pressed={simulasiMode}
-                    title="Isi form seperti petugas untuk mencoba alurnya. Isian hanya lokal, tidak disimpan."
-                  >
-                    <FlaskConical className="w-4 h-4" /> Simulasi
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={handleBuild}
-                    disabled={saving}
-                  >
-                    <Save className="w-4 h-4" />{' '}
-                    {saving ? 'Membangun...' : 'Build'}
-                  </Button>
-                </>
-              ) : (
-                <Button size="sm" variant="ghost" disabled>
-                  Build (hanya draft)
+                <Button
+                  size="sm"
+                  variant={sedangAktif ? 'primary' : 'default'}
+                  onClick={() => void onSave()}
+                  disabled={sedangSimpan}
+                >
+                  <Save className="w-4 h-4" />{' '}
+                  {sedangSimpan
+                    ? sedangAktif
+                      ? 'Membuat draft baru...'
+                      : 'Menyimpan...'
+                    : sedangAktif
+                      ? 'Simpan sebagai Draft Baru'
+                      : 'Save'}
                 </Button>
-              )}
-            </div>
+                {sedangAktif ? (
+                  <span
+                    aria-disabled="true"
+                    className="inline-flex min-h-11 select-none items-center gap-1.5 rounded-[6px] border border-accent-border bg-accent-light px-3.5 text-sm font-semibold text-accent"
+                  >
+                    <Check className="h-4 w-4" /> Aktif
+                  </span>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="export"
+                    onClick={() => void onActivate()}
+                    disabled={!bisaAktifkan || sedangSimpan}
+                  >
+                    Aktifkan
+                  </Button>
+                )}
+              </>
+            ) : (
+              <Button size="sm" variant="ghost" disabled>
+                Hanya versi draft atau aktif yang bisa disunting
+              </Button>
+            )}
           </div>
 
           <div
@@ -333,7 +318,7 @@ export function FormBuilderWorkspace({
 
           {orphanFieldCount > 0 && (
             <PeringatanBox className="mb-3" align="center">
-              {`${orphanFieldCount} field yatim (section hilang) ditemukan. Pindahkan sebelum Build.`}
+              {`${orphanFieldCount} field yatim (section hilang) ditemukan. Pindahkan sebelum disimpan.`}
             </PeringatanBox>
           )}
 
@@ -380,22 +365,11 @@ export function FormBuilderWorkspace({
               <div className="flex-1 overflow-y-auto bg-surface-2/70 p-3 md:p-5">
                 {document ? (
                   <div className="mx-auto min-h-full max-w-3xl rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6 md:p-8">
-                    <div className="mb-6 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent">
-                          Canvas form
-                        </p>
-                        <h2 className="mt-1 text-lg font-bold text-ink">
-                          Susun pertanyaan
-                        </h2>
-                        <p className="mt-1 text-xs text-muted">
-                          Klik pertanyaan untuk memilihnya. Nilai yang dicoba di
-                          sini hanya sementara.
-                        </p>
-                      </div>
-                      <span className="rounded-full border border-accent-border bg-accent-light px-2.5 py-1 text-[10px] font-semibold text-accent">
-                        Preview interaktif
-                      </span>
+                    <div className="mb-5 border-b border-line pb-3.5">
+                      <h2 className="text-lg font-bold text-ink">{namaForm}</h2>
+                      <p className="mt-1 text-xs text-muted">
+                        Nilai yang dicoba di sini hanya sementara.
+                      </p>
                     </div>
                     {document.sections.length === 0 ? (
                       <div className="rounded-2xl border border-dashed border-line bg-surface-2/60 px-5 py-10 text-center">
@@ -451,8 +425,11 @@ export function FormBuilderWorkspace({
                     )}
                   </div>
                 ) : (
-                  <div className="text-center text-muted py-12">
-                    <p className="text-sm">Memuat form…</p>
+                  <div className="flex min-h-60 flex-col items-center justify-center gap-3 py-12 text-center">
+                    <Loader size="md" color="teal" />
+                    <p className="text-base font-medium text-ink">
+                      Memuat isi form…
+                    </p>
                   </div>
                 )}
               </div>
@@ -509,19 +486,6 @@ export function FormBuilderWorkspace({
           </div>
         </div>
       </DragDropProvider>
-
-      <BuildOverlay
-        isOpen={showBuildOverlay}
-        onClose={() => setShowBuildOverlay(false)}
-        onBuild={handleBuild}
-        saving={saving}
-      />
-
-      <PratinjauOverlay
-        isOpen={previewMode}
-        document={document}
-        onClose={() => setPreviewMode(false)}
-      />
 
       <SimulasiPreview
         isOpen={simulasiMode}

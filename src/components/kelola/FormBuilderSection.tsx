@@ -17,6 +17,7 @@ import { useFormBuilder } from '@/hooks/kelola/use-form-builder'
 import { useFormBuilderDraft } from '@/hooks/kelola/use-form-builder-draft'
 import { Loader } from '@mantine/core'
 import { useNavigate } from '@tanstack/react-router'
+import { Plus, Trash2 } from 'lucide-react'
 
 export interface FormBuilderSectionProps {
   mode?: 'list' | 'editor'
@@ -25,7 +26,7 @@ export interface FormBuilderSectionProps {
 
 const LABEL_STATUS: Record<string, string> = {
   draft: 'Draft',
-  published: 'Tayang',
+  published: 'Aktif',
   archived: 'Diarsipkan',
 }
 
@@ -55,6 +56,7 @@ export function FormBuilderSection({
     tutupDialogHapus,
     terbitkan,
     buatDraft,
+    buatDraftDanSimpan,
     bukaDialogHapusDraft,
     tutupDialogHapusDraft,
     ringkasanHapusDraft,
@@ -131,10 +133,25 @@ export function FormBuilderSection({
     )
   }
 
+  const sedangAktif = versiTerpilih?.status === 'published'
+  const bisaEdit = bisaUbah || sedangAktif
+
+  const simpanDraft = async () => {
+    if (!bisaUbah || saving || draftRest.saving) return
+    await draftRest.buildForm()
+  }
+
   const terbitkanDraft = async () => {
     if (!bisaUbah || saving || draftRest.saving) return
     const hasilBuild = await draftRest.buildForm()
     if (hasilBuild) await terbitkan()
+  }
+
+  const simpanEditAktifSebagaiDraftBaru = async () => {
+    if (!sedangAktif || saving || draftRest.saving) return
+    await buatDraftDanSimpan(async (draftVersionId) =>
+      Boolean(await draftRest.buildForm(draftVersionId)),
+    )
   }
 
   const buatDraftBerikutnya = async () => {
@@ -145,11 +162,9 @@ export function FormBuilderSection({
     await buatDraft()
   }
 
-  const handleBack = () => navigate({ to: '/kelola' })
-
   return (
     <div className="mt-4">
-      {error ? <p className="mb-3 text-sm text-destructive">{error}</p> : null}
+      {error ? <p className="mb-3 text-sm text-danger">{error}</p> : null}
 
       {mode === 'editor' &&
       !loading &&
@@ -243,63 +258,65 @@ export function FormBuilderSection({
       {mode === 'editor' && formTerpilih ? (
         <>
           <Card className="my-3">
-            <CardHeader
-              title={`Versi: ${formTerpilih.nama}`}
-              actions={
-                <>
-                  <Button
-                    size="sm"
-                    disabled={!bisaUbah || saving || draftRest.saving}
-                    variant="export"
-                    onClick={() => void terbitkanDraft()}
-                  >
-                    Terbitkan
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={saving || draftRest.saving}
-                    onClick={() => void buatDraftBerikutnya()}
-                  >
-                    Draft Berikutnya
-                  </Button>
-                  {versiTerpilih &&
-                  (versiTerpilih.status === 'draft' ||
-                    versiTerpilih.status === 'archived') &&
-                  versi.length > 1 ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive hover:bg-destructive/10"
-                      disabled={saving || draftRest.saving}
-                      onClick={() =>
-                        formVersionId
-                          ? void bukaDialogHapusDraft(formVersionId)
-                          : null
-                      }
-                      title="Hapus versi ini beserta section dan pertanyaannya"
-                    >
-                      Hapus{' '}
-                      {versiTerpilih.status === 'draft' ? 'Draft' : 'Arsip'}
-                    </Button>
-                  ) : null}
-                </>
-              }
-            />
+            <h2 className="text-xl font-bold leading-snug text-ink-strong">
+              {formTerpilih.nama}
+            </h2>
 
-            <div className="mt-3 flex flex-wrap items-end gap-2">
-              {versi.map((v) => (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
-                  key={v.id}
                   size="sm"
-                  variant={v.id === formVersionId ? 'export' : 'default'}
-                  onClick={() => void pilihVersi(v.id)}
+                  disabled={saving || draftRest.saving}
+                  onClick={() => void buatDraftBerikutnya()}
+                  aria-label="Buat draft baru"
+                  title="Buat draft baru"
                 >
-                  v{v.version} · {LABEL_STATUS[v.status] ?? v.status}
+                  <Plus className="h-4 w-4" />
                 </Button>
-              ))}
+                {versi.map((v) => (
+                  <Button
+                    key={v.id}
+                    size="sm"
+                    variant={v.id === formVersionId ? 'export' : 'default'}
+                    onClick={() => void pilihVersi(v.id)}
+                  >
+                    v{v.version} · {LABEL_STATUS[v.status] ?? v.status}
+                  </Button>
+                ))}
+              </div>
+
+              {versiTerpilih &&
+              (versiTerpilih.status === 'draft' ||
+                versiTerpilih.status === 'archived') &&
+              versi.length > 1 ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="ml-auto text-danger hover:bg-danger-soft"
+                  disabled={saving || draftRest.saving}
+                  onClick={() =>
+                    formVersionId
+                      ? void bukaDialogHapusDraft(formVersionId)
+                      : null
+                  }
+                  aria-label={
+                    versiTerpilih.status === 'draft'
+                      ? 'Hapus Draft'
+                      : 'Hapus Arsip'
+                  }
+                  title="Hapus versi ini beserta section dan pertanyaannya"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              ) : null}
             </div>
 
-            {versiTerpilih && !bisaUbah ? (
+            {sedangAktif ? (
+              <p className="mt-3 text-[13px] text-muted">
+                Versi ini sedang aktif. Perubahan yang disimpan akan membuat
+                draft baru tanpa menimpa versi aktif.
+              </p>
+            ) : versiTerpilih && !bisaUbah ? (
               <p className="mt-3 text-[13px] text-muted">
                 Versi ini{' '}
                 {LABEL_STATUS[versiTerpilih.status]?.toLowerCase() ??
@@ -312,21 +329,32 @@ export function FormBuilderSection({
 
           {loadingDefinisi || !definisi ? (
             definisiError ? (
-              <p className="mt-3 text-[13px] text-destructive">
+              <p className="mt-3 text-[13px] text-danger">
                 Gagal memuat definisi: {definisiError}
               </p>
             ) : (
-              <p className="mt-3 text-[13px] text-muted">Memuat isi form…</p>
+              <Card className="mt-3 flex min-h-60 flex-col items-center justify-center gap-3 py-12 text-center">
+                <Loader size="md" color="teal" />
+                <p className="text-base font-medium text-ink">
+                  Memuat isi form…
+                </p>
+              </Card>
             )
           ) : (
             <FormBuilderWorkspace
               formVersionId={formVersionId!}
-              bisaUbah={bisaUbah}
+              namaForm={formTerpilih.nama}
+              bisaUbah={bisaEdit}
+              bisaAktifkan={bisaUbah}
+              sedangAktif={sedangAktif}
               kodeForm={formTerpilih.kode ?? null}
-              onBack={handleBack}
               document={document}
               draft={draftRest}
-              loadDocument={loadDocument}
+              onSave={
+                sedangAktif ? simpanEditAktifSebagaiDraftBaru : simpanDraft
+              }
+              onActivate={terbitkanDraft}
+              activating={saving}
             />
           )}
         </>

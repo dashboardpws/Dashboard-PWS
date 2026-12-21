@@ -240,6 +240,45 @@ export function useFormBuilder() {
     }
   }, [formId, formVersionId])
 
+  const buatDraftDanSimpan = useCallback(
+    async (
+      simpanKeVersi: (draftVersionId: string) => Promise<boolean>,
+    ): Promise<boolean> => {
+      if (!formId || !formVersionId) return false
+      setSaving(true)
+      setError(null)
+      setDefinisiError(null)
+      try {
+        // Salin versi aktif dulu agar ID section/field lama tetap dikenali saat payload disimpan.
+        const baru = await buatDraftBuilder({
+          data: { formId, dariVersiId: formVersionId },
+        })
+        const berhasil = await simpanKeVersi(baru)
+        if (!berhasil) {
+          // Bersihkan draft salinan bila validasi gagal supaya tidak menumpuk draft kosong.
+          await hapusDraftBuilder({ data: { formVersionId: baru } }).catch(
+            () => {},
+          )
+          return false
+        }
+        const [daftar, definisiBaru] = await Promise.all([
+          daftarVersiBuilder({ data: { formId } }),
+          ambilEditorForm({ data: { formVersionId: baru } }),
+        ])
+        setVersi(daftar)
+        setFormVersionId(baru)
+        setDefinisi(definisiBaru)
+        return true
+      } catch (err) {
+        setError(pesanError(err, 'Draft baru tidak bisa disimpan.'))
+        return false
+      } finally {
+        setSaving(false)
+      }
+    },
+    [formId, formVersionId],
+  )
+
   const bukaDialogHapusDraft = useCallback(async (versionId: string) => {
     setSaving(true)
     setError(null)
@@ -317,6 +356,7 @@ export function useFormBuilder() {
     tutupDialogHapus,
     terbitkan,
     buatDraft,
+    buatDraftDanSimpan,
     bukaDialogHapusDraft,
     tutupDialogHapusDraft,
     ringkasanHapusDraft,

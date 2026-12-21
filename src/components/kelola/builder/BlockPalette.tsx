@@ -43,7 +43,7 @@ export function BlockPalette({
       {kelompokTemplate.length > 0 && (
         <>
           <h3 className="mb-1 mt-5 text-sm font-semibold text-ink-strong">
-            Siap pakai
+            Template
           </h3>
           {kelompokTemplate.map((group) => (
             <div key={group.kelompok} className="mb-3 last:mb-0">
@@ -141,14 +141,9 @@ function TemplateDraggable({
       <div className="w-7 h-7 flex items-center justify-center rounded border border-line bg-surface shrink-0">
         <Icon className="w-3.5 h-3.5 text-accent" strokeWidth={2} />
       </div>
-      <div className="min-w-0 flex-1">
-        <div className="text-xs font-medium text-ink truncate">
-          {template.label}
-        </div>
-        <div className="text-[10px] text-muted font-mono truncate">
-          {template.nama}
-        </div>
-      </div>
+      <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink">
+        {template.label}
+      </span>
     </button>
   )
 }

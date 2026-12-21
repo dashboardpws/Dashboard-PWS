@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AppShell } from '@/components/layout'
 import { FormBuilderSection } from '@/components/kelola/FormBuilderSection'
 import { DetailHeader } from '@/components/shared'
@@ -24,17 +24,6 @@ function FormBuilderPage() {
         ]}
         onBack={() => navigate({ to: '/kelola' })}
         title="Form Builder"
-        meta={
-          <span>
-            Atur pertanyaan dan bagian form.{' '}
-            <Link
-              to="/kelola"
-              className="font-semibold text-accent hover:underline"
-            >
-              Kembali ke Kelola
-            </Link>
-          </span>
-        }
       />
       {Number.isInteger(id) && id > 0 ? (
         <FormBuilderSection mode="editor" selectedFormId={id} />

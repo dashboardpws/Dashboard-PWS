@@ -190,9 +190,6 @@ export function PropertyPanelVisibilitas({
           {catatan}
         </p>
       ) : null}
-      <p className="text-[11px] text-muted">
-        Aturan disimpan saat form di-build.
-      </p>
     </div>
   )
 }

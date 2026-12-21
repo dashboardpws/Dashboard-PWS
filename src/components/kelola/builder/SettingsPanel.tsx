@@ -9,6 +9,8 @@ import {
   AlertTriangle,
   Database,
   Lightbulb,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 import type {
   DraftField,
@@ -17,7 +19,11 @@ import type {
   TipeFieldEditor,
   SelectedItem,
 } from './types'
-import { TIPE_FIELD_LABELS, TIPE_BUTUH_OPSI, SEMUA_TIPE_FIELD } from './types'
+import {
+  TIPE_FIELD_LABELS,
+  TIPE_FIELD_TERSEDIA,
+  TIPE_BUTUH_OPSI,
+} from './types'
 import {
   SUMBER_SUGGEST,
   cariSumber,
@@ -37,6 +43,9 @@ import type {
 } from '@/lib/form-builder/engine/types'
 import { PropertyPanelAutofill } from '@/components/kunjungan-rumah/PropertyPanelAutofill'
 import { PropertyPanelVisibilitas } from '@/components/kunjungan-rumah/PropertyPanelVisibilitas'
+
+const PANEL_CLASS =
+  'h-full min-h-0 w-95 shrink-0 overflow-y-auto border-l border-line bg-surface-2 p-3 max-md:w-full max-md:border-l-0'
 
 interface Props {
   selectedItem: SelectedItem
@@ -106,7 +115,7 @@ export function SettingsPanel({
   const catatanDukunganRule = kunci.catatanAturan
   if (!selectedItem) {
     return (
-      <div className="h-full min-h-0 w-[320px] shrink-0 overflow-y-auto border-l border-line bg-surface-2 p-3 max-md:w-full max-md:border-l-0">
+      <div className={PANEL_CLASS}>
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold text-ink">Pengaturan</h3>
           <Button size="sm" variant="ghost" onClick={onClose}>
@@ -208,7 +217,7 @@ function SectionSettings({
   if (!section) return null
 
   return (
-    <div className="h-full min-h-0 w-[320px] shrink-0 overflow-y-auto border-l border-line bg-surface-2 p-3 max-md:w-full max-md:border-l-0">
+    <div className={PANEL_CLASS}>
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-semibold text-ink flex items-center gap-1">
           <FolderOpen className="w-4 h-4" /> Section
@@ -380,9 +389,10 @@ function FieldSettings({
   }
   // Field bawaan seperti record_legacy (group) bisa bertipe di luar kunci.tipe; tetap ditampilkan agar select tidak kosong.
   const tipeTersedia = kunci.tipe
-    ? SEMUA_TIPE_FIELD.filter((t) => kunci.tipe!.has(t))
-    : SEMUA_TIPE_FIELD
+    ? TIPE_FIELD_TERSEDIA.filter((t) => kunci.tipe!.has(t))
+    : TIPE_FIELD_TERSEDIA
   const tipeDiKunci = kunci.tipe !== null && !kunci.tipe.has(field.tipe)
+  const tipeDiLuarDaftar = !tipeTersedia.includes(field.tipe)
   const bolehHapusField = !kunci.namaFieldTidakBolehDihapus(field.nama)
   const sumberTersedia = useMemo(
     () =>
@@ -403,20 +413,54 @@ function FieldSettings({
     [field.tipe, kunci.optionSource],
   )
   return (
-    <div className="w-95 shrink-0 border-l border-line bg-surface-2 p-3 overflow-y-auto h-full min-h-0">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-semibold text-ink flex items-center gap-1">
-          <Settings className="w-4 h-4" /> Field
+    <div className={PANEL_CLASS}>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-ink">
+          <Settings className="h-4 w-4 shrink-0" />
+          <span className="truncate">{TIPE_FIELD_LABELS[field.tipe]}</span>
         </h3>
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          <X className="w-4 h-4" />
-        </Button>
+        <div className="flex items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-ink-2">
+            <Checkbox
+              size="sm"
+              checked={field.wajib}
+              onChange={(e) =>
+                updateField(fieldClientId, { wajib: e.target.checked })
+              }
+            />
+            Wajib diisi
+          </label>
+          <button
+            type="button"
+            onClick={() => updateField(fieldClientId, { aktif: !field.aktif })}
+            aria-pressed={field.aktif}
+            aria-label={
+              field.aktif ? 'Aktif (tampil di form)' : 'Nonaktif (tersembunyi)'
+            }
+            title={
+              field.aktif
+                ? 'Aktif (klik untuk sembunyikan)'
+                : 'Nonaktif (klik untuk aktifkan)'
+            }
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-md border transition-colors ${
+              field.aktif
+                ? 'border-accent-border bg-accent-light text-accent'
+                : 'border-warn-border bg-warn-soft text-amber-500 hover:bg-warn-soft/80'
+            }`}
+          >
+            {field.aktif ? (
+              <Eye className="h-4 w-4" />
+            ) : (
+              <EyeOff className="h-4 w-4" />
+            )}
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-3">
         <div>
           <label className="block text-xs font-medium text-ink-2 mb-1">
-            Pertanyaan (label)
+            Pertanyaan
           </label>
           <Input
             value={field.label}
@@ -429,13 +473,13 @@ function FieldSettings({
 
         <div>
           <label className="block text-xs font-medium text-ink-2 mb-1">
-            Kode teknis (nama)
+            Kode Pertanyaan (opsional)
           </label>
           <Input
             value={field.nama}
             onChange={(e) =>
               updateField(fieldClientId, {
-                nama: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''),
+                nama: e.target.value.replace(/[^a-zA-Z0-9_]/g, ''),
               })
             }
             placeholder="tekanan_darah"
@@ -463,11 +507,22 @@ function FieldSettings({
                   tipe === 'group' ? kolomGroupDefault(2) : undefined,
               }
               if (!TIPE_BUTUH_OPSI.includes(tipe)) patch.opsi = []
+              if (
+                field.optionSourceType &&
+                !tipeBolehPakaiSumber({
+                  tipe,
+                  type: field.optionSourceType,
+                  key: field.optionSourceKey,
+                })
+              ) {
+                patch.optionSourceType = null
+                patch.optionSourceKey = null
+              }
               updateField(fieldClientId, patch)
             }}
             disabled={tipeDiKunci}
           >
-            {tipeDiKunci ? (
+            {tipeDiLuarDaftar ? (
               <option value={field.tipe}>
                 {TIPE_FIELD_LABELS[field.tipe]}
               </option>
@@ -564,27 +619,6 @@ function FieldSettings({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap gap-4">
-          <label className="flex items-center gap-2 text-sm text-ink-2">
-            <Checkbox
-              checked={field.wajib}
-              onChange={(e) =>
-                updateField(fieldClientId, { wajib: e.target.checked })
-              }
-            />
-            Wajib diisi
-          </label>
-          <label className="flex items-center gap-2 text-sm text-ink-2">
-            <Checkbox
-              checked={field.aktif}
-              onChange={(e) =>
-                updateField(fieldClientId, { aktif: e.target.checked })
-              }
-            />
-            Aktif
-          </label>
-        </div>
-
         <div>
           <label className="block text-xs font-medium text-ink-2 mb-1">
             Placeholder (opsional)
@@ -620,7 +654,7 @@ function FieldSettings({
                 (hasOptions || sumberAktif ? (
                   <StatusBadge variant="done">Siap</StatusBadge>
                 ) : (
-                  <AlertTriangle className="w-3 h-3 text-warning" />
+                  <AlertTriangle className="h-3.5 w-3.5 text-danger" />
                 ))}
             </legend>
 
@@ -691,50 +725,71 @@ function FieldSettings({
             {!sumberAktif ? (
               <>
                 {field.opsi.length === 0 ? (
-                  <p className="mt-2 text-sm text-muted text-center py-2">
+                  <p className="mt-2 py-2 text-center text-sm text-muted">
                     Belum ada opsi
                   </p>
                 ) : (
-                  <div className="grid gap-2 mt-2">
-                    {field.opsi.map((o) => (
-                      <div
-                        key={o.clientId}
-                        className="grid grid-cols-[1fr_1fr_auto] gap-2"
-                      >
-                        <Input
-                          value={o.value}
-                          placeholder="nilai tersimpan"
-                          onChange={(e) =>
-                            updateOpsi(fieldClientId, o.clientId, {
-                              value: e.target.value,
-                            })
-                          }
-                        />
-                        <Input
-                          value={o.label}
-                          placeholder="teks untuk petugas"
-                          onChange={(e) =>
-                            updateOpsi(fieldClientId, o.clientId, {
-                              label: e.target.value,
-                            })
-                          }
-                        />
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-destructive"
-                          onClick={() => deleteOpsi(fieldClientId, o.clientId)}
-                        >
-                          <X className="w-3 h-3" />
-                        </Button>
-                      </div>
-                    ))}
+                  <div className="mt-2 overflow-hidden rounded-lg border border-line bg-surface">
+                    <table className="w-full border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-line bg-surface-2 text-left text-[11px] font-semibold text-muted">
+                          <th className="px-2 py-1.5">Label</th>
+                          <th className="px-2 py-1.5">Key (opsional)</th>
+                          <th className="w-8 px-1 py-1.5" aria-label="Hapus" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {field.opsi.map((o) => (
+                          <tr key={o.clientId}>
+                            <td className="p-1.5">
+                              <input
+                                type="text"
+                                value={o.label}
+                                placeholder="Label"
+                                onChange={(e) =>
+                                  updateOpsi(fieldClientId, o.clientId, {
+                                    label: e.target.value,
+                                  })
+                                }
+                                className="w-full rounded border border-control bg-surface px-2 py-1.5 text-xs text-ink outline-none placeholder:text-muted-soft focus:border-accent focus:ring-1 focus:ring-accent-light"
+                              />
+                            </td>
+                            <td className="p-1.5">
+                              <input
+                                type="text"
+                                value={o.value}
+                                placeholder="kode_opsi"
+                                onChange={(e) =>
+                                  updateOpsi(fieldClientId, o.clientId, {
+                                    value: e.target.value,
+                                  })
+                                }
+                                className="w-full rounded border border-control bg-surface px-2 py-1.5 font-mono text-xs text-ink outline-none placeholder:font-sans placeholder:text-muted-soft focus:border-accent focus:ring-1 focus:ring-accent-light"
+                              />
+                            </td>
+                            <td className="p-1 text-center">
+                              <button
+                                type="button"
+                                aria-label="Hapus opsi"
+                                title="Hapus opsi"
+                                onClick={() =>
+                                  deleteOpsi(fieldClientId, o.clientId)
+                                }
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-danger transition-colors hover:bg-danger-soft"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="w-full mt-2"
+                  className="mt-2 w-full"
                   onClick={() => addOpsi(fieldClientId)}
                 >
                   + Tambah opsi
@@ -743,54 +798,75 @@ function FieldSettings({
             ) : isSuggest ? (
               <>
                 <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
-                  <Lightbulb className="w-3.5 h-3.5 text-warning" /> Daftar
+                  <Lightbulb className="h-3.5 w-3.5 text-amber-500" /> Daftar
                   saran
                 </div>
                 {field.opsi.length === 0 ? (
-                  <p className="mt-1 text-sm text-muted text-center py-2">
+                  <p className="mt-1 py-2 text-center text-sm text-muted">
                     Belum ada saran. Field tetap bisa diisi bebas.
                   </p>
                 ) : (
-                  <div className="grid gap-2 mt-1">
-                    {field.opsi.map((o) => (
-                      <div
-                        key={o.clientId}
-                        className="grid grid-cols-[1fr_1fr_auto] gap-2"
-                      >
-                        <Input
-                          value={o.value}
-                          placeholder="saran"
-                          onChange={(e) =>
-                            updateOpsi(fieldClientId, o.clientId, {
-                              value: e.target.value,
-                            })
-                          }
-                        />
-                        <Input
-                          value={o.label}
-                          placeholder="teks yang muncul"
-                          onChange={(e) =>
-                            updateOpsi(fieldClientId, o.clientId, {
-                              label: e.target.value,
-                            })
-                          }
-                        />
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-destructive"
-                          onClick={() => deleteOpsi(fieldClientId, o.clientId)}
-                        >
-                          <X className="w-3 h-3" />
-                        </Button>
-                      </div>
-                    ))}
+                  <div className="mt-1 overflow-hidden rounded-lg border border-line bg-surface">
+                    <table className="w-full border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-line bg-surface-2 text-left text-[11px] font-semibold text-muted">
+                          <th className="px-2 py-1.5">Label</th>
+                          <th className="px-2 py-1.5">Key (opsional)</th>
+                          <th className="w-8 px-1 py-1.5" aria-label="Hapus" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {field.opsi.map((o) => (
+                          <tr key={o.clientId}>
+                            <td className="p-1.5">
+                              <input
+                                type="text"
+                                value={o.label}
+                                placeholder="Label"
+                                onChange={(e) =>
+                                  updateOpsi(fieldClientId, o.clientId, {
+                                    label: e.target.value,
+                                  })
+                                }
+                                className="w-full rounded border border-control bg-surface px-2 py-1.5 text-xs text-ink outline-none placeholder:text-muted-soft focus:border-accent focus:ring-1 focus:ring-accent-light"
+                              />
+                            </td>
+                            <td className="p-1.5">
+                              <input
+                                type="text"
+                                value={o.value}
+                                placeholder="kode_opsi"
+                                onChange={(e) =>
+                                  updateOpsi(fieldClientId, o.clientId, {
+                                    value: e.target.value,
+                                  })
+                                }
+                                className="w-full rounded border border-control bg-surface px-2 py-1.5 font-mono text-xs text-ink outline-none placeholder:font-sans placeholder:text-muted-soft focus:border-accent focus:ring-1 focus:ring-accent-light"
+                              />
+                            </td>
+                            <td className="p-1 text-center">
+                              <button
+                                type="button"
+                                aria-label="Hapus saran"
+                                title="Hapus saran"
+                                onClick={() =>
+                                  deleteOpsi(fieldClientId, o.clientId)
+                                }
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-danger transition-colors hover:bg-danger-soft"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="w-full mt-2"
+                  className="mt-2 w-full"
                   onClick={() => addOpsi(fieldClientId)}
                 >
                   + Tambah saran
