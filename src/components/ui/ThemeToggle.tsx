@@ -1,8 +1,8 @@
 import { MoonIcon, SunIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { applyThemeMode, readThemeMode } from '@/lib/theme'
+import { useEffect } from 'react'
+import { applyThemeMode } from '@/lib/theme'
 import type { ThemeMode } from '@/lib/theme'
-import { useMantineColorScheme } from '@mantine/core'
+import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
 import { cn } from '@/lib/utils'
 
 export default function ThemeToggle({
@@ -14,36 +14,13 @@ export default function ThemeToggle({
   showLabel?: boolean
   fullWidth?: boolean
 }) {
-  const [mode, setMode] = useState<ThemeMode>('light')
   const { setColorScheme } = useMantineColorScheme()
+  const mode = useComputedColorScheme('light', {
+    getInitialValueInEffect: true,
+  })
 
   useEffect(() => {
-    const initialMode = readThemeMode()
-    setMode(initialMode)
-    applyThemeMode(initialMode)
-    setColorScheme(initialMode)
-  }, [setColorScheme])
-
-  /**
-   * Ikuti perubahan sistem hanya selama user belum memilih sendiri. Begitu
-   * `theme` sudah tersimpan, pilihan toggle yang menang.
-   */
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = () => {
-      if (window.localStorage.getItem('theme')) return
-      const modeSistem: ThemeMode = media.matches ? 'dark' : 'light'
-      setMode(modeSistem)
-      applyThemeMode(modeSistem)
-      setColorScheme(modeSistem)
-    }
-
-    media.addEventListener('change', onChange)
-    return () => media.removeEventListener('change', onChange)
-  }, [setColorScheme])
-
-  /** Status bar PWA ikut warna tema, bukan selalu putih. */
-  useEffect(() => {
+    applyThemeMode(mode)
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) {
       meta.setAttribute('content', mode === 'dark' ? '#0e1110' : '#f5f9f7')
@@ -52,10 +29,8 @@ export default function ThemeToggle({
 
   function toggleMode() {
     const nextMode: ThemeMode = mode === 'light' ? 'dark' : 'light'
-    setMode(nextMode)
-    applyThemeMode(nextMode)
+    applyThemeMode(nextMode, true)
     setColorScheme(nextMode)
-    window.localStorage.setItem('theme', nextMode)
   }
 
   const label =

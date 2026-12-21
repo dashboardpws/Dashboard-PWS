@@ -108,13 +108,6 @@ function PaletteItemDraggable({
   )
 }
 
-/**
- * Satu template siap pakai.
- *
- * Ikon memakai nama ikon dari katalog, bukan tipe field: dua template sama-sama
- * `radio` (mis. agama dan pendidikan) butuh ikon berbeda supaya mudah dibedakan
- * saat memilih.
- */
 function TemplateDraggable({
   template,
   onDragStart,

@@ -1,16 +1,4 @@
-/**
- * Nilai enum Postgres yang dipakai sebagai pilihan jawaban form.
- *
- * Dipisah dari `src/lib/schema/type-enum.ts` karena file itu mendefinisikan
- * `pgEnum(...)`, yang menarik `drizzle-orm/pg-core` ke bundle. Katalog sumber
- * opsi (`sumber-opsi.ts`) dan preview Form Builder membutuh daftar nilai ini di
- * sisi klien, jadi nilainya harus hidup di modul yang bebas drizzle.
- *
- * Nilai di sini adalah sumber kebenaran yang sama dengan enum di database:
- * `pgEnum('agama', AGAMA_VALUES)` memakai array ini juga. Mengubah daftar di sini
- * berarti mengubah tipe enum, jadi perlu ALTER TYPE — bukan sekadar edit kode.
- */
-
+// Dipakai ulang oleh pgEnum di `src/lib/schema/type-enum.ts`; mengubah nilai butuh `ALTER TYPE` di Postgres.
 export const STATUS_KAWIN_VALUES = [
   'belum kawin',
   'kawin',

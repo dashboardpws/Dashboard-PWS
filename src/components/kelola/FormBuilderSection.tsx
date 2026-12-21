@@ -97,10 +97,6 @@ export function FormBuilderSection({
     setDeskripsi('')
   }
 
-  /**
-   * Hapus form lalu sebut angka yang benar-benar hilang, supaya admin tidak
-   * hanya melihat toast "berhasil" tanpa tahu combien data yang ikut hilang.
-   */
   const konfirmasiHapus = async (konfirmasiNama: string | null) => {
     if (!targetHapus) return
     const hasil = await hapusForm(
@@ -124,7 +120,6 @@ export function FormBuilderSection({
     }
   }, [definisi, loadDocument, clearDocument])
 
-  /** Hapus versi lalu sebut jumlah struktur yang ikut terhapus. */
   const konfirmasiHapusDraft = async () => {
     const berhasil = await hapusDraft()
     if (!berhasil) return
@@ -267,8 +262,6 @@ export function FormBuilderSection({
                   >
                     Draft Berikutnya
                   </Button>
-                  {/* Published tetap dilindungi; draft dan arsip dapat dihapus
-                      selama bukan versi terakhir. Server memeriksa isian ulang. */}
                   {versiTerpilih &&
                   (versiTerpilih.status === 'draft' ||
                     versiTerpilih.status === 'archived') &&

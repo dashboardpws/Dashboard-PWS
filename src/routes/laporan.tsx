@@ -1,11 +1,4 @@
-import {
-  Fragment,
-  useCallback,
-  useMemo,
-  useState,
-  useEffect,
-  useRef,
-} from 'react'
+import { Fragment, useCallback, useMemo, useState, useEffect } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Skeleton } from '@mantine/core'
@@ -14,6 +7,7 @@ import {
   getFormAdaSubmit,
   getJumlahWargaTerdata,
   getLaporanKunjunganRumah,
+  getLaporanPrioritas,
   getRiwayatSubmit,
   listKegiatan,
 } from '@/lib/api/server-fns'
@@ -51,6 +45,7 @@ import {
 import { requireAuth } from '@/lib/auth/auth'
 import { DataSasaranSection } from '@/components/laporan/DataSasaranSection'
 import type { FilterSasaran } from '@/components/laporan/DataSasaranSection'
+import { PrioritasSection } from '@/components/laporan/PrioritasSection'
 import { RiwayatSubmitSection } from '@/components/laporan/RiwayatSubmitSection'
 import { AnggotaSubmitDetail } from '@/components/laporan/AnggotaSubmitDetail'
 import type { AnggotaRingkas } from '@/lib/laporan/anggota-submit'
@@ -59,9 +54,8 @@ import { KopSection } from '@/components/laporan/KopSection'
 import { KopSurat } from '@/components/laporan/KopSurat'
 import { KopTable } from '@/components/laporan/KopTable'
 import { paginate } from '@/lib/laporan/report-shared'
-import { cetakElemen } from '@/lib/laporan/cetak'
 
-type TabLaporan = 'kunjungan' | 'kegiatan' | 'riwayat' | 'sasaran'
+type TabLaporan = 'kunjungan' | 'kegiatan' | 'riwayat' | 'sasaran' | 'prioritas'
 
 interface SearchLaporan {
   period?: string
@@ -109,12 +103,14 @@ export const Route = createFileRoute('/laporan')({
       riwayatSubmit,
       formAdaSubmit,
       wargaTerdata,
+      prioritasKelurahan,
     ] = await Promise.all([
       getLaporanKunjunganRumah(),
       listKegiatan(),
       getRiwayatSubmit({ data: {} }),
       getFormAdaSubmit(),
       getJumlahWargaTerdata(),
+      getLaporanPrioritas(),
     ])
     return {
       kunjunganRumah,
@@ -122,6 +118,7 @@ export const Route = createFileRoute('/laporan')({
       riwayatSubmit,
       formAdaSubmit,
       wargaTerdata,
+      prioritasKelurahan,
     }
   },
   pendingComponent: LaporanPending,
@@ -146,6 +143,7 @@ function Laporan() {
     riwayatSubmit,
     formAdaSubmit,
     wargaTerdata,
+    prioritasKelurahan,
   } = Route.useLoaderData()
   const kegiatanRows = kegiatanRaw as unknown as KegiatanRecord[]
   const { opsi: fasilitas } = useFasilitas()
@@ -185,7 +183,9 @@ function Laporan() {
         ? 'riwayat'
         : nilai === 'sasaran'
           ? 'sasaran'
-          : 'kunjungan'
+          : nilai === 'prioritas'
+            ? 'prioritas'
+            : 'kunjungan'
   const [activeTab, setActiveTab] = useState<TabLaporan>(() =>
     tabDariSection(section),
   )
@@ -263,9 +263,6 @@ function Laporan() {
   const [ttdNama, setTtdNama] = useState('')
   const [ttdJabatan, setTtdJabatan] = useState('')
 
-  const kopIsianRef = useRef<HTMLDivElement>(null)
-  const kopKegiatanRef = useRef<HTMLDivElement>(null)
-
   useEffect(() => {
     if (hasPeriod) {
       setDari(periodDari)
@@ -273,7 +270,6 @@ function Laporan() {
     }
   }, [period, periodDari, periodSampai])
 
-  // Kunjungan Rumah
   const filtered = useMemo(() => {
     return rows.filter(
       (r) =>
@@ -372,7 +368,6 @@ function Laporan() {
       .catch(() => toast('Gagal menyalin ringkasan.'))
   }
 
-  // Kegiatan Pemberdayaan
   const filteredKegiatan = useMemo(() => {
     return kegiatanRows.filter(
       (r) =>
@@ -468,9 +463,8 @@ function Laporan() {
 
   return (
     <AppShell>
-      <PageHeader title="Laporan" />
+      <PageHeader title="Laporan" className="no-print" />
 
-      {/* Tab datar bergaris bawah: ringkas supaya seluruh tab tampil penuh di layar HP */}
       <div
         role="tablist"
         aria-label="Jenis laporan"
@@ -508,9 +502,16 @@ function Laporan() {
         >
           Data Sasaran
         </Tab>
+        <Tab
+          role="tab"
+          aria-selected={activeTab === 'prioritas'}
+          active={activeTab === 'prioritas'}
+          onClick={() => pilihTab('prioritas')}
+        >
+          Prioritas
+        </Tab>
       </div>
 
-      {/* Filter umum langsung di bawah tab untuk Kunjungan & Kegiatan */}
       {activeTab === 'kunjungan' || activeTab === 'kegiatan' ? (
         <div
           className="no-print mt-4 flex flex-wrap items-center gap-2.5 max-md:grid max-md:grid-cols-2"
@@ -571,7 +572,6 @@ function Laporan() {
         </div>
       ) : null}
 
-      {/* TAB 1: KUNJUNGAN RUMAH */}
       {activeTab === 'kunjungan' ? (
         <>
           <div className="no-print mt-5 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0">
@@ -778,63 +778,59 @@ function Laporan() {
             countText={`${formatAngka(filtered.length)} baris (maks. 60 ditampilkan pada kop cetak)`}
             onDownloadCsv={downloadCsvKunjunganRumah}
             onCopySummary={copySummary}
-            onCetak={() => cetakElemen(kopIsianRef.current)}
           />
 
-          <div ref={kopIsianRef}>
-            <KopSurat
-              judul={judul}
-              subtitle={`Periode ${fmtDate(dari)} s.d. ${fmtDate(sampai)} · ${namaFormFilter} · ${formatAngka(filtered.length)} kunjungan`}
-              ttdNama={ttdNama}
-              ttdJabatan={ttdJabatan}
-            >
-              <KopTable
-                headers={[
-                  'No',
-                  'Tanggal',
-                  'Warga',
-                  'Kelurahan',
-                  'Petugas',
-                  'Status',
-                ]}
-                colSpan={6}
-                emptyMessage="Belum ada data pada periode ini."
-                rows={kopRows}
-                renderRow={(r, i) => (
-                  <tr
-                    key={r.id}
-                    className="border-b border-line-2 last:border-none"
-                  >
-                    <td className="num px-3 py-2 text-right">{i + 1}</td>
-                    <td className="num whitespace-nowrap px-3 py-2">
-                      {fmtDate(r.tanggal)}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="font-medium text-ink-strong">
-                        {r.nama || 'Tanpa warga'}
+          <KopSurat
+            judul={judul}
+            subtitle={`Periode ${fmtDate(dari)} s.d. ${fmtDate(sampai)} · ${namaFormFilter} · ${formatAngka(filtered.length)} kunjungan`}
+            ttdNama={ttdNama}
+            ttdJabatan={ttdJabatan}
+          >
+            <KopTable
+              headers={[
+                'No',
+                'Tanggal',
+                'Warga',
+                'Kelurahan',
+                'Petugas',
+                'Status',
+              ]}
+              colSpan={6}
+              emptyMessage="Belum ada data pada periode ini."
+              rows={kopRows}
+              renderRow={(r, i) => (
+                <tr
+                  key={r.id}
+                  className="border-b border-line-2 last:border-none"
+                >
+                  <td className="num px-3 py-2 text-right">{i + 1}</td>
+                  <td className="num whitespace-nowrap px-3 py-2">
+                    {fmtDate(r.tanggal)}
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="font-medium text-ink-strong">
+                      {r.nama || 'Tanpa warga'}
+                    </div>
+                    {(r.nikKk ?? r.nik) ? (
+                      <div className="text-xs text-muted">
+                        NIK {r.nikKk ?? r.nik}
                       </div>
-                      {(r.nikKk ?? r.nik) ? (
-                        <div className="text-xs text-muted">
-                          NIK {r.nikKk ?? r.nik}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2">
-                      Kel. {formatNamaWilayah(r.kelurahan)}
-                    </td>
-                    <td className="px-3 py-2 text-muted">{r.petugas}</td>
-                    <td className="px-3 py-2">
-                      <StatusBadge value="Selesai" />
-                    </td>
-                  </tr>
-                )}
-              />
-            </KopSurat>
-          </div>
+                    ) : null}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2">
+                    Kel. {formatNamaWilayah(r.kelurahan)}
+                  </td>
+                  <td className="px-3 py-2 text-muted">{r.petugas}</td>
+                  <td className="px-3 py-2">
+                    <StatusBadge value="Selesai" />
+                  </td>
+                </tr>
+              )}
+            />
+          </KopSurat>
         </>
       ) : null}
 
-      {/* TAB 2: KEGIATAN POSYANDU */}
       {activeTab === 'kegiatan' ? (
         <>
           <div className="no-print mt-5 grid grid-cols-4 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0">
@@ -960,60 +956,51 @@ function Laporan() {
             csvLabel="Unduh CSV"
             onDownloadCsv={downloadKegiatanCsv}
             onCopySummary={copyKegiatanSummary}
-            onCetak={() => cetakElemen(kopKegiatanRef.current)}
           />
 
-          <div ref={kopKegiatanRef}>
-            <KopSurat
-              judul={gJudul}
-              subtitle={`Periode ${fmtDate(dari)} s.d. ${fmtDate(sampai)} · ${filteredKegiatan.length} kegiatan · ${totalHadir}/${totalPeserta} hadir (${pctHadir}%)`}
-              ttdNama={ttdNama}
-              ttdJabatan={ttdJabatan}
-            >
-              <KopTable
-                headers={[
-                  'No',
-                  'Tanggal',
-                  'Kegiatan',
-                  'Lokasi',
-                  'Petugas',
-                  'Hadir',
-                ]}
-                colSpan={6}
-                emptyMessage="Belum ada kegiatan pada periode ini."
-                rows={gKopRows}
-                renderRow={(r, i) => (
-                  <tr
-                    key={i}
-                    className="border-b border-line-2 last:border-none"
-                  >
-                    <td className="num px-3 py-2 text-right">{i + 1}</td>
-                    <td className="num whitespace-nowrap px-3 py-2">
-                      {fmtDate(r.tgl)} {r.jam ? `· ${r.jam}` : ''}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="font-medium text-ink-strong">
-                        {r.nama}
-                      </div>
-                      <div className="text-xs text-muted">{r.jenis}</div>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2">
-                      Kel. {formatNamaWilayah(r.kel)}{' '}
-                      {r.posy ? `· ${r.posy}` : ''} · {r.lokasi}
-                    </td>
-                    <td className="px-3 py-2 text-muted">{r.petugas}</td>
-                    <td className="num whitespace-nowrap px-3 py-2 text-right">
-                      {r.hadir}/{r.total}
-                    </td>
-                  </tr>
-                )}
-              />
-            </KopSurat>
-          </div>
+          <KopSurat
+            judul={gJudul}
+            subtitle={`Periode ${fmtDate(dari)} s.d. ${fmtDate(sampai)} · ${filteredKegiatan.length} kegiatan · ${totalHadir}/${totalPeserta} hadir (${pctHadir}%)`}
+            ttdNama={ttdNama}
+            ttdJabatan={ttdJabatan}
+          >
+            <KopTable
+              headers={[
+                'No',
+                'Tanggal',
+                'Kegiatan',
+                'Lokasi',
+                'Petugas',
+                'Hadir',
+              ]}
+              colSpan={6}
+              emptyMessage="Belum ada kegiatan pada periode ini."
+              rows={gKopRows}
+              renderRow={(r, i) => (
+                <tr key={i} className="border-b border-line-2 last:border-none">
+                  <td className="num px-3 py-2 text-right">{i + 1}</td>
+                  <td className="num whitespace-nowrap px-3 py-2">
+                    {fmtDate(r.tgl)} {r.jam ? `· ${r.jam}` : ''}
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="font-medium text-ink-strong">{r.nama}</div>
+                    <div className="text-xs text-muted">{r.jenis}</div>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2">
+                    Kel. {formatNamaWilayah(r.kel)}{' '}
+                    {r.posy ? `· ${r.posy}` : ''} · {r.lokasi}
+                  </td>
+                  <td className="px-3 py-2 text-muted">{r.petugas}</td>
+                  <td className="num whitespace-nowrap px-3 py-2 text-right">
+                    {r.hadir}/{r.total}
+                  </td>
+                </tr>
+              )}
+            />
+          </KopSurat>
         </>
       ) : null}
 
-      {/* TAB 3: RIWAYAT FORMULIR */}
       {activeTab === 'riwayat' ? (
         <RiwayatSubmitSection
           rows={riwayatSubmit}
@@ -1026,7 +1013,6 @@ function Laporan() {
         />
       ) : null}
 
-      {/* TAB 4: DATA SASARAN */}
       {activeTab === 'sasaran' ? (
         <DataSasaranSection
           q={sasaranQ}
@@ -1034,6 +1020,15 @@ function Laporan() {
           kel={sasaranKel}
           page={sasaranPage}
           onFilterChange={ubahFilterSasaran}
+        />
+      ) : null}
+
+      {/* TAB 5: PRIORITAS */}
+      {activeTab === 'prioritas' ? (
+        <PrioritasSection
+          data={prioritasKelurahan}
+          kel={kel}
+          onKelChange={setKel}
         />
       ) : null}
     </AppShell>

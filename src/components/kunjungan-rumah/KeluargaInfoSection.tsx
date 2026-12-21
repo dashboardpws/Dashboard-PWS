@@ -32,9 +32,6 @@ const PLACEHOLDER: Partial<Record<string, string>> = {
   puskesmas: 'cth. Puskesmas Trajeng',
 }
 
-// Opsi wilayah default diprioritaskan untuk area kerja Puskesmas Trajeng agar
-// kader langsung memilih tanpa salah ketik, sambil tetap menampung nilai lama
-// dari data impor.
 const PUSTU_DEFAULT = [
   'Pustu Trajeng',
   'Pustu Ngemplakrejo',
@@ -156,8 +153,6 @@ function opsiDropdownWilayah(
   }
 }
 
-/** Panjang ketikan minimum sebelum server mencari suggestion — 3 huruf sudah
- *  cukup unik di 20 ribu baris data import. */
 const MIN_KETIK = 3
 const DEBOUNCE_MS = 300
 
@@ -184,18 +179,13 @@ export function KeluargaInfoSection({
     [templates.keluargaInfo],
   )
 
-  // Suggestion warga sasaran. Satu state dipakai bersama oleh input NIK dan
-  // nama KK; `sumber` menentukan input mana yang sedang diketik supaya pilihan
-  // tidak muncul di tempat yang tidak diklik.
   const [saran, setSaran] = useState<{
     sumber: 'nik' | 'namaKK'
     rows: SasaranSuggestion[]
   } | null>(null)
   const [saranBusy, setSaranBusy] = useState(false)
 
-  // `pilihSaran` async: Sanitasi dibaca setelah dua `await`, jadi `state` dari
-  // render itu sudah basi kalau ada dispatch di antaranya. Ref ini menyimpan
-  // snapshot terbaru supaya isian kader yang belum tersentuh tidak hilang.
+  // Simpan snapshot state terbaru agar bacaan sanitasi setelah await di pilihSaran tidak basi.
   const stateRef = useRef(state)
   useEffect(() => {
     stateRef.current = state
@@ -242,17 +232,7 @@ export function KeluargaInfoSection({
     setSaran((s) => (s?.sumber === sumber ? s : { sumber, rows: [] }))
   const tutupSaran = () => setSaran(null)
 
-  // [perbaikan] memilih warga mengisi tiga hal sekaligus: header, seluruh
-  //   anggota household-nya, dan isian awal Sanitasi dari riwayat kesehatan
-  //   keluarga — expect: A = kepala keluarga dan B, C, D anggotanya, maka pilih
-  //   A maupun B, C, D berakhir dengan anggota [A, B, C, D]. `APPLY_SASARAN`
-  //   dispatch lebih dulu supaya header terisi tanpa menunggu jaringan; dua
-  //   fetch lain jalan paralel karena keduanya cuma membaca dan tidak saling
-  //   bergantung. `requestId` mencegah jawaban basi menimpa pilihan baru.
   const requestId = useRef(0)
-  // Loader penutup: isian dan anggota datang dari dua query setelah pilihan
-  // ditekan, jadi tanpa penanda ini kader bisa menyimpan record dalam keadaan
-  // setengah terisi dan mengira itu keadaan final.
   const [mengisiOtomatis, setMengisiOtomatis] = useState(false)
   const pilihSaran = async (row: SasaranSuggestion) => {
     const iniRequest = ++requestId.current
@@ -260,12 +240,8 @@ export function KeluargaInfoSection({
     else dispatch({ type: 'APPLY_SASARAN', row })
     setSaran(null)
 
-    // Semua riwayat dibaca paralel; penilaian KR dipasang setelah anggota baru
-    // selesai dimuat agar relasi lokal `anggotaId` memakai ID yang baru.
-    // Alamat dan `jumlah_art` ikut dikirim — tanpa keduanya pencarian satu nama
-    // KK bisa menarik puluhan keluarga yang kebetulan sama namanya (sudah
-    // pernah terjadi: 53 baris untuk satu pilihan). `jumlah_art` hanya ada di
-    // baris import, jadi `null` untuk warga yang sudah tersimpan.
+    // Alamat ikut dikirim agar nama KK kembar tidak menarik keluarga lain (pernah menarik 53 baris).
+    // Penilaian dipasang setelah anggota dimuat agar anggotaId memakai ID terbaru.
     setMengisiOtomatis(true)
     const kunci = {
       namaKk: row.namaKk,
@@ -274,7 +250,6 @@ export function KeluargaInfoSection({
       kecamatan: row.kecamatan,
       rt: row.rt,
       rw: row.rw,
-      jumlahArt: row.jumlahArt ?? null,
     }
     const bolehCari = !!kunci.namaKk.trim() || !!kunci.nik.trim()
     const [hasilAnggota, hasilRiwayat, hasilPenilaian] = await Promise.all([
@@ -295,9 +270,6 @@ export function KeluargaInfoSection({
         },
       }).catch(() => null),
     ])
-    // Syarat stale dicek SEBELUM `finally` yang membuka loader: kalau pilihan
-    // sudah diganti, loader milik permintaan yang lebih baru yang harus tetap
-    // terbuka.
     const stale = requestId.current !== iniRequest
     if (!stale) {
       if (hasilAnggota && hasilAnggota.length > 0)
@@ -313,18 +285,12 @@ export function KeluargaInfoSection({
           penilaianByKey: hasilPenilaian.penilaian,
         })
 
-      // Sanitasi digabung dari dua sumber: riwayat pemeriksaan impor, lalu
-      // record KR terbaru menimpa field yang benar-benar terisi. Record KR
-      // satu-satunya sumber `ventilasi`/`dm`.
       const patchImpor = patchSanitasiDariRiwayat(
         hasilRiwayat?.ada ?? false,
         hasilRiwayat?.nilai ?? {},
       )
       const patchKR = patchSanitasiDariRecordKR(hasilPenilaian?.sanitasi)
       if (Object.keys(patchImpor).length || Object.keys(patchKR).length) {
-        // Sanitasi dibaca dari snapshot state saat ini, bukan dari `state` render
-        // yang sudah ditutup `pilihSaran`: `ISI_ANGGOTA_KELUARGA` di atas bisa
-        // sudah mengubah state.
         dispatch({
           type: 'ISI_SANITASI_DARI_RIWAYAT',
           sanitasi: gabungPatchSanitasi(
@@ -340,21 +306,11 @@ export function KeluargaInfoSection({
   const saranUntuk = (sumber: 'nik' | 'namaKK') =>
     saran?.sumber === sumber ? saran.rows : null
 
-  // [perbaikan] ref input pemicu dropdown, diteruskan ke `SaranWargaDropdown`
-  //   sebagai `anchorRef` — expect: klik pada input yang sedang diketik tidak lagi
-  //   dibaca "klik luar" oleh penutup dropdown, jadi suggestion tidak hilang.
   const anchorNik = useRef<HTMLInputElement>(null)
   const anchorKK = useRef<HTMLInputElement>(null)
   const anchorOf = (sumber: 'nik' | 'namaKK'): RefObject<HTMLElement | null> =>
     sumber === 'nik' ? anchorNik : anchorKK
 
-  // [perbaikan] klik pada field = terima suggestion teratas, bukan
-  //   hanya membuka dropdown — expect: mengetik "3575" atau "syah" lalu klik
-  //   field langsung terisi penuh dari Data Sasaran, tanpa melengkapi ketikan
-  //   manual. Baris teratas dipakai apa adanya karena server sudah mengurutkan
-  //   hasil (cocok persis dulu); syarat "nilai sudah terisi" hanya menjaga agar
-  //   klik tidak menimpa ketikan dengan baris yang tidak punya nilai untuk field
-  //   ini.
   const nilaiSaran = (row: SasaranSuggestion, sumber: 'nik' | 'namaKK') =>
     (sumber === 'nik' ? normalkanNik(row.nik) : row.namaKk).trim()
 
@@ -421,10 +377,7 @@ export function KeluargaInfoSection({
                   value={state.info[f.id]}
                   ref={sumber === 'nik' ? anchorNik : anchorKK}
                   onFocus={() => bukaSaran(sumber)}
-                  // [perbaikan] klik juga membuka suggestion, bukan cuma fokus —
-                  //   expect: field yang sedang diketik langsung menampilkan pilihan
-                  //   walaupun inputnya sudah fokus dan dropdown sempat tertutup.
-                  //   Kalau ada baris yang melengkapi ketikan, klik langsung menerimanya.
+                  // Buka ulang saran saat klik pada input yang sudah fokus setelah dropdown ditutup.
                   onClick={() => klikSaran(sumber, rows)}
                   onChange={(e) => {
                     bukaSaran(sumber)

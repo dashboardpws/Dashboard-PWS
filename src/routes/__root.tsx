@@ -3,11 +3,14 @@ import { useEffect } from 'react'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
-// Mantine Imports
-import { ColorSchemeScript, MantineProvider, createTheme } from '@mantine/core'
+import {
+  ColorSchemeScript,
+  MantineProvider,
+  createTheme,
+  localStorageColorSchemeManager,
+} from '@mantine/core'
 import { Notifications } from '@mantine/notifications'
 
-// Mantine CSS Styles
 import '@mantine/core/styles.css'
 import '@mantine/charts/styles.css'
 import '@mantine/notifications/styles.css'
@@ -15,14 +18,17 @@ import '@mantine/notifications/styles.css'
 import appCss from '@/styles.css?url'
 import { AuthProvider } from '@/providers/auth'
 import { TourProvider } from '@/providers/tour'
-import { THEME_INIT_SCRIPT } from '@/lib/theme'
+import { THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from '@/lib/theme'
 import icon from '@/assets/brandIcon.png'
 
-// Samakan font Mantine dengan aplikasi (satu keluarga DM Sans, tanpa monospace terpisah).
 const mantineTheme = createTheme({
   fontFamily: "'DM Sans', system-ui, -apple-system, sans-serif",
   fontFamilyMonospace: "'DM Sans', system-ui, -apple-system, sans-serif",
   defaultRadius: 'sm',
+})
+
+const colorSchemeManager = localStorageColorSchemeManager({
+  key: THEME_STORAGE_KEY,
 })
 
 export const Route = createRootRoute({
@@ -58,7 +64,6 @@ export const Route = createRootRoute({
     ],
   }),
   shellComponent: RootDocument,
-  // Tanpa ini, route yang tidak cocok jatuh ke fallback "Not Found" bawaan router.
   notFoundComponent: () => (
     <div className="grid min-h-screen place-items-center bg-canvas px-4 text-center">
       <div className="rounded-[8px] border border-line bg-surface px-8 py-7">
@@ -79,11 +84,18 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
-        <ColorSchemeScript />
+        <ColorSchemeScript
+          localStorageKey={THEME_STORAGE_KEY}
+          defaultColorScheme="auto"
+        />
       </head>
       <body className="font-sans antialiased wrap-anywhere">
         <AuthProvider>
-          <MantineProvider theme={mantineTheme}>
+          <MantineProvider
+            theme={mantineTheme}
+            colorSchemeManager={colorSchemeManager}
+            defaultColorScheme="auto"
+          >
             <Notifications position="bottom-right" limit={2} zIndex={1000} />
             <TourProvider>
               <ServiceWorkerRegistration />

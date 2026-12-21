@@ -1,14 +1,3 @@
-/**
- * Sumber data notifikasi, dipakai dua jalur:
- *
- * - `getNotifikasiData` (dalam aplikasi, lewat sesi)
- * - cron pengiriman Web Push (tanpa sesi)
- *
- * Keduanya wajib melihat angka yang sama. Justru itu fungsi ini ada: kalau
- * query-nya ditulis dua kali, lonceng dan push bisa melaporkan jumlah
- * peringatan yang berbeda.
- */
-
 import type { NotifikasiData } from '@/lib/notifikasi/types'
 import {
   deriveJadwal,
@@ -21,8 +10,7 @@ import { listKunjunganRumahRecords } from '@/lib/server/kunjungan-rumah.server'
 export async function ambilNotifikasiData(): Promise<NotifikasiData> {
   const [kelurahan, records] = await Promise.all([
     queryKelurahanStats(),
-    // Diabaikan saat migrasi belum lengkap; lihat catatan di `getNotifikasiData`.
-    listKunjunganRumahRecords().catch(() => [] as Record<string, unknown>[]),
+    listKunjunganRumahRecords(),
   ])
   const visits = keVisitRecord(records)
   return {

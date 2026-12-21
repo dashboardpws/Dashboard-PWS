@@ -10,11 +10,6 @@ import {
 } from '@/lib/notifikasi/toast-dedup'
 import { warningTarget } from '@/lib/dashboard/warning'
 
-/**
- * Menampilkan maksimal SATU pengingat ringkas per sesi agar layar HP tidak
- * tertutup tumpukan notifikasi. Di Dashboard sendiri bagian "Perlu Perhatian"
- * sudah tampil langsung sehingga toast tidak perlu muncul di sana.
- */
 export function NotifikasiToast() {
   const location = useLocation()
   const { warnings, loading, error } = useNotifikasi()

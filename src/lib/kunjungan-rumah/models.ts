@@ -1,8 +1,5 @@
 import type { SasaranKey } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-form'
 
-// Sumber tunggal untuk model domain kunjungan rumah.
-// Dipindah dari hooks/use-kunjungan (hook dihapus, tipe tetap di sini).
-
 export interface AnggotaKeluarga {
   id: string
   nama: string
@@ -27,7 +24,6 @@ export interface PenilaianForm {
 
 export interface MasalahTindak {
   id: string
-  /** Ikat ke anggota keluarga lewat id, bukan nama — aman untuk nama kembar. */
   anggotaId?: string
   nama: string
   nik: string
@@ -53,8 +49,6 @@ export interface KeluargaInfo {
   namaKK: string
   /** NIK 16 digit untuk satu warga yang dihitung sebagai sasaran utama kunjungan ini. */
   nik: string
-  // [perbaikan] atribusi petugas eksplisit — expect: ikut tersimpan di record.info,
-  //   lalu dipetakan ke surveys.petugasId (uuid FK surveyor) saat sinkron ke DB nanti.
   petugasId: string
   petugasNama: string
   [key: string]: string
@@ -72,21 +66,18 @@ export interface Sanitasi {
   [key: string]: boolean | string
 }
 
-/** Satu foto dokumentasi kunjungan. `path` = object Storage privat (sumber kebenaran). */
 export interface KunjunganRumahFoto {
   id: string
   name: string
-  /** Object path di bucket privat `foto`, mis. `kunjungan-rumah/<uuid>.jpg`. */
   path?: string
-  /** URL sementara (signed/public lama) — hanya untuk pratinjau, tidak disimpan. */
+  /** Hanya untuk pratinjau; tidak disimpan. */
   fileUrl?: string
-  /** Base64 lawas/pratinjau sebelum upload — tidak disimpan untuk record baru. */
+  /** Pratinjau pra-upload atau record lawas; tidak disimpan untuk record baru. */
   dataUrl?: string
   caption: string
   takenAt: string
 }
 
-/** Baca field sanitasi (boolean|string) tanpa cast di lokasi pemanggil. */
 export function sanField(
   rec: Sanitasi,
   id: string,

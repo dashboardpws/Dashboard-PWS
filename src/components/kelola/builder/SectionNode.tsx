@@ -3,7 +3,7 @@ import { Plus, Trash2, GripVertical, FolderOpen } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import type { DraftSection, FlatNode, DraftField } from './types'
-import { SECTION_GROUP } from './tree'
+import { SECTION_GROUP } from './flat-tree'
 import { FieldNode } from './FieldNode'
 
 interface Props {
@@ -21,9 +21,7 @@ interface Props {
   onPreviewChange: (fieldClientId: string, value: unknown) => void
   onAddField: (sectionClientId: string) => void
   onUpdateSection: (clientId: string, patch: Partial<DraftSection>) => void
-  /** undefined = form ini mengunci struktur section, jadi tombolnya disembunyikan. */
   onDeleteSection?: (clientId: string) => void
-  /** undefined = field ini tidak boleh dihapus, jadi tombolnya disembunyikan. */
   onDeleteField?: (clientId: string) => void
 }
 
@@ -45,7 +43,6 @@ export function SectionNode({
   onDeleteSection,
   onDeleteField,
 }: Props) {
-  // Terima section (reorder) + field (pindah masuk) + palette (buat field baru).
   const { ref, isDropTarget, isDragging } = useSortable({
     id: section.clientId,
     index,

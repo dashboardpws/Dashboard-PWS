@@ -26,7 +26,6 @@ interface Props {
   isSelected: boolean
   onSelect: (clientId: string) => void
   onDeselect: () => void
-  /** undefined = field ini tidak boleh dihapus, jadi tombolnya disembunyikan. */
   onDeleteField?: (clientId: string) => void
   previewValue: unknown
   onPreviewChange: (value: unknown) => void
@@ -44,8 +43,6 @@ export function FieldNode({
   previewValue,
   onPreviewChange,
 }: Props) {
-  // Terima field (reorder) + palette (buat baru via section induk — lihat hook).
-  // Section ditolak: accept hanya field dan palette.
   const { ref, isDragging, isDropTarget } = useSortable({
     id: fieldClientId,
     index,
@@ -58,16 +55,11 @@ export function FieldNode({
 
   const needsOptions = TIPE_BUTUH_OPSI.includes(field.tipe)
   const hasOptions = field.opsi.some((o) => o.value.trim() && o.aktif)
-  // Field yang memakai sumber tidak punya baris opsi di form_field_options, jadi
-  // "butuh opsi jawaban" tidak boleh menyala hanya karena `opsi` kosong.
   const source = cariSumber(field.optionSourceType, field.optionSourceKey)
   const sumberDipakai =
     field.optionSourceType === SUMBER_SUGGEST || source !== null
-  const fieldPreview = fieldKeRuntime(field, index)
-
-  // Canvas hanya untuk mencoba bentuk input. Pencarian warga tetap milik alur
-  // pengisian petugas dan tidak boleh membuat request ketika admin mengetik.
-  fieldPreview.cariWarga = null
+  // Nonaktifkan pencarian warga di canvas agar ketikan tidak memicu request ke server.
+  const fieldPreview = { ...fieldKeRuntime(field, index), cariWarga: null }
 
   return (
     <div

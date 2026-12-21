@@ -3,7 +3,6 @@ import {
   queryWargaImportUntukCakupan,
 } from './sasaran.server'
 
-/** Cakupan satu kelurahan untuk kartu ringkasan dashboard. */
 export interface KelurahanStat {
   name: string
   total: number
@@ -12,15 +11,7 @@ export interface KelurahanStat {
   sub: string
 }
 
-/**
- * Cakupan kunjungan per kelurahan: berapa warga tercatat dan berapa yang sudah
- * punya ≥1 submission. Denominator berasal dari data import, agar warga yang
- * baru masuk `data_warga` setelah dikunjungi tidak menghilang dari target.
- *
- * Dipakai dashboard DAN halaman notifikasi, jadi perhitungannya hanya ada di
- * sini — keduanya harus menghitung "sasaran belum dikunjungi" dengan angka yang
- * sama, kalau tidak notifikasi dan dashboard bisa melaporkan jumlah berbeda.
- */
+// Denominator diambil dari data import agar warga yang baru masuk data_warga setelah dikunjungi tidak hilang dari target.
 export function kelurahanStatDari(
   warga: Array<{ nik: string | null; kelurahan: string | null }>,
   stats: Array<{ nik: string }>,

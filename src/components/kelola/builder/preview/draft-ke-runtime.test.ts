@@ -57,7 +57,6 @@ describe('draftKeRuntime', () => {
         [
           field({ clientId: 'f1', sectionClientId: 's1' }),
           field({ clientId: 'f2', sectionClientId: 's1', aktif: false }),
-          // Field milik section nonaktif harus terbuang, bukan dianggap yatim.
           field({ clientId: 'f3', sectionClientId: 's2' }),
           field({ clientId: 'f9', sectionClientId: 's-hilang' }),
         ],

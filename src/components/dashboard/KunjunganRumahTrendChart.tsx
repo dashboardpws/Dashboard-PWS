@@ -40,7 +40,6 @@ function fillLast12Months(
         label: existing.label || label,
       })
     } else {
-      // Bulan tanpa record tetap ditampilkan agar rentang chart konsisten.
       result.push({
         month: monthKey,
         label,

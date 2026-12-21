@@ -55,10 +55,6 @@ function TandaPerluUpdate() {
   )
 }
 
-/**
- * Daftar Data Sasaran (cari warga, filter status/kelurahan, muat ulang cache,
- * unduh CSV, dan buka detail warga) yang tergabung di dalam halaman Laporan.
- */
 export function DataSasaranSection({
   q,
   status,

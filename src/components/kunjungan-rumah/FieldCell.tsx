@@ -4,15 +4,6 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { FormField } from '@/components/ui/FormField'
 
-/**
- * Satu cell field template kunjungan rumah.
- *
- * text, number, dan date sengaja lewat satu jalur FormField yang sama —
- * dulu ketiganya ditulis manual dengan label 11px muted, sementara select
- * di grid yang sama sudah FormField (12px semibold ink). Dua bahasa label di
- * satu form sunting itu hasil sisa pendahuluan, bukan desain; FormField juga
- * yang memegang perilaku invalid/hint/error yang sudah teruji.
- */
 export function FieldCell({
   field,
   value,
@@ -138,7 +129,6 @@ export function FieldCell({
       </FormField>
     )
   }
-  // Sisa text / number / date: bedanya cuma atribut input-nya.
   return (
     <FormField
       label={field.label}

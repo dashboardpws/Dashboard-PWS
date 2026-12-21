@@ -11,7 +11,7 @@ interface FieldOption {
 }
 
 interface Props {
-  targetType: TargetVisibilitas // 'field' | 'section'
+  targetType: TargetVisibilitas
   targetId: string
   allFields: FieldOption[]
   rules: RuleVisibilitas[]
@@ -97,7 +97,6 @@ export function PropertyPanelVisibilitas({
               </button>
             </div>
 
-            {/* Trigger Field */}
             <div>
               <label className="mb-1 block text-ink-2">Field Pemicu:</label>
               <select
@@ -116,7 +115,6 @@ export function PropertyPanelVisibilitas({
               </select>
             </div>
 
-            {/* Operator & Nilai Acuan */}
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="mb-1 block text-ink-2">Operator:</label>

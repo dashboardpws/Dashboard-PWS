@@ -32,8 +32,7 @@ export const Chip = forwardRef<HTMLButtonElement, ChipProps>(
         size === 'md'
           ? 'min-h-11 px-3.5 py-2 text-sm'
           : 'min-h-10 px-3 py-1.5 text-sm',
-        // `cn` hanya menggabungkan string tanpa tailwind-merge, jadi kelas
-        // terpilih dan belum terpilih dipisah tegas agar tidak saling timpa.
+        // `cn` tidak memakai tailwind-merge, jadi kelas terpilih dan tidak terpilih harus saling eksklusif.
         selected
           ? dark
             ? 'border-ink-strong bg-ink-strong font-semibold text-surface hover:bg-ink-strong'

@@ -1,16 +1,3 @@
-/**
- * Cek ujung-ke-ujung sumber notifikasi terhadap database sungguhan.
- *
- * Semua tes unit berjalan di data buatan. Skrip ini memverifikasi hal yang tidak
- * bisa diuji di situ: query sumber berhasil, ID tetap terhubung dari record ke
- * warning, dan struktur hasil valid. Database tidak wajib punya warning tertentu;
- * database sehat tanpa jadwal terlambat tetap harus lulus.
- *
- * Semua sumber tetap diperiksa agar satu kegagalan tidak menyembunyikan kegagalan
- * lain, tetapi setiap kegagalan atau invarian yang rusak membuat exit code 1.
- *
- * Jalankan: pnpm db:smoke-notifikasi
- */
 import { queryKelurahanStats } from '../src/lib/server/dashboard.server.ts'
 import { listKunjunganRumahRecords } from '../src/lib/server/kunjungan-rumah.server.ts'
 import { buildWarnings } from '../src/lib/dashboard/warning'

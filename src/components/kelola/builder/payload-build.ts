@@ -4,13 +4,6 @@ import type {
   DraftFormDocument,
 } from '@/components/kelola/builder/types'
 
-/**
- * Normalisasi payload build dari dokumen draft menjadi bentuk yang dikirim ke server.
- *
- * Logika ini dipindahkan dari `use-form-builder-draft.buildForm` agar bisa diuji
- * sebagai fungsi murni tanpa hook React. Perilaku harus identik persis dengan
- * implementasi sebelumnya.
- */
 export function normalisasiPayloadBuild(
   dokumen: DraftFormDocument,
 ): BuildFormVersionInput {
@@ -35,6 +28,7 @@ export function normalisasiPayloadBuild(
     deskripsi: f.deskripsi?.trim() ?? null,
     jumlahKolom: f.jumlahKolom,
     groupColumns: f.groupColumns,
+    bucket: f.bucket ?? null,
     optionSourceType: f.optionSourceType,
     optionSourceKey:
       f.optionSourceType === SUMBER_SUGGEST ? null : f.optionSourceKey,

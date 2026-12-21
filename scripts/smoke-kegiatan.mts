@@ -1,24 +1,6 @@
-/**
- * Uji asap (smoke test) jalur simpan kegiatan v2 terhadap database uji.
- *
- * Ini BUKAN bagian dari `pnpm db:seed` dan tidak ikut `vitest run`. Tujuannya
- * memeriksa hal yang tidak bisa dibuktikan unit test: bahwa UUID `users` benar
- * bisa masuk ke `surveys.petugasId`, nama field-petugas benar-benar cocok dengan
- * yang ditulis migration, dan opsinya benar-benar ter-resolve dari `users`.
- *
- * Semua yang dibuat file ini DIHAPUS di akhir, jadi database kembali seperti
- * sebelum dijalankan. Kalau ada langkah yang gagal sebelum cleanup, cari submission
- * kegiatan sisa dengan `surveys.formVersionId` = versi form kegiatan.
- *
- * Hanya database uji yang diterima. Jalankan dengan override eksplisit,
- * misalnya:
- *
- *     DATABASE_URL="postgresql://.../dashboard_pws_uji_schema" \
- *       pnpm db:smoke-kegiatan
- */
 import { eq } from 'drizzle-orm'
 import { db } from '../src/lib/server/db.server'
-import { pastikanDatabaseUji } from '../src/lib/uji/database-uji'
+import { pastikanDatabaseUji } from '../src/lib/uji/validasi-database-uji'
 import { surveys } from '../src/lib/schema/schema'
 import {
   simpanKegiatan,
@@ -113,8 +95,6 @@ async function main(): Promise<void> {
       }
     }
 
-    // Submission kegiatan tidak punya warga, jadi tidak boleh ikut terhitung
-    // sebagai kunjungan rumah di statistik dashboard/sasaran.
     const statistik = await querySurveyStatsByNik()
     if (statistik.some((s) => (s.nik as unknown) === null)) {
       throw new Error(
@@ -125,8 +105,6 @@ async function main(): Promise<void> {
       'OK statistik: kegiatan tanpa warga tidak ikut total kunjungan.',
     )
 
-    // ID petugas yang tidak dikenal harus ditolak, bukan diteruskan ke kolom
-    // uuid dan ditolak Postgres dengan pesan yang tidak bisa dibaca petugas.
     const AGA_DIKETAHUI = '00000000-0000-0000-0000-000000000000'
     let pesanDitolak: string | null = null
     try {

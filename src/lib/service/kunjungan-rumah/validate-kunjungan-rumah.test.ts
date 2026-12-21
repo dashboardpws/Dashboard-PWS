@@ -72,8 +72,6 @@ describe('validateKunjunganRumah', () => {
     expect(validateKunjunganRumah(input).invalid.hasil).toBe(true)
   })
 
-  // Kolom `pekerjaan` di `data_warga` hanya ada di baris anggota, jadi form harus
-  // punya anggota dengan NIK yang sama persis dengan NIK sasaran utama.
   it('menolak jika tidak ada anggota ber-NIK sama dengan sasaran utama', () => {
     const input = validInput()
     input.anggota[0]!.nik = '3579011111111111'

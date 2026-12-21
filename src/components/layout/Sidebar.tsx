@@ -116,14 +116,12 @@ export function Sidebar({
     useDisclosure(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
-  // Ambil jumlah antrean notifikasi aktif untuk ditampilkan di item nav Notifikasi
   const { ringkasan } = useNotifikasi({
     severity: FILTER_SEMUA,
     type: FILTER_SEMUA,
     region: FILTER_SEMUA,
   })
 
-  // Form tambahan buatan admin (bukan 2 form bawaan) tetap ditampilkan langsung tanpa dropdown
   const [customForms, setCustomForms] = useState<BarisFormulirTerisi[]>([])
 
   const loadCustomForms = useCallback(() => {
@@ -177,7 +175,6 @@ export function Sidebar({
         collapsed ? 'w-18' : 'w-[276px]',
       )}
     >
-      {/* Identitas instansi lebih menonjol dibanding tautan menu */}
       <div
         className={cn(
           'flex shrink-0 items-center px-4 pb-4 pt-6',
@@ -234,7 +231,6 @@ export function Sidebar({
         </div>
       ) : null}
 
-      {/* Navigasi utama: semua tombol langsung terlihat tanpa dropdown yang terlipat ulang */}
       <nav
         className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-4 pt-2"
         aria-label="Navigasi utama"
@@ -285,7 +281,6 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Utilitas di kaki menu samping agar kanvas bersih tanpa topbar ganda */}
       <div className="shrink-0 space-y-1 border-t border-line p-3">
         {user && !collapsed ? (
           <div className="mb-1 rounded-[6px] bg-surface-2 px-3 py-2">

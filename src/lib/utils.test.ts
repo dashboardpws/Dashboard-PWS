@@ -3,7 +3,6 @@ import { escapeCsvCell, formatNamaSection, pesanError } from '@/lib/utils'
 
 describe('pesanError', () => {
   it('memprioritaskan properti pesan di atas Error.message', () => {
-    // Server menempelkan field `pesan` yang ramah pengguna pada objek Error.
     const err = Object.assign(new Error('dari message'), {
       pesan: 'NIK sudah terdaftar',
     })

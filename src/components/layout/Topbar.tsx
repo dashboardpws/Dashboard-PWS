@@ -18,10 +18,6 @@ import { useAuth } from '@/providers/auth'
 import { useTour } from '@/providers/tour'
 import brandIcon from '@/assets/brandIcon.png'
 
-/**
- * Header atas khusus layar HP (< md). Pada layar lebar, Open Plane memakai
- * menu samping penuh tanpa top bar terpisah agar kanvas langsung terbuka.
- */
 export function Topbar() {
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] =
     useDisclosure(false)
@@ -114,7 +110,6 @@ export function Topbar() {
         </div>
       </header>
 
-      {/* Menu samping khusus HP */}
       <Drawer
         opened={drawerOpened}
         onClose={closeDrawer}

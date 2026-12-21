@@ -1,19 +1,3 @@
-/**
- * Terapkan file SQL dari drizzle/manual ke DATABASE_URL.
- *
- * Tidak ada psql maupun pg_restore di PATH mesin ini, dan drizzle-kit tidak bisa
- * menjalankan file manual (file itu hidup di luar journal-nya). Jadi satu-satunya
- * jalur adalah client `postgres` yang sudah dipakai aplikasi.
- *
- * Skrip ini HANYA menjalankan file yang diberikan, apa adanya: tidak ada patch,
- * tidak ada drop, tidak ada rename, tidak ada truncate. Semua statement satu
- * file dijalankan dalam SATU transaksi lewat `sql.begin()`, jadi kalau satu
- * statement gagal, seluruh file dibatalkan — tidak ada yang jalan separuh.
- *
- * Pakai:
- *   npx tsx scripts/terapkan-migrasi-manual.mts drizzle/manual/foo.sql
- *   npx tsx scripts/terapkan-migrasi-manual.mts --dry-run drizzle/manual/foo.sql
- */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import postgres from 'postgres'
@@ -40,17 +24,8 @@ if (!connectionUrl) {
   process.exit(1)
 }
 
-/** Postgres.js menolak BEGIN TRANSACTION eksplisit di dalam kueri multi-
- *  statement (UNSAFE_TRANSACTION), dan file manual yang menulis
- *  `begin; ... commit;` sendiri membuat statement bisa diterapkan sebagian
- *  tanpa rollback kalau satu statement gagal.
- *
- *  Tantangannya: kata `begin` juga keyword plpgsql yang sah DI DALAM blok
- *  `do $$ ... $$`. Maka pemeriksaannya memisahkan bagian luar dan dalam blok
- *  dollar-quoted dengan menomor satu-satu batas `$$`, lalu hanya bagian luar
- *  yang dipindai. Ini menganggap file memakai dollar-quote tanpa tag ($tag$) —
- *  seluruh file manual di repo ini memang begitu.
- */
+// Postgres.js menolak BEGIN/COMMIT tingkat atas (UNSAFE_TRANSACTION), sedangkan
+// `begin` di dalam blok `do $$ ... $$` adalah PL/pgSQL yang sah (asumsi tanpa tag `$tag$`).
 function bagianLuarDollarQuote(text: string): string {
   const bagian: string[] = []
   let dalam = false
@@ -61,8 +36,6 @@ function bagianLuarDollarQuote(text: string): string {
   return bagian.join('\n')
 }
 
-/** Buang komentar SQL (baris -- dan blok slash-star). Kata `begin` yang hanya
- *  disebut di penjelasan tidak boleh ikut menyalakan penolakan. */
 function tanpaKomentar(text: string): string {
   return text.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ')
 }
@@ -90,7 +63,6 @@ function tanpaTransactionSendiri(fileArg: string, text: string): void {
   }
 }
 
-/** Supaya database yang dipakai lewat pooler tidak salah ditempeli. */
 function labelDb(url: string): string {
   try {
     const u = new URL(url)
@@ -105,8 +77,6 @@ const sql = postgres(connectionUrl, { prepare: false })
 
 console.log(`DATABASE_URL -> ${labelDb(connectionUrl)}`)
 
-/** Daftar tabel, untuk membandingkan sebelum/di setelah supaya laporan
- *  "tabel baru" tidak bergantung pada log yang mungkin tidak terbaca. */
 async function daftarTabel(): Promise<string[]> {
   const rows =
     await sql`select table_name from information_schema.tables where table_schema = 'public' order by 1`
@@ -134,8 +104,6 @@ for (const fileArg of fileArgs) {
 
   console.log(`\nTerapkan ${fileArg} (# ${baris} baris SQL)`)
   try {
-    // Satu transaksi untuk satu file. Kalau statement mana pun gagal,
-    // seluruh file dibatalkan — tidak ada yang jalan separuh.
     await sql.begin(async (tx) => {
       await tx.unsafe(text)
     })
@@ -153,8 +121,7 @@ for (const fileArg of fileArgs) {
   }
 }
 
-// Perubahan dicetak di sini juga setelah file gagal, supaya laporan ini
-// menunjukkan apa yang PERSIS terjadi di database, bukan perkiraan.
+// Tetap cetak diff tabel meski migrasi gagal agar perubahan aktual di DB terlihat.
 if (!dryRun) {
   const sesudah = await daftarTabel()
   const baru = sesudah.filter((t) => !sebelum.includes(t))

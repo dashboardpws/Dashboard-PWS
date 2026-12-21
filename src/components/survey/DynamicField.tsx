@@ -1,37 +1,3 @@
-/**
- * Render SATU field runtime berdasarkan `field.tipe`.
- *
- * Tidak ada nama field, `forms.kode`, atau teks pertanyaan yang ditulis di sini.
- * Label, placeholder, deskripsi, flag wajib, daftar opsi, dan jumlah kolom group
- * semuanya dibaca dari `FieldRuntime` yang dikirim
- * `form-runtime.server.ts` (lihat `muatDefinisiRuntime`). Form baru yang dibuat
- * admin langsung tampil tanpa perubahan kode.
- *
- * TWO SOURCE OF TRUTH, DAN INI SENGAJA
- * -----------------------------------
- * Bentuk nilai yang dikirim ke server dijaga `validasiNilaiField` di
- * `src/lib/service/form-builder/validasi.ts`. Komponen ini WAJIB
- * mengikuti bentuk itu, karena kolom `survey_entries.value` bertipe jsonb dan
- * bentuk yang salah tidak ditolak database — hanya ditolak server, dengan pesan
- * yang baru dilihat petugas setelah satu putaran kirim ulang. Konkretnya:
- *   - `number` mengirim number atau null. Input kosong jadi `null`, bukan `NaN`
- *     dan bukan `""`; keduanya ditolak `validasiNilaiField` untuk tipe number.
- *   - `date`/`time` mengirim string `YYYY-MM-DD` / `HH:MM` atau null.
- *   - `checkbox` mengirim `string[]`, termasuk array kosong kalau tidak ada
- *     satu pun yang dicentang (itu sah, bukan error).
- *   - `group` mengirim array of object datar `{ kolom1, kolom2, ... }` — bentuk
- *     yang diterima `validasiNilaiGroup`. Selnya teks, angka, atau boolean.
- *   - `image` mengirim `{ name, dataUrl }[]` ke hook; hook mengunggahnya dan
- *     mengirim `{ name, path }[]` ke server. `file` masih belum didukung.
- *
- * Opsi dibaca dari `opsiDinamis` kalau tidak null, kalau tidak dari `opsi` yang
- * `aktif !== false`. Urutan dan sumbernya sama persis dengan `opsiSah()` di
- * service server, supaya pilihan yang dirender dan pilihan yang diterima tidak
- * bisa berbeda.
- *
- * Penandaan wajib di sini murni UX. Server yang jadi otoritas; komponen ini
- * tidak pernah menahan submit.
- */
 import { memo, useCallback, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
@@ -55,47 +21,25 @@ import { cn } from '@/lib/utils'
 import { daftarTeks, teksNilai } from '@/lib/survey/format-jawaban'
 import { useAuth } from '@/providers/auth'
 
-/**
- * Id jangkar satu field, dipakai `use-form-runtime` untuk menggulir ke field
- * wajib pertama yang masih kosong. Berisi `fieldId` dari server, bukan nama
- * field, jadi tetap unik walau nama field berubah.
- */
 export function fieldAnchorId(fieldId: string): string {
   return `field-${fieldId}`
 }
 
 export interface DynamicFieldProps {
   field: FieldRuntime
-  /** ID form induk agar tautan opsi kosong mengarah langsung ke editor formnya. */
   formId?: number
-  /** Nilai terakhir di state hook; bentuknya sudah mengikuti `validasiNilaiField`. */
   value: unknown
   onChange: (value: unknown) => void
-  /** Tandai field wajib yang kosong. UX saja — server yang menolak. */
   invalid?: boolean
-  /** Jalankan rule lintas field setelah suggestion warga dipilih. */
   onWargaDipilih?: (row: SasaranSuggestion, nilai: string) => void
-  /**
-   * Tampilkan bentuk field tanpa bisa diisi. Dipakai pratinjau di Form Builder:
-   * field digambar persis seperti di halaman isi, tapi tidak menerima ketikan
-   * dan tidak punya aksi tambah/hapus baris.
-   */
   readOnly?: boolean
 }
 
-/** Satu opsi siap render. Label jatuh ke `value` kalau admin tidak memberi label. */
 interface OpsiTampil {
   value: string
   label: string
 }
 
-/**
- * Opsi yang boleh dipilih field ini.
- *
- * `opsiDinamis !== null` berarti opsinya dibaca dari tabel lain saat render
- * (mis. daftar petugas dari `users`), jadi tidak punya kolom `aktif` dan semua
- * barisnya dianggap aktif — sama seperti `opsiSah()` di service server.
- */
 function opsiTampil(field: FieldRuntime): OpsiTampil[] {
   if (field.opsiDinamis !== null) {
     return field.opsiDinamis.map((o) => ({ value: o.value, label: o.label }))
@@ -105,24 +49,16 @@ function opsiTampil(field: FieldRuntime): OpsiTampil[] {
     .map((o) => ({ value: o.value, label: o.label ?? o.value }))
 }
 
-/** `number` saja yang boleh jadi isi input number; selain itu tampil kosong. */
 function angkaNilai(value: unknown): number | '' {
   return typeof value === 'number' && Number.isFinite(value) ? value : ''
 }
 
-/**
- * Jumlah kolom group. `jumlahKolom` nullable di database, dan baris hasil
- * seeder boleh punya `null` untuk field `group`, jadi nilai itu dipetakan ke
- * satu kolom daripada membiarkan render gagal. Bentuk nilainya tetap sah untuk
- * `validasiNilaiGroup`, yang memang tidak memeriksa jumlah kolom.
- */
 function jumlahKolom(field: FieldRuntime): number {
   const n = field.jumlahKolom
   if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) return 1
   return n
 }
 
-/** Satu baris group: object datar dengan kunci `kolom1..kolomN`. */
 type NilaiCellGroup = string | number | boolean | null
 type BarisGroup = Record<string, NilaiCellGroup>
 
@@ -149,15 +85,7 @@ function barisGroup(value: unknown): BarisGroup[] {
   return keluar
 }
 
-/**
- * Label + helper + error untuk tipe yang punya BANYAK input di dalam satu
- * field (radio, checkbox, group).
- *
- * `FormField` merender elemen `<label>`, dan `<label>` tidak boleh berisi
- * `<label>` lain — `RadioCard` memang sebuah `<label>`. Jadi bentuk label untuk
- * tipe ini ditulis manual dengan class yang sama seperti `FormField`, bukan
- * memakai komponen itu.
- */
+// Tidak memakai FormField (<label>) karena RadioCard juga <label> dan HTML melarang <label> bersarang.
 function LabelBlok(props: {
   label: string
   required: boolean
@@ -192,16 +120,9 @@ function LabelBlok(props: {
   )
 }
 
-/**
- * Satu kalimat untuk sumber opsi dinamis yang tidak dikenali.
- *
- * Dipisah dari komponen supaya select, radio, dan checkbox memberi pesan yang
- * sama persis — dan supaya teksnya tidak ditulis ulang jadi di tiga tempat.
- */
 const pesanSumberTidakDikenali =
   'Sumber pilihan untuk pertanyaan ini tidak dikenali atau kosong, jadi daftar jawabannya tidak bisa ditampilkan. Perbaiki di Kelola.'
 
-/** Peringatan sumber opsi dinamis yang tidak dikenali, bukan dropdown kosong. */
 function PeringatanOpsi({ pesan }: { pesan: string }) {
   return (
     <p className="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-[11px] font-semibold text-danger">
@@ -210,15 +131,6 @@ function PeringatanOpsi({ pesan }: { pesan: string }) {
   )
 }
 
-/**
- * Field bertipe pilihan yang tidak punya satu pun opsi aktif.
- *
- * Kasus ini nyata di data tayang: sebagian field hasil seeding Form Kunjungan
- * Rumah punya `opsi` kosong. Officer perlu tahu pertanyaannya tidak bisa
- * dijawab, dan itu masalah di Kelola, bukan di layar ini. `validasiNilaiOpsiTerpilih`
- * tetap menerima jawaban kosong untuk field seperti ini, jadi catatan ini tidak
- * memblokir penyimpanan.
- */
 function CatatanOpsiKosong({ formId }: { formId?: number }) {
   const { user } = useAuth()
   if (!user?.isAdmin) {
@@ -251,7 +163,6 @@ function CatatanOpsiKosong({ formId }: { formId?: number }) {
   )
 }
 
-/** Catatan untuk `file`, yang memang belum punya jalur unggah. */
 function CatatanLampiran() {
   return (
     <p className="rounded-lg border border-dashed border-line bg-surface-2 px-3 py-2.5 text-[11px] text-muted">
@@ -261,13 +172,6 @@ function CatatanLampiran() {
   )
 }
 
-/**
- * Input foto untuk field `image`.
- *
- * State sengaja dipegang di sini, bukan di `DynamicField`: komponen induknya
- * `memo` dan dipakai ratusan kali, jadi ketikan/unggahan pada satu field tidak
- * boleh memaksa seluruh form render ulang.
- */
 function FieldGambar({
   value,
   onChange,
@@ -363,10 +267,6 @@ function FieldGambar({
   )
 }
 
-/**
- * Id `<datalist>` untuk saran field ini. Berisi `fieldId`, jadi tetap unik
- * walau label pertanyaan berubah.
- */
 export function saranDatalistId(fieldId: string): string {
   return `saran-${fieldId}`
 }
@@ -384,9 +284,7 @@ function DynamicFieldImpl({
   const hint = field.deskripsi
   const error = invalid ? 'Wajib diisi.' : null
 
-  // --- number ---------------------------------------------------------------
-  // Input kosong harus jadi `null`. `NaN` dan `""` sama-sama ditolak
-  // `validasiNilaiField` untuk tipe number, dan `Number("")` justru 0.
+  // Kirim null saat kosong karena Number('') === 0 dan server menolak ''/NaN.
   const onNumber = useCallback(
     (raw: string) => {
       if (raw.trim() === '') {
@@ -399,13 +297,11 @@ function DynamicFieldImpl({
     [onChange],
   )
 
-  // --- select ---------------------------------------------------------------
   const onSelect = useCallback(
     (raw: string) => onChange(raw === '' ? null : raw),
     [onChange],
   )
 
-  // --- checkbox -------------------------------------------------------------
   const onCheckbox = useCallback(
     (opsi: string, dicentang: boolean) => {
       const sekarang = daftarTeks(value)
@@ -417,7 +313,6 @@ function DynamicFieldImpl({
     [onChange, value],
   )
 
-  // --- group ----------------------------------------------------------------
   const kolom = jumlahKolom(field)
   const kolomGroup =
     field.groupColumns.length === kolom
@@ -613,14 +508,7 @@ function DynamicFieldImpl({
 
   switch (field.tipe) {
     case 'text': {
-      // Field yang menunjuk Data Sasaran: pencarian jalan di browser tiap
-      // diketik, jadi state-nya di subkomponen — `DynamicField` sendiri tetap
-      // tanpa `useState` supaya `memo`-nya berguna untuk form yang punya ratusan
-      // field.
-      //
-      // `readOnly` (pratinjau Form Builder) sengaja jatuh ke jalur biasa di
-      // bawah: pratinjau tidak boleh memanggil server, dan penanda wajibnya
-      // sudah dimatikan.
+      // Saat readOnly (pratinjau), jatuh ke input teks biasa agar tidak memicu request server.
       if (field.cariWarga && !readOnly) {
         return (
           <FieldCariWarga
@@ -638,10 +526,6 @@ function DynamicFieldImpl({
         )
       }
 
-      // Saran hanya untuk field teks: `<datalist>` memang hanya berlaku untuk
-      // input teks di browser. Isian tetap bebas — daftar ini suggestion, bukan
-      // daftar jawaban wajib (sifat itu datang dari `validasiNilaiOpsiTerpilih`
-      // yang hanya berlaku untuk select/radio/checkbox).
       const idDatalist = saranDatalistId(field.id)
       return (
         <FormField
@@ -884,9 +768,4 @@ function DynamicFieldImpl({
   }
 }
 
-/**
- * `memo` itu penting, bukan hiasan: satu form panjang bisa punya ratusan field
- * dalam satu state `answers`, dan tanpa memo setiap ketikan di satu field
- * merender ulang seluruh isian form.
- */
 export const DynamicField = memo(DynamicFieldImpl)

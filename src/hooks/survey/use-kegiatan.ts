@@ -19,14 +19,7 @@ export interface Foto {
 
 export interface KegiatanFieldState {
   nama: string
-  /**
-   * `users.id` petugas pencatat, hasil dropdown Petugas.
-   *
-   * Ini bukan nama bebas seperti field `pj` yang sebelumnya ada: nilai yang
-   * disimpan harus bisa dicocokkan ke baris `users`, karena itulah yang mengisi
-   * `surveys.petugasId`. Nama petugas untuk ditampilkan diambil ulang dari
-   * `users` saat data dibaca, bukan disimpan dua kali.
-   */
+  /** `users.id` untuk `surveys.petugasId` (bukan nama). */
   petugas: string
   tgl: string
   jam: string
@@ -51,7 +44,6 @@ export function useKegiatan() {
   const [peserta, setPeserta] = useState<Peserta[]>([])
   const [fotos, setFotos] = useState<Foto[]>([])
   const fotosRef = useRef<Foto[]>([])
-  // cermin fotos untuk addFiles tanpa closure basi + cleanup unmount
   useEffect(() => {
     fotosRef.current = fotos
   }, [fotos])
@@ -206,9 +198,7 @@ export function useKegiatan() {
     setFields((f) => ({
       ...f,
       nama: 'Penyuluhan Gizi Balita',
-      // `petugas` sengaja tidak diisi: isinya `users.id`, dan tidak ada UUID
-      // yang boleh di-hard-code di sini. Petugas tetap dipilih manual, sama
-      // seperti di form sungguhan.
+      // Dikosongkan agar data demo tidak meng-hard-code UUID `users.id`.
       petugas: '',
       kel: 'Trajeng',
       posy: 'Melati 1',
@@ -223,7 +213,6 @@ export function useKegiatan() {
     ])
   }, [])
 
-  // Field wajib pertama yang kosong; route memakainya untuk menggulir setelah Simpan gagal.
   const firstMissingRequired = REQUIRED.find((key) => invalid[key]) ?? null
 
   return {

@@ -8,13 +8,6 @@ export interface TargetDataDrag {
   clientId?: string
 }
 
-/**
- * Tentukan section tujuan untuk drag dari palette/template.
- *
- * Target bisa berupa section atau field (dialihkan ke section induknya).
- * Mengembalikan null jika target tidak valid/section tidak ditemukan.
- * Perilaku harus identik dengan implementasi sebelumnya.
- */
 export function cariSectionTargetUntukPalette(
   targetData: TargetDataDrag,
   sections: DraftSection[],

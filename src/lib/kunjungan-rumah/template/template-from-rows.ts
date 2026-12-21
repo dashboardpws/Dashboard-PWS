@@ -18,38 +18,15 @@ import type {
 import { SASARAN_DEFS, SASARAN_KEYS } from './kunjungan-rumah-form'
 import type { SasaranKey } from './kunjungan-rumah-form'
 
-/**
- * `forms.nama` bawaan untuk form kunjungan rumah.
- *
- * Hanya nilai awal: begitu form ter-seed, yang dicari aplikasi adalah
- * `forms.kode` (lihat `KODE_FORM_BAWAAN` dan `getKunjunganRumahForm()`), bukan
- * nama ini. Jadi admin bebas mengganti nama form lewat Form Builder tanpa
- * memutus form kader. Seeder memakai konstanta ini supaya nama bawaannya tidak
- * menyimpang dari kode.
- */
 export const FORM_KUNJUNGAN_RUMAH = 'Form Kunjungan Rumah'
 
-/**
- * Pemisah antara nama section dan nama field pada `form_fields.nama`.
- *
- * Template lokal memakai ulang id field antar section — `nama`, `nik`, dan
- * `tglLahir` muncul di section `anggota`, `masalah`, dan hampir setiap sasaran,
- * jadi 353 field hanya punya 220 id unik. Tapi
- * `form_fields_form_version_nama_key` mewajibkan `nama` unik per versi form.
- *
- * Seeder karena itu menyimpan `<section>::<id>`, dan pembaca baris di
- * `src/lib/server/kunjungan-rumah.server.ts` membongkar prefix-nya lagi sebelum meneruskan ke
- * `templateFromRows()` di file ini. Kedua sisi harus diubah bersamaan;
- * `pnpm db:check-parity` adalah penjaganya.
- */
+// Namespace <section>::<id> karena nama field wajib unik per versi form; dibongkar di kunjungan-rumah.server.ts.
 export const PEMBATAS_NAMA_FIELD = '::'
 
-/** Nama field unik per versi form, dengan section sebagai namespace. */
 export function namaFieldUnik(sectionNama: string, fieldId: string): string {
   return `${sectionNama}${PEMBATAS_NAMA_FIELD}${fieldId}`
 }
 
-/** Bucket di DB dipetakan ke section UI dengan prefix `sasaran:`. */
 const BUCKET_TO_SECTION: Record<string, KunjunganRumahSection> = {
   identitas: 'sasaran:identitas',
   kolom: 'sasaran:kolom',
@@ -59,7 +36,6 @@ const BUCKET_TO_SECTION: Record<string, KunjunganRumahSection> = {
 
 const SasaranKeys = new Set<string>(SASARAN_KEYS)
 
-/** Bentuk baris section yang dikirim server fn. Sudah diratakan supaya aman lewat RPC. */
 export interface TemplateSectionRow {
   sectionId?: string
   nama: string
@@ -71,7 +47,6 @@ export interface TemplateSectionRow {
   layoutGroups?: KunjunganRumahLayoutGroup[]
 }
 
-/** Bentuk baris field yang dikirim server fn. Sudah diratakan supaya aman lewat RPC. */
 export interface TemplateQuestionRow {
   fieldId?: string
   sectionId?: string
@@ -82,7 +57,6 @@ export interface TemplateQuestionRow {
   hint: string | null
   wajib: boolean
   urutan: number
-  /** Nonaktif = sengaja disembunyikan dari form kader. Bukan berarti dihapus. */
   aktif: boolean
   opsi: string[]
   placeholder?: string | null
@@ -92,22 +66,9 @@ export interface TemplateQuestionRow {
 }
 
 export interface KunjunganRumahTemplateRows {
-  /** ID versi yang menjadi sumber definisi dan aturan runtime. */
   formVersionId: string
-  /**
-   * Nomor versi definisi di database (`form_versions.version`).
-   *
-   * Hanya untuk ditampilkan, bukan untuk menilai kecocokan: nomor itu
-   * naik setiap kali admin menerbitkan revisi baru lewat Form Builder, sedangkan
-   * bentuk template di kode tetap sama.
-   */
+  /** form_versions.version untuk tampilan saja, bukan cek kompatibilitas template. */
   versiDefinisi: number
-  /**
-   * Metadata section, termasuk label, urutan, dan peran render.
-   *
-   * Opsional supaya pemanggil lama (dan test yang cuma membangun baris field)
-   * tetap jalan; kalau absen, urutan dan peran disimpulkan dari nama section.
-   */
   sections?: TemplateSectionRow[]
   questions: Record<string, TemplateQuestionRow[]>
 }
@@ -154,34 +115,10 @@ function sanitizeLayoutGroups(
     .map((g) => ({ key: g.key, label: g.label, order: g.order }))
 }
 
-/**
- * Bangun `KunjunganRumahTemplates` dari baris database.
- *
- * Yang diambil dari DB: section beserta label/urutan/peran, kode, label, tipe,
- * opsi select, hint, placeholder, kelompok layout, bucket layout, urutan, flag
- * wajib, flag aktif, serta opsi hasil dari field select section hasil.
- * `prioritasDefault` tetap dari kode karena merupakan semantik program, dan
- * `KunjunganRumahTemplates.version` bertipe literal.
- *
- * Section yang tidak dikenal tidak lagi dibuang. Kalau metadata `sectionKind`
- * tidak ada, peran section disimpulkan dari nama bawaan; selain itu menjadi
- * `form_generik` dan dirender oleh renderer generik. Ini yang membuat section
- * tambahan dari Form Builder tampil tanpa perubahan kode.
- *
- * Baris `tipe: "group"` dilewati: grup hanya untuk grouping struktural (blok K1,
- * KF1, dst) dan tidak pernah dirender sebagai field. Karena grup ikut menggeser
- * `urutan` di DB, `order` dihitung ulang dari posisi setelah grup dibuang — itu
- * yang membuatnya sama dengan template lokal.
- *
- * `rows.versiDefinisi` sengaja tidak diperiksa. Nomor itu naik setiap kali admin
- * menerbitkan revisi definisi lewat Form Builder, dan publishing itu memang
- * perubahan yang diinginkan. Menyamakan nomor revisinya dengan konstanta template
- * akan menggagalkan seluruh form kader setiap kali definisi diubah.
- */
+// Baris tipe "group" dilewati dan order dihitung ulang karena grup menggeser urutan di DB.
 export function templateFromRows(
   rows: KunjunganRumahTemplateRows,
 ): KunjunganRumahTemplates {
-  // `version` dan `hasilOpsi` sengaja dari kode, bukan dari rows — lihat catatan fungsi.
   const plain: Record<string, KunjunganRumahTemplateField[]> = {
     keluargaInfo: [],
     anggota: [],
@@ -211,7 +148,6 @@ export function templateFromRows(
 
     if (SasaranKeys.has(sectionNama)) {
       const key = sectionNama as SasaranKey
-      // `sasaran` sudah diisi untuk setiap SASARAN_KEYS di atas, jadi entry ini selalu ada.
       const target = sasaran[key]
 
       const def = SASARAN_DEFS.find((sasaranDef) => sasaranDef.key === key)
@@ -313,8 +249,6 @@ export function templateFromRows(
     pushSection(meta)
   }
 
-  // Section yang punya baris field tapi tidak punya metadata tetap dirender.
-  // Ini menjaga baris lama/manual di Form Builder yang tidak lewat seeder.
   for (const sectionNama of Object.keys(rows.questions)) {
     if (sectionMeta.has(sectionNama)) continue
     if (SasaranKeys.has(sectionNama)) continue
@@ -326,10 +260,7 @@ export function templateFromRows(
     })
   }
 
-  // Definisi lama (seeder sebelum `hasil` ikut di-seed) tidak punya section
-  // hasil. Section itu tidak punya field DB — isinya widget hasil/TTD — jadi
-  // tanpa ditambal di sini kartu "Hasil, Prioritas & Tindak Lanjut" hilang
-  // seluruhnya. Ditaruh tepat setelah masalah supaya tetap satu kartu.
+  // Tambal section hasil untuk definisi lama sebelum seeder menyertakannya agar kartu Hasil/TTD tetap tampil.
   if (!sections.some((section) => section.kind === 'hasil')) {
     const masalah = sections.find((section) => section.kind === 'masalah')
     sections.push({

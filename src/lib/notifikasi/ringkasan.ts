@@ -2,32 +2,11 @@ import { selectTopWarnings, sortWarnings } from '@/lib/dashboard/warning'
 import type { Warning, WarningSeverity } from '@/lib/dashboard/warning'
 import type { FilterNotifikasi } from './types'
 
-/**
- * Blok presentasi notifikasi: filter, ringkasan, dan pemisahan lonceng vs halaman.
- *
- * Semua fungsi murni dan hanya menyentuh `Warning[]` dari `warning.ts`, supaya
- * bisa diuji tanpa React maupun database.
- */
-
 export const FILTER_SEMUA = 'all'
 
-/** Berapa item yang masih muat di dropdown lonceng tanpa jadi tinggi penuh. */
-export const BATAS_LONTENG = 5
+export const BATAS_LONCENG = 5
 
-/**
- * Warning yang cocok dengan filter. `"all"` berarti tanpa filter untuk semua
- * kolom.
- *
- * `selectTopWarnings` dipakai untuk membuang yang bukan "active" dulu — tidak
- * ada gunanya memfilter warning yang sudah dibuang.
- *
- * Warning tanpa `region` dianggap konteks global dan tetap muncul saat satu
- * wilayah dipilih. Dalam pemakaian normal ini jarang terjadi: `buildWarnings`
- * sudah menempelkan filter wilayah ke warning agregat (`mk({ region })`), jadi
- * daftar dari builder selalu punya wilayah. Aturan ini hanya menjaga halaman
- * notifikasi tidak salah menampilkan "0 hasil" kalau nanti ada warning
- * global yang ditambahkan.
- */
+// Warning dengan region null bersifat global sehingga tetap lolos filter wilayah.
 export function filterWarnings(
   list: Warning[],
   filter: FilterNotifikasi,
@@ -44,7 +23,6 @@ export function filterWarnings(
   )
 }
 
-/** Jumlah warning per severity, hanya untuk yang sedang aktif. */
 export function hitungPerSeverity(
   list: Warning[],
 ): Record<WarningSeverity, number> {
@@ -59,7 +37,6 @@ export function hitungPerSeverity(
   return out
 }
 
-/** Ringkasan satu baris untuk header lonceng dan kartu atas halaman. */
 export function ringkasanNotifikasi(list: Warning[]): {
   total: number
   kritis: number
@@ -73,10 +50,9 @@ export function ringkasanNotifikasi(list: Warning[]): {
   }
 }
 
-/** Item untuk dropdown lonceng: aktif dulu, lalu potong. */
 export function untukLonceng(
   list: Warning[],
-  limit = BATAS_LONTENG,
+  limit = BATAS_LONCENG,
 ): {
   rows: Warning[]
   hidden: number
@@ -88,12 +64,10 @@ export function untukLonceng(
   }
 }
 
-/** Warning dalam urutan severity, tanpa filter — urutan default halaman penuh. */
 export function urutSemua(list: Warning[]): Warning[] {
   return selectTopWarnings(list, Number.MAX_SAFE_INTEGER).all
 }
 
-/** Label ringkas untuk satu warning, dipakai `<title>` dan aria-label. */
 export function labelSingkat(w: Warning): string {
   return w.description ? `${w.title} - ${w.description}` : w.title
 }

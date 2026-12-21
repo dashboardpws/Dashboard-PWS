@@ -1,40 +1,9 @@
-/**
- * Komponen siap pakai untuk Form Builder.
- *
- * Masalah yang diselesaikan: admin yang menyusun form harus mengingat nama
- * teknis (`tgl_lahir`, bukan "Tanggal Lahir"), memilih tipe yang benar, lalu
- * untuk field daftar harus memilih sumber jawaban dari katalog. Tiga langkah
- * per field, dan dua di antaranya bisa salah tanpa langsung ketahuan — baru
- * ketahuan saat Build ditolak.
- *
- * Template shorten pekerjaan itu: satu tarikan sudah jadi field lengkap — nama
- * teknis, label, tipe, dan (untuk field daftar) sumber jawabannya terisi. Admin
- * masih boleh mengubah apa pun lewat panel Pengaturan; template cuma titik awal.
- *
- * Hubungan dengan katalog sumber
- * ------------------------------
- * `optionSourceType` dan `optionSourceKey` tidak menyalin nilainya dari
- * {@link SUMBER_OPSI}; katalog ini hanya menyebut `type::key`-nya. Daftar
- * jawabannya tetap dibaca dari `nilaiEnum()` atau dari database saat form diisi,
- * jadi nilai enum tetap punya satu sumber kebenaran.
- *
- * Prefix `section::`
- * ------------------
- * TIDAK ikut di template. Nama di sini adalah bentuk pendek yang dilihat admin
- * dan divalidasi `POLA_NAMA_FIELD`. Prefix ditambahkan server saat Build untuk
- * form berkode saja (lihat `namaTersimpan` di `build.server.ts`), jadi template
- * dan ketik manual berakhir dengan baris database yang sama persis.
- *
- * Modul ini bebas import apa pun dari server: dipakai palette (klien) dan test,
- * sama seperti `sumber-opsi.ts`.
- */
 import type { TipeField } from './validasi'
 import { SUMBER_CARI_WARGA } from './sumber-opsi'
 import type { KelompokTemplate, TemplateField } from './types-template-field'
 
 export type { KelompokTemplate, TemplateField } from './types-template-field'
 
-/** Field data warga: isinya sama dengan kolom tabel `data_warga`. */
 function warga(
   id: string,
   nama: string,
@@ -56,12 +25,6 @@ function warga(
   }
 }
 
-/**
- * Field daftar dari enum Postgres.
- *
- * `radio` dipilih karena semua enum ini punya 2-11 nilai pendek. Nilai enum
- * dibaca dari `nilaiEnum()` saat render — tidak disimpan di katalog ini.
- */
 function enumWarga(
   id: string,
   nama: string,
@@ -82,13 +45,6 @@ function enumWarga(
   }
 }
 
-/**
- * Field daftar dari tabel yang sudah ada.
- *
- * Daftar jawabannya diambil dari database saat form diisi, jadi ikut berubah
- * sendiri mengikuti datanya — petugas tidak perlu menyunting formnya tiap kali
- * petugas atau fasilitas baru ditambah.
- */
 function sumberData(
   id: string,
   nama: string,
@@ -111,13 +67,6 @@ function sumberData(
   }
 }
 
-/**
- * Field teks yang isinya bisa diambil dari Data Sasaran.
- *
- * `key` menentukan kolom mana yang mengisi field saat petugas memilih satu
- * baris: `nama_art` untuk field "Nama warga", `nik` untuk field "NIK". Field lain
- * tidak ikut terisi.
- */
 function cariWarga(
   id: string,
   nama: string,
@@ -140,9 +89,6 @@ function cariWarga(
 }
 
 export const TEMPLATE_FIELD: readonly TemplateField[] = [
-  // --- Data warga
-  // Tiga yang punya banyak baris di Data Sasaran dapat pencarian. Saran tidak
-  // membatasi jawaban: nama yang tidak ada di sana tetap bisa diketik dan disimpan.
   cariWarga(
     'warga-nama',
     'nama',
@@ -200,7 +146,6 @@ export const TEMPLATE_FIELD: readonly TemplateField[] = [
     'Nomor RW, boleh dengan nol di depan',
   ),
 
-  // --- Kategori warga: enum Postgres yang sama dengan kolom `data_warga`
   enumWarga('enum-agama', 'agama', 'Agama', 'agama', 'Sparkles'),
   enumWarga(
     'enum-jk',
@@ -238,7 +183,6 @@ export const TEMPLATE_FIELD: readonly TemplateField[] = [
     'Users',
   ),
 
-  // --- Petugas & fasilitas
   sumberData(
     'sumber-petugas',
     'petugas',
@@ -265,7 +209,6 @@ const KELOMPOK_URUT: readonly KelompokTemplate[] = [
   'Petugas & fasilitas',
 ]
 
-/** Katalog dikelompokkan sesuai urutan di atas, untuk palette. */
 export function templatePerKelompok(): Array<{
   kelompok: KelompokTemplate
   daftar: TemplateField[]
@@ -276,33 +219,18 @@ export function templatePerKelompok(): Array<{
   })).filter((g) => g.daftar.length > 0)
 }
 
-/** Awalan id draggable di palette, dipakai `handleDragEnd` untuk mengenali. */
 export const PREFIX_ID_TEMPLATE = 'template-'
 
 export function idDragTemplate(templateId: string): string {
   return `${PREFIX_ID_TEMPLATE}${templateId}`
 }
 
-/** Satu template dari id drag-nya. null kalau id tidak dikenal. */
 export function cariTemplate(idDrag: string): TemplateField | null {
   if (!idDrag.startsWith(PREFIX_ID_TEMPLATE)) return null
   const id = idDrag.slice(PREFIX_ID_TEMPLATE.length)
   return TEMPLATE_FIELD.find((t) => t.id === id) ?? null
 }
 
-/**
- * Bagian `DraftField` yang diisi satu template.
- *
- * `opsi` selalu kosong: kalau `optionSourceType` terisi, kewajiban punya opsi
- * statis dilewati oleh `validasiOpsiField`. Mengisi opsi di sini menyesatkan —
- * daftar jawabannya sudah ada di enum atau di database, bukan di baris form.
- *
- * `wajib` sengaja tidak ikut. Template tidak menebak apakah petugas harus
- * mengisinya; itu keputusan tiap form.
- *
- * Tipe ini apa yang dikembalikan fungsi di bawah, jadi tidak mungkin melenceng
- * dari isian yang benar-benar dipakai.
- */
 export type PresetField = ReturnType<typeof presetDariTemplate>
 
 export function presetDariTemplate(template: TemplateField): {

@@ -1,18 +1,3 @@
-/**
- * Dialog hapus satu versi draft atau arsip dari Form Builder.
- *
- * Versi yang memiliki isian tidak boleh dihapus agar histori data lapangan
- * tetap terikat ke struktur form asalnya. Yang boleh dihapus hanya struktur
- * versi tanpa isian.
- *
- * Karena itu dialog ini tidak mewajibkan mengetik nama. Yang ditampilkan tetap
- * jumlah section dan field supaya admin tahu sedang membuang berapa banyak
- * pekerjaan, dan supaya "Hapus" yang diklik terasa disengaja.
- *
- * Angka dikirim server lewat `ringkasanHapusDraftBuilder`, dan kelayakan hapus
- * ditegakkan ulang di `validasiHapusDraftVersi` saat penghapusan benar-benar
- * dijalankan. Dialog tidak menentukan sendiri apa yang boleh dihapus.
- */
 import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Angka, ModalOverlay } from '@/components/ui/ModalOverlay'
@@ -20,7 +5,6 @@ import { PeringatanBox } from '@/components/shared'
 import type { RingkasanHapusDraft } from '@/lib/service/form-builder/validasi'
 
 interface Props {
-  /** Nomor versi yang akan dihapus, untuk menyebut di teks dialog. */
   version: number
   status: 'draft' | 'archived'
   ringkasan: RingkasanHapusDraft | null

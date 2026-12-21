@@ -1,7 +1,3 @@
-/**
- * Katalog kolom untuk autofill dari data warga
- */
-
 export const KOLOM_WARGA = [
   { value: 'nik', label: 'NIK' },
   { value: 'nama_art', label: 'Nama ART' },

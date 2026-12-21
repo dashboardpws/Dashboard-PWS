@@ -1,22 +1,3 @@
-/** Baris `data_warga` untuk warga sasaran utama, dibangun dari isian form kunjungan.
- *
- *  Dua sisi form — `KeluargaInfo` (header keluarga) dan `AnggotaKeluarga`
- *  (anggota) — tidak saling tunjuk field di model, padahal kepala keluarga
- *  sebenarnya adalah salah satu anggota. Jembatannya NIK: anggota yang NIK-nya
- *  sama dengan `info.nik` dianggap mewakili kepala keluarga, dan kolom
- *  `data_warga` yang tidak ada di `KeluargaInfo` diambil dari anggota itu.
- *
- *  Hampir semua kolom `data_warga` NOT NULL, sementara form boleh dipakai
- *  tanpa suggestion dari data import. Karena itu fungsi ini tidak pernah mengarang
- *  nilai: kolom yang tidak terisi dikembalikan lewat `hilang`, dan pemanggil
- *  menolak menyimpan sampai staff melengkapinya.
- *
- *  Label enum di sini adalah label yang dipakai kolom `data_warga` (lihat
- *  `src/lib/schema/type-enum.ts`). Opsi form memakai label pendek ("SMA",
- *  "Swasta", "L"), enum memakai label baku ("SLTA/Sederajat", "SWASTA",
- *  "laki-laki"). Semua terjemahan dikumpulkan di peta di bawah supaya tidak ada
- *  tebakan nilai enum di tempat lain.
- */
 import type {
   AnggotaKeluarga,
   KeluargaInfo,
@@ -31,7 +12,6 @@ import {
   STATUS_KAWIN_VALUES as ENUM_STATUS_KAWIN,
 } from '@/lib/schema/type-enum'
 
-/** Label enum kolom `data_warga`. Sumber: `src/lib/schema/type-enum.ts`. */
 export {
   ENUM_AGAMA,
   ENUM_HUBUNGAN_KELUARGA,
@@ -49,17 +29,8 @@ function label<T extends string>(
   return (daftar as readonly string[]).includes(s) ? (s as T) : null
 }
 
-/* Opsi form -> label enum. Kunci = label opsi form seperti di seed
- * (`anggota::jk`, `anggota::pekerjaan`, dst), nilai = label enum `data_warga`.
- *
- * Pasangan yang sama ditulis eksplisit, bukan diasumsikan: `balancing` di bawah
- * memakai peta ini untuk mengisi `<select>`, jadi label enum yang juga merupakan
- * opsi form ("Kepala Keluarga", "PNS") harus punya pasangannya — kalau tidak,
- * select akan menampilkan kosong padahal nilainya sah.
- *
- * `pendidikan` dan `pekerjaan` tidak punya padanan satu-satu. Yang dipakai
- * adalah label enum terdekat; `Diploma I/II` dan `Strata III` sengaja tidak
- * dipakai karena tidak ada opsi form-nya. */
+// Pasangan identik ditulis eksplisit karena balik() memakainya untuk mengisi <select>;
+// Diploma I/II dan Strata III tidak dipetakan karena tidak ada opsi form-nya.
 const DARI_JK: Record<string, string> = { L: 'laki-laki', P: 'perempuan' }
 const DARI_HUB_KK: Record<string, string> = {
   'Kepala Keluarga': 'Kepala Keluarga',
@@ -134,8 +105,6 @@ export const kePekerjaan = (v: string | null | undefined) =>
     dariPeta(DARI_PEKERJAAN, (v ?? '').trim()) ?? (v ?? '').trim(),
   )
 
-/* Peta balik: label enum -> label opsi form, supaya suggestion bisa langsung
- * mengisi <select> di form. Label enum yang tidak ada padanan form dibuang. */
 function balik(peta: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {}
   for (const [opsi, nilai] of Object.entries(peta)) out[nilai] = opsi
@@ -158,20 +127,10 @@ export const opsiPendidikan = (v: string | null | undefined) =>
 export const opsiPekerjaan = (v: string | null | undefined) =>
   v ? (KE_PEKERJAAN[v] ?? '') : ''
 
-/** Satu calon warga sasaran dari `data_warga` atau `data_warga_import`, sudah
- *  dinormalkan ke label enum DB. Kolom yang tidak ada padanan enum atau kosong
- *  bernilai `null` — pemanggil membiarkan kosong agar staff mengisinya sendiri,
- *  bukan ditebak. `rawId` berbeda sumber: NIK untuk warga tersimpan, `raw_id`
- *  untuk baris import. */
 export interface SasaranSuggestion {
+  /** NIK untuk baris data_warga, raw_id untuk baris data_warga_import. */
   rawId: string
-  /**
-   * Jumlah anggota keluarga yang tercatat pada baris import ini (`jumlah_art`).
-   *
-   * Hanya ada untuk baris `data_warga_import`; `null` untuk warga yang sudah
-   * tersimpan di `data_warga` karena tabel itu tidak punya kolom tersebut.
-   * Dipakai server untuk membatasi anggota yang ikut terisi otomatis.
-   */
+  /** Hanya ada pada baris data_warga_import; null untuk data_warga. */
   jumlahArt?: number | null
   nik: string
   namaArt: string
@@ -182,7 +141,6 @@ export interface SasaranSuggestion {
   statusKawin: string | null
   agama: string | null
   pendidikan: string | null
-  /** `pekerjaan` di import tidak cocok enum pada 86% baris, jadi sering `null`. */
   pekerjaan: string | null
   alamat: string | null
   rt: string | null
@@ -197,9 +155,6 @@ export interface BarisWarga {
   nik: string
   nama_art: string
   nama_kk: string
-  /** Lima kolom berikut adalah enum di Postgres, jadi tipenya union label —
-   *  bukan `string`. `barisDataWargaDariForm` hanya mengembalikannya kalau
-   *  `ke*` sudah mengenali labelnya, jadi union ini tidak pernah dilanggar. */
   hubungan_keluarga: (typeof ENUM_HUBUNGAN_KELUARGA)[number]
   alamat: string
   tgl_lahir: string
@@ -219,7 +174,6 @@ export interface BarisWarga {
 
 export interface HasilBarisWarga {
   nilai: BarisWarga | null
-  /** Nama kolom `data_warga` yang tidak punya sumber; kosong = siap insert. */
   hilang: string[]
 }
 
@@ -227,7 +181,6 @@ function teks(v: unknown): string {
   return typeof v === 'string' ? v.trim() : ''
 }
 
-/** Anggota yang mewakili kepala keluarga: NIK-nya sama dengan NIK sasaran utama. */
 export function anggotaKepalaKeluarga(
   anggota: AnggotaKeluarga[],
   nikSasaran: string,
@@ -237,20 +190,10 @@ export function anggotaKepalaKeluarga(
   return anggota.find((a) => a.nik.trim() === nik) ?? null
 }
 
-/**
- * Susun baris `data_warga` dari isian form.
- *
- * Urutan sumber per kolom:
- *  - isi form lebih dulu, karena itulah yang dikoreksi staff;
- *  - `suggestion` (baris import yang dipilih user) dipakai untuk kolom yang
- *    tidak ada di form — `rt`, `rw`, `agama` — dan sebagai cadangan kolom lain;
- *  - kolom yang tetap kosong dikembalikan lewat `hilang`, tidak diisi tebakan.
- */
 export function barisDataWargaDariForm(input: {
   info: KeluargaInfo
   anggota: AnggotaKeluarga[]
   suggestion: SasaranSuggestion | null
-  /** Nilai keluarga yang melengkapi kolom anggota baru yang belum diisi. */
   fallback?: BarisWarga
 }): HasilBarisWarga {
   const { info, anggota, suggestion, fallback } = input
@@ -267,8 +210,6 @@ export function barisDataWargaDariForm(input: {
     return (dariSuggestion ?? dariFallback ?? '').trim()
   }
 
-  // `KeluargaInfo` punya index signature `string`, jadi akses `info.x` selalu
-  // `string` — cukup `?? ""` untuk menyingkirkan `undefined` dari data lama.
   const kandidat = {
     nik,
     nama_art: ambil(kk?.nama ?? '', suggestion?.namaArt, fallback?.nama_art),
@@ -295,8 +236,6 @@ export function barisDataWargaDariForm(input: {
     staff: teks(info.petugasId) || fallback?.staff || '',
   }
 
-  // Kolom enum. `kk` menang atas import kalau ada: isian anggota yang dikoreksi
-  // staff lebih baru daripada data import.
   const relasi = {
     hubungan_keluarga:
       keHubunganKeluarga(kk?.hubKK || suggestion?.hubunganKeluarga) ??
@@ -310,10 +249,7 @@ export function barisDataWargaDariForm(input: {
       keJenisKelamin(kk?.jk || suggestion?.jenisKelamin) ??
       fallback?.jenis_kelamin ??
       null,
-    // `agama` tidak ada di template keluarga default, jadi biasanya hanya bisa
-    // datang dari import. `kk.agama` tetap dibaca lebih dulu: kalau admin
-    // menambah field `agama` di section anggota lewat Form Builder, `kk.agama`
-    // langsung terpakai tanpa perubahan kode ini.
+    // Tetap baca kk?.agama lebih dulu agar field agama buatan Form Builder langsung terpakai.
     agama: keAgama(kk?.agama || suggestion?.agama) ?? fallback?.agama ?? null,
     pendidikan:
       kePendidikan(kk?.pendidikan || suggestion?.pendidikan) ??
@@ -351,16 +287,13 @@ export function barisDataWargaDariForm(input: {
       kelurahan: kandidat.kelurahan,
       kota: kandidat.kota,
       staff: kandidat.staff,
-      // Non-null aman: `relasi` kosong berarti fungsi sudah mengembalikan
-      // `nilai: null` di atas.
       hubungan_keluarga: relasi.hubungan_keluarga!,
       status_kawin: relasi.status_kawin!,
       jenis_kelamin: relasi.jenis_kelamin!,
       agama: relasi.agama!,
       pendidikan: relasi.pendidikan!,
       pekerjaan: relasi.pekerjaan!,
-      // Tidak ada sumber di form maupun di data import; default aman sampai
-      // ada field khusus. Lihat catatan di header file.
+      // Belum ada field sumber di form maupun data import.
       wanita_usia_hamil: false,
     },
     hilang: [],

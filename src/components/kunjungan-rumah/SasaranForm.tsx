@@ -39,8 +39,6 @@ const TBC_SHARED_IDS = new Set([
   'merokok',
 ])
 
-// Prioritas spesifik kelompok umur/kondisi disembunyikan di sasaran yang tidak
-// relevan agar kader tidak keliru memilih (mis. "Bumil Risti" di Lansia).
 function prioritasRelevanUntukSasaran(
   kode: string,
   sasaran: PenilaianForm['sasaran'],
@@ -141,9 +139,6 @@ export function SasaranForm({
 
   const anggota = state.anggota.find((a) => a.id === p.anggotaId)
 
-  // Field identitas yang sudah ada di Anggota keluarga (nama, tglLahir, jk,
-  // umur) tidak ditampilkan sebagai input ulang saat penilaian terhubung ke
-  // anggota, cukup ditampilkan sebagai ringkasan baca-saja.
   const identitas = useMemo(
     () =>
       visibleFields

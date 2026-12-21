@@ -1,23 +1,3 @@
-/**
- * Seed data uji coba yang persisten.
- *
- * Isi database uji dengan akun petugas sintetis dan dua warga dummy supaya alur
- * utama bisa dicoba lewat UI tanpa memakai data nyata. Jalankan
- * `pnpm make-admin <email> --create` setelahnya jika butuh akun login admin.
- *
- * PENGAMAN DATABASE
- * -----------------
- * Skrip ini hanya boleh menunjuk database uji. Ia menolak berjalan kalau nama
- * database/URL tidak mengandung salah satu penanda: uji, trial, test,
- * staging, dev, localhost, atau 127.0.0.1. Contoh:
- *
- *     DATABASE_URL="postgresql://.../dashboard_pws_uji_schema" \
- *       pnpm db:seed-uji
- *
- * Skrip ini mengganti seluruh isi `users` dan warga dummy sintetis, jadi hanya
- * dijalankan bila tidak ada submission di `surveys`. Idempoten untuk pemakaian
- * uji coba: warga dummy lama dengan NIK sintetis dibuat ulang dari awal.
- */
 import { eq, inArray, sql } from 'drizzle-orm'
 import { db } from '../src/lib/server/db.server'
 import {
@@ -26,7 +6,7 @@ import {
   surveys,
   users,
 } from '../src/lib/schema/schema'
-import { pastikanDatabaseUji } from '../src/lib/uji/database-uji'
+import { pastikanDatabaseUji } from '../src/lib/uji/validasi-database-uji'
 
 const NIK_DUMMY = ['9000000000000001', '9000000000000002'] as const
 

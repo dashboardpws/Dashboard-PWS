@@ -1,8 +1,6 @@
 import type { HASIL_KUNJUNGAN_RUMAH } from '@/lib/constants'
 import type { WarningSeverity } from './warning'
 
-/** Hasil kunjungan (nilai yang SUDAH ada di form) yang berarti butuh tindak lanjut.
- *  Dicek compiler: salah ketik / nilai yang tidak ada di HASIL_KUNJUNGAN_RUMAH → error. */
 export const HASIL_PERLU_TINDAK_LANJUT: readonly (typeof HASIL_KUNJUNGAN_RUMAH)[number][] =
   ['Kontrol ulang', 'Rujuk ke Puskesmas']
 
@@ -13,18 +11,14 @@ export interface WarningConfig {
   /** Urutan tidak penting; dipilih milestone terkecil yang sudah terlewati. */
   endOfPeriodMilestones: { days: number; severity: WarningSeverity }[]
   coverage: {
-    /** Cakupan (%, dibulatkan seperti di KelurahanSection) di bawah ini → warning. */
     lowPct: number
-    /** Di bawah ini → critical. */
     criticalPct: number
-    /** Wilayah dengan sasaran lebih sedikit dari ini diabaikan (1/2 = 50% bukan sinyal). */
+    /** Abaikan wilayah dengan sasaran di bawah ini agar rasio kecil (mis. 1/2) bukan sinyal palsu. */
     minSasaran: number
   }
   tindakLanjut: {
     openHasil: readonly string[]
-    /** Umur (hari sejak kunjungan) → severity. Warning memakai severity terburuk. */
     ageBands: { overDays: number; severity: WarningSeverity }[]
-    /** Severity bila semua item masih lebih muda dari band terendah. */
     defaultSeverity: WarningSeverity
   }
   display: { maxItems: number }

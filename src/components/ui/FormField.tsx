@@ -30,9 +30,7 @@ export function FormField({
       aria-invalid={invalid}
       aria-describedby={invalid && errorId ? errorId : undefined}
       className={cn(
-        // Pesan galat diletakkan di bawah judul dan di atas kotak input, dengan
-        // `grid-rows-[1fr_auto]` + `content-end` pada bagian kepala agar semua
-        // kotak input dalam satu baris tetap sejajar tanpa bergeser.
+        // `grid-rows-[1fr_auto]` + `content-end` menjaga kotak input sejajar meski tinggi label/galat berbeda.
         'grid h-full grid-rows-[1fr_auto] gap-1.5 text-sm font-medium text-ink',
         invalid &&
           '[&>input]:border-[var(--color-danger)] [&>select]:border-[var(--color-danger)] [&>textarea]:border-[var(--color-danger)]',

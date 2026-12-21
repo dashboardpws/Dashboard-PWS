@@ -18,7 +18,6 @@ const GRID_COLS: Record<number, string> = {
   4: 'grid-cols-4 max-md:grid-cols-2',
 }
 
-/* Bilah langkah menyatu untuk <= 4 tahap, atau grid rapi berbingkai untuk form panjang */
 export function Stepper({ steps, className }: StepperProps) {
   if (steps.length > 4) {
     return (

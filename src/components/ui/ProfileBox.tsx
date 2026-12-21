@@ -29,7 +29,6 @@ export function ProfileBox({
     return () => document.removeEventListener('mousedown', handle)
   }, [open])
 
-  // Desktop: logout diurus Sidebar, jadi tidak perlu dropdown di sini.
   if (!isMobile) {
     return (
       <div className="flex items-center gap-2.5">

@@ -3,15 +3,6 @@ import type {
   DraftSection,
 } from '@/components/kelola/builder/types'
 
-/**
- * Susun ulang field setelah operasi drag.
- *
- * Perilaku disalin persis dari `use-form-builder-draft.handleDragEnd`:
- * - bangun urutan per grup section dari hasil `move()`
- * - perbarui `sectionClientId` sesuai section tujuan
- * - tambahkan field yang tidak tercakup di hasil move di akhir (fallback)
- * - pertahankan field yatim sesuai perilaku lama
- */
 export function susunUlangFieldSetelahDrag(
   sections: DraftSection[],
   fields: DraftField[],
@@ -38,12 +29,6 @@ export function susunUlangFieldSetelahDrag(
   return newFields
 }
 
-/**
- * Susun ulang section setelah operasi drag.
- *
- * Perilaku disalin persis dari implementasi sebelumnya dengan fallback
- * append sisa jika ada id yang tidak tercakup.
- */
 export function susunUlangSectionSetelahDrag(
   sections: DraftSection[],
   moved: string[],

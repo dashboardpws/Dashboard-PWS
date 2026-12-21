@@ -120,11 +120,6 @@ export const BUTTON_SIZE_CLASS: Record<ButtonSize, string> = {
   sm: 'min-h-9.5 px-3 py-1.5 text-sm',
 }
 
-/**
- * Kelas `Button` versi string, dipisah dari komponennya supaya `Link` TanStack
- * bisa tampil sebagai tombol (lihat `ButtonLink`) tanpa menduplikasi daftar
- * kelasnya. Bentuk berubah di sini, lima tempat ikut.
- */
 export function buttonClass(
   variant: ButtonVariant = 'default',
   size: ButtonSize = 'md',
@@ -132,27 +127,12 @@ export function buttonClass(
   return `${BUTTON_VARIANT_CLASS[variant]} ${BUTTON_SIZE_CLASS[size]}`
 }
 
-/**
- * Persen bulat dari `bagian` terhadap `total`, aman untuk total 0.
- *
- * Bentuk `total ? Math.round(bagian/total*100) : 0` sebelumnya ditulis tangan
- * di tiga kartu statistik laporan; satu ketidaksengajaan `(bagian/total)` yang
- * terbalik tidak akan terlihat review tapi bisa membalik arti angkanya.
- */
 export function pctOf(bagian: number, total: number): number {
   return total > 0 ? Math.round((bagian / total) * 100) : 0
 }
 
-/**
- * Cangkang kartu isi: radius, garis, dan latar yang sama-satunya.
- *
- * Dulu lima komponen menulis string ini dengan token yang mengembar
- * (`border-line` vs bracket `border-[var(--color-line-2)]`); sekarang padding,
- * bayangan, dan margin jadi milik pemanggil, sedang cangkangnya satu kelas.
- */
 export const CARD_SHELL = 'rounded-[8px] border border-line bg-surface'
 
-/** Rapikan nama wilayah dari huruf kapital penuh (mis. "NGEMPLAKREJO" -> "Ngemplakrejo", "TAMBA'AN" -> "Tamba'an"). */
 export function formatNamaWilayah(nama: string): string {
   const bersih = nama.trim()
   if (!bersih) return bersih
@@ -186,7 +166,6 @@ const LABEL_SECTION_BAWAAN: Record<string, string> = {
 
 const AKRONIM_SECTION = new Set(['tbc', 'nik', 'kk', 'pws', 'odgj', 'dm', 'tb'])
 
-/** Rapikan nama teknis section (mis. "keluargaInfo", "ibu-hamil") menjadi judul yang layak dibaca. */
 export function formatNamaSection(nama: string): string {
   const bersih = nama.trim()
   if (!bersih) return bersih
@@ -207,7 +186,6 @@ export function formatNamaSection(nama: string): string {
     .join(' ')
 }
 
-/** Format angka bulat dengan pemisah ribuan Indonesia agar mudah dibaca (mis. 6357 -> 6.357). */
 export function formatAngka(n: number): string {
   return Number.isFinite(n) ? n.toLocaleString('id-ID') : '0'
 }
@@ -264,12 +242,9 @@ export function triggerDownload(filename: string, blob: Blob) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-/** Dipakai `downloadCsv` untuk setiap sel. Diekspor supaya perilaku
- *  pencegahan formula injection bisa diuji tanpa DOM — `downloadCsv` sendiri
- *  tidak bisa diuji di environment node karena menyentuh `document`. */
 export function escapeCsvCell(v: string | number): string {
   let s = String(v)
-  // cegah formula injection saat dibuka di Excel: = + - @_TAB \r
+  // Cegah formula injection Excel untuk awalan =, +, -, @, tab, atau CR.
   if (/^[=+\-@\t\r]/.test(s)) s = `\t${s}`
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }

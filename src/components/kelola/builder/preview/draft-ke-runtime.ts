@@ -1,22 +1,3 @@
-/**
- * Adapter dari draft editor ke bentuk yang bisa dirender `DynamicField`.
- *
- * Pratinjau membaca DRAFT yang sedang diedit, bukan baris database. Jadi bentuk
- * pratinjaunya harus mengikuti bentuk `SectionRuntime`/`FieldRuntime` yang
- * dipakai halaman isi, tanpa memanggil server dan tanpa menyentuh schema.
- *
- * Tipe diimport type-only dari `form-runtime.server.ts` supaya modul drizzle
- * tidak ikut terbawa ke bundle klien.
- *
- * `opsiDinamis` diisi untuk sumber yang bisa di-resolve tanpa database — yaitu
- * enum (agama, jenis kelamin, dst.) dan daftar saran. Sumber yang harus query
- * (petugas, fasilitas, distinct data warga) TIDAK bisa di-resolve di browser,
- * jadi pratinjau menandainya dengan `sumberOpsiLabel` dan membiarkan
- * `opsiDinamis` null: lebih jujur daripada menampilkan daftar tebakan.
- *
- * Blok meta pencatatan (petugas, tanggal, warga) tidak ikut, karena tidak ada
- * di dokumen draft.
- */
 import type {
   FieldRuntime,
   OpsiDinamisRuntime,
@@ -38,11 +19,6 @@ import {
 
 export interface DefinisiPratinjau {
   sections: SectionRuntime[]
-  /**
-   * Field yang section-nya tidak ada di draft. Tidak dirender sebagai section
-   * (tidak punya tempat), tapi dikembalikan supaya pratinjau bisa
-   * menampilkannya terpisah dan admin tahu field itu tidak akan tayang.
-   */
   fieldYatim: FieldRuntime[]
 }
 
@@ -55,11 +31,6 @@ function opsiKeRuntime(opsi: readonly DraftOpsi[]): OpsiRuntime[] {
   }))
 }
 
-/**
- * Pilihan jawaban yang bisa ditampilkan tanpa menyentuh database.
- *
- * Null kalau sumbernya butuh query server — lihat catatan di atas.
- */
 function opsiLokal(field: DraftField): OpsiDinamisRuntime[] | null {
   if (!field.optionSourceType) return null
 
@@ -79,13 +50,6 @@ function opsiLokal(field: DraftField): OpsiDinamisRuntime[] | null {
   return nilai.map((v, i) => ({ value: v, label: v, urutan: i }))
 }
 
-/**
- * Satu field draft → `FieldRuntime`.
- *
- * `id` memakai `clientId` supaya tetap unik walau `nama` kosong, dan anchor
- * `fieldAnchorId` yang dipakai `DynamicField` tetap menunjuk satu tempat.
- * `nama` tidak pernah ditampilkan halaman isi, jadi tidak dikarang di sini.
- */
 export function fieldKeRuntime(
   field: DraftField,
   urutan: number,
@@ -107,8 +71,6 @@ export function fieldKeRuntime(
     aktif: field.aktif,
     opsi: opsiKeRuntime(field.opsi),
     opsiDinamis: opsiLokal(field),
-    // Sumber valid yang butuh query memang belum diambil, bukan salah konfigurasi.
-    // Hanya type/key di luar katalog yang ditandai tidak dikenali.
     sumberOpsiTidakDikenali: Boolean(
       field.optionSourceType &&
       !cariSumber(field.optionSourceType, field.optionSourceKey),
@@ -127,12 +89,6 @@ export function fieldKeRuntime(
   }
 }
 
-/**
- * Susun definisi pratinjau dari dokumen draft.
- *
- * Section dan field nonaktif dibuang, sama seperti `muatDefinisiRuntime` di
- * service server: yang nonaktif memang tidak akan tampil saat diisi.
- */
 export function draftKeRuntime(document: DraftFormDocument): DefinisiPratinjau {
   const sectionsAktif = document.sections.filter((s) => s.aktif)
   const idsSectionAktif = new Set(sectionsAktif.map((s) => s.clientId))

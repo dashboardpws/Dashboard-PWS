@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MAX_FOTO } from '@/lib/constants'
-import { MAX_TOTAL_BYTES, fileToDataUrl, prepareFotos } from './fotos'
+import { MAX_TOTAL_BYTES, fileToDataUrl } from '@/lib/foto-file'
+import { prepareFotos } from './fotos'
 import type { KunjunganRumahFoto } from './models'
 
 function jpg(name: string, size: number): File {
@@ -86,13 +87,10 @@ describe('fileToDataUrl tanpa global Buffer (cabang browser)', () => {
   })
 
   it('menghasilkan base64 identik dengan Buffer untuk file di atas batas argumen V8 dan bukan kelipatan chunk', async () => {
-    // 256 KB + 7 byte: melewati batas spread argumen V8 (~124 ribu) sekaligus
-    // menguji sisa potongan terakhir agar tidak ada byte yang terpotong.
     const isi = new Uint8Array(32768 * 8 + 7).map((_, i) => i % 256)
     const file = new File([isi], 'kamera.jpg', { type: 'image/jpeg' })
 
     const viaBuffer = await fileToDataUrl(file)
-    // Stub Buffer agar jalur btoa yang dipakai browser benar-benar dieksekusi di Node.
     vi.stubGlobal('Buffer', undefined)
     const viaBtoa = await fileToDataUrl(file)
 

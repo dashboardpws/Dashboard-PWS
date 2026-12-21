@@ -38,5 +38,7 @@ describe('nested utils', () => {
 
     expect(result).toEqual({ info: { namaKK: 'Budi', nik: '123' } })
     expect((obj.info as Record<string, unknown>).alamat).toBe('Jl. Test')
+    expect(deleteNestedValue(obj, 'tidakAda')).toBe(obj)
+    expect(deleteNestedValue(obj, 'info.tidakAda')).toBe(obj)
   })
 })

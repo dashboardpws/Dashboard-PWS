@@ -30,7 +30,6 @@ export const TIPE_FIELD_LABELS: Record<TipeFieldEditor, string> = {
 export interface FlatNode {
   kind: 'section' | 'field'
   clientId: string
-  /** Section asal untuk node field. null hanya untuk field yatim. */
   parentKey: string | null
   index: number
 }
@@ -55,11 +54,7 @@ export interface DraftField {
   deskripsi: string | null
   jumlahKolom: number | null
   groupColumns?: GroupColumnDefinition[]
-  /**
-   * Sumber pilihan jawaban dari data yang sudah ada (agama, petugas, data warga,
-   * dst). null = admin mengetik sendiri pilihannya di `opsi`. Nilai yang sah
-   * ada di `sumber-opsi.ts`; server menolak yang tidak dikenal saat Build.
-   */
+  bucket?: string | null
   optionSourceType: string | null
   optionSourceKey: string | null
   opsi: DraftOpsi[]
@@ -103,6 +98,7 @@ export interface BuildFormVersionInput {
     deskripsi: string | null
     jumlahKolom: number | null
     groupColumns?: GroupColumnDefinition[]
+    bucket?: string | null
     optionSourceType: string | null
     optionSourceKey: string | null
     opsi: { value: string; label: string; urutan: number; aktif: boolean }[]

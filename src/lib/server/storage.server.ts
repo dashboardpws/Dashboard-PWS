@@ -1,15 +1,3 @@
-/**
- * Supabase Storage untuk foto warga dan lampiran field `image` form generik.
- *
- * Bucket `foto` privat. Browser tidak pernah memegang kunci Supabase; upload dan
- * pembacaan lewat server function yang sudah dijaga `authSessionToken`. Service
- * role dipakai di sini karena aplikasi tidak memakai Supabase Auth, jadi policy
- * RLS tidak punya identitas untuk dicek.
- *
- * DB hanya menyimpan `path` object. URL publik/signed tidak pernah disimpan:
- * signed URL berumur pendek dan akan kedaluwarsa.
- */
-
 import { MAX_FILE_BYTES, PATH_FOTO, PREFIX_FOTO_FORM } from '@/lib/constants'
 
 const BUCKET = 'foto'
@@ -39,7 +27,6 @@ function headerService(): Record<string, string> {
   return { apikey: kunci, Authorization: `Bearer ${kunci}` }
 }
 
-/** Deteksi tipe dari magic bytes. Jangan percaya `Content-Type` dari client. */
 export function deteksiMime(bytes: Uint8Array): string | null {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8) {
     return 'image/jpeg'
@@ -77,7 +64,6 @@ export function pathFotoValid(path: string): boolean {
   return PATH_FOTO.test(path)
 }
 
-/** Ambil object path dari URL Supabase lama (`/object/public/foto/...`). */
 export function pathDariFileUrl(url: string): string | null {
   try {
     const u = new URL(url)
@@ -113,7 +99,6 @@ function detailError(status: number, teks: string): string {
   return `Upload foto gagal (${status}): ${teks.slice(0, 300) || 'unknown'}`
 }
 
-/** Upload satu dataUrl terkompresi ke bucket privat. Mengembalikan object path. */
 export async function unggahFoto(
   dataUrl: string,
   prefix: string,
@@ -162,12 +147,6 @@ export async function unggahFoto(
   return { path }
 }
 
-/**
- * Buat signed URL untuk banyak path sekaligus.
- *
- * Kegagalan tidak dilempar: pemanggil lebih baik menampilkan foto lama/placeholder
- * daripada menggagalkan seluruh halaman karena Storage sedang bermasalah.
- */
 export async function signedUrls(
   paths: string[],
 ): Promise<Record<string, string>> {
