@@ -1,5 +1,8 @@
+import { useCallback, useState } from 'react'
 import { useDraggable } from '@dnd-kit/react'
 import { ikonUntuk } from './ikon-builder'
+import { PaletteHoverPreview } from './PaletteHoverPreview'
+import type { HoverPreviewTarget } from './PaletteHoverPreview'
 import type { PaletteItem } from './types'
 import {
   idDragTemplate,
@@ -21,9 +24,18 @@ export function BlockPalette({
   onAddTemplate: (template: TemplateField) => void
 }) {
   const kelompokTemplate = templatePerKelompok()
+  const [hoverTarget, setHoverTarget] = useState<HoverPreviewTarget | null>(
+    null,
+  )
+
+  const tutupHover = useCallback(() => setHoverTarget(null), [])
 
   return (
-    <div className="h-full min-h-0 w-60 shrink-0 overflow-y-auto overflow-x-hidden border-r border-line bg-surface-2 p-3 max-md:w-full max-md:border-r-0">
+    <div
+      onScroll={tutupHover}
+      onMouseLeave={tutupHover}
+      className="h-full min-h-0 w-60 shrink-0 overflow-y-auto overflow-x-hidden border-r border-line bg-surface-2 p-3 max-md:w-full max-md:border-r-0"
+    >
       <h3 className="mb-2 text-sm font-semibold text-ink-strong">Komponen</h3>
       <p className="mb-3 text-xs leading-relaxed text-muted">
         Klik atau tarik ke bagian formulir.
@@ -33,9 +45,17 @@ export function BlockPalette({
           <PaletteItemDraggable
             key={item.tipe}
             item={item}
-            onDragStart={onDragStart}
+            onDragStart={() => {
+              tutupHover()
+              onDragStart?.()
+            }}
             disabled={disabled}
-            onAdd={() => onAddField(item)}
+            onAdd={() => {
+              tutupHover()
+              onAddField(item)
+            }}
+            onHover={(rect) => setHoverTarget({ kind: 'palette', item, rect })}
+            onLeave={tutupHover}
           />
         ))}
       </div>
@@ -55,9 +75,19 @@ export function BlockPalette({
                   <TemplateDraggable
                     key={template.id}
                     template={template}
-                    onDragStart={onDragStart}
+                    onDragStart={() => {
+                      tutupHover()
+                      onDragStart?.()
+                    }}
                     disabled={disabled}
-                    onAdd={() => onAddTemplate(template)}
+                    onAdd={() => {
+                      tutupHover()
+                      onAddTemplate(template)
+                    }}
+                    onHover={(rect) =>
+                      setHoverTarget({ kind: 'template', template, rect })
+                    }
+                    onLeave={tutupHover}
                   />
                 ))}
               </div>
@@ -65,6 +95,8 @@ export function BlockPalette({
           ))}
         </>
       )}
+
+      <PaletteHoverPreview target={hoverTarget} />
     </div>
   )
 }
@@ -74,11 +106,15 @@ function PaletteItemDraggable({
   onDragStart,
   disabled,
   onAdd,
+  onHover,
+  onLeave,
 }: {
   item: PaletteItem
   onDragStart?: () => void
   disabled?: boolean
   onAdd: () => void
+  onHover: (rect: DOMRect) => void
+  onLeave: () => void
 }) {
   const Icon = ikonUntuk(item.icon)
   const { ref, isDragging } = useDraggable({
@@ -93,6 +129,11 @@ function PaletteItemDraggable({
       type="button"
       ref={ref}
       onDragStart={onDragStart}
+      onPointerDown={onLeave}
+      onMouseEnter={(e) => onHover(e.currentTarget.getBoundingClientRect())}
+      onMouseLeave={onLeave}
+      onFocus={(e) => onHover(e.currentTarget.getBoundingClientRect())}
+      onBlur={onLeave}
       onClick={onAdd}
       disabled={disabled}
       className="group flex w-full cursor-grab items-center gap-2 rounded-lg border border-line bg-surface p-2.5 text-left transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
@@ -113,11 +154,15 @@ function TemplateDraggable({
   onDragStart,
   disabled,
   onAdd,
+  onHover,
+  onLeave,
 }: {
   template: TemplateField
   onDragStart?: () => void
   disabled?: boolean
   onAdd: () => void
+  onHover: (rect: DOMRect) => void
+  onLeave: () => void
 }) {
   const Icon = ikonUntuk(template.ikon)
   const { ref, isDragging } = useDraggable({
@@ -132,9 +177,13 @@ function TemplateDraggable({
       type="button"
       ref={ref}
       onDragStart={onDragStart}
+      onPointerDown={onLeave}
+      onMouseEnter={(e) => onHover(e.currentTarget.getBoundingClientRect())}
+      onMouseLeave={onLeave}
+      onFocus={(e) => onHover(e.currentTarget.getBoundingClientRect())}
+      onBlur={onLeave}
       onClick={onAdd}
       disabled={disabled}
-      title={`${template.nama} — ${template.hint}`}
       className="group flex w-full cursor-grab items-center gap-2 rounded-lg border border-dashed border-accent-border bg-accent-light/40 p-2 text-left transition-colors hover:border-accent hover:bg-accent-light disabled:cursor-not-allowed disabled:opacity-50"
       style={{ opacity: isDragging ? 0.5 : 1 }}
     >
