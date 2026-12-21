@@ -16,6 +16,7 @@ import {
   cariSumber,
   nilaiEnum,
 } from '@/lib/service/form-builder/sumber-opsi'
+import { keCamelCase } from '@/lib/service/form-builder/validasi'
 
 export interface DefinisiPratinjau {
   sections: SectionRuntime[]
@@ -23,12 +24,16 @@ export interface DefinisiPratinjau {
 }
 
 function opsiKeRuntime(opsi: readonly DraftOpsi[]): OpsiRuntime[] {
-  return opsi.map((o, urutan) => ({
-    value: o.value.trim(),
-    label: o.label.trim() || o.value.trim(),
-    urutan,
-    aktif: o.aktif,
-  }))
+  return opsi.map((o, urutan) => {
+    const label = o.label.trim()
+    const value = o.value.trim() || keCamelCase(label)
+    return {
+      value,
+      label: label || value,
+      urutan,
+      aktif: o.aktif,
+    }
+  })
 }
 
 function opsiLokal(field: DraftField): OpsiDinamisRuntime[] | null {
@@ -56,7 +61,7 @@ export function fieldKeRuntime(
 ): FieldRuntime {
   return {
     id: field.clientId,
-    nama: field.nama.trim(),
+    nama: field.nama.trim() || keCamelCase(field.label),
     label: field.label.trim() || field.nama.trim() || '(tanpa label)',
     tipe: field.tipe,
     deskripsi: field.deskripsi?.trim() ?? null,
