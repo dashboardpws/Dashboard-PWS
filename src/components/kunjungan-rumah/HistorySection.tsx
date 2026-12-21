@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unnecessary-condition */
 import { Link } from '@tanstack/react-router'
 import { Pencil, Trash2 } from 'lucide-react'
 import { HistoryPanel } from '@/components/shared/HistoryPanel'
@@ -31,7 +30,7 @@ export function HistorySection({
             <b>{r.info.namaKK || 'Tanpa nama KK'}</b>
             {r.penilaian.map((p) => (
               <Tag key={p.id} className="hidden! md:inline!">
-                {templates.sasaran[p.sasaran]
+                {Object.hasOwn(templates.sasaran, p.sasaran)
                   ? templates.sasaran[p.sasaran].label
                   : p.sasaran}
               </Tag>
@@ -52,7 +51,7 @@ export function HistorySection({
           </span>
           <span className="text-muted">
             {r.penilaian.length} penilaian sasaran · {r.masalah.length} masalah
-            · {r.fotos?.length ?? 0} foto · kader {r.ttd}
+            · {r.fotos.length} foto · kader {r.ttd}
           </span>
           <div className="flex gap-2">
             <Link

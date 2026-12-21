@@ -5,10 +5,6 @@ export interface SaveBarProps {
   onReset: () => void
   onSubmit: () => void
   disabled?: boolean
-  /**
-   * Tampilkan spinner pada tombol simpan. Mantine juga menonaktifkan tombol
-   * selama `loading`, jadi klik berulang tidak memicu submit kedua.
-   */
   loading?: boolean
   submitLabel: ReactNode
   children?: ReactNode

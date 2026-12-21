@@ -1,9 +1,3 @@
-/**
- * Utilitas untuk mengakses dan mengatur nilai nested path secara immutable.
- * Mendukung path seperti 'info.namaKK', 'info.nik', dll.
- * Tidak menghapus properti tetangga saat mengatur nilai.
- */
-
 function parsePath(path: string): string[] {
   if (!path) return []
   const parts = path.split('.')
@@ -80,8 +74,9 @@ export function deleteNestedValue(
   const parts = parsePath(path)
   if (parts.length === 0) return obj
   if (parts.length === 1) {
-    const result: Record<string, unknown> = { ...obj }
     const first = parts[0]!
+    if (!Object.hasOwn(obj, first)) return obj
+    const result: Record<string, unknown> = { ...obj }
     delete result[first]
     return result
   }
@@ -102,6 +97,7 @@ export function deleteNestedValue(
     current = current[part] as Record<string, unknown>
   }
   const lastPart = parts[parts.length - 1]!
+  if (!Object.hasOwn(current, lastPart)) return obj
   delete current[lastPart]
   return result
 }

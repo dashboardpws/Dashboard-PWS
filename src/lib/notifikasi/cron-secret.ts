@@ -1,16 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 
-/**
- * Cocokkan header `Authorization` dengan `CRON_SECRET`.
- *
- * Hanya header yang diterima. Secret di query string pernah didukung untuk uji
- * manual, tapi URL ikut tercatat di access log, proxy, dan APM — tempat yang
- * tidak seharusnya menyimpan kredensial. Uji manual sekarang memakai curl
- * dengan header yang sama seperti Vercel Cron.
- *
- * Perbandingan memakai hash supaya panjang kedua nilai tidak memengaruhi waktu
- * eksekusi, lalu `timingSafeEqual` membandingkan seluruh byte tanpa keluar dini.
- */
+// Hanya baca header Bearer (query string bocor ke log/proxy) dan hash lebih dulu agar beda panjang tidak bocor sebelum timingSafeEqual.
 export function bearerCronCocok(
   header: string | null | undefined,
   secret: string | undefined,

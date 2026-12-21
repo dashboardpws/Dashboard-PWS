@@ -27,8 +27,6 @@ describe('Kontrak batas keamanan dan arsitektur', () => {
       'src/routes/__root.tsx',
       'src/routes/pin.tsx',
       'src/routes/cron.notifikasi.tsx',
-      // Route lama tanpa guard sebelum audit ini.
-      'src/routes/form-designer.tsx',
     ])
 
     const missing = routeFiles

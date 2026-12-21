@@ -14,7 +14,7 @@ import type {
 import type { DragEndEvent } from '@dnd-kit/react'
 import { isSortable } from '@dnd-kit/react/sortable'
 import { move } from '@dnd-kit/helpers'
-import { flattenDatar } from '@/components/kelola/builder/tree'
+import { flattenDatar } from '@/components/kelola/builder/flat-tree'
 import {
   SEMUA_TIPE_FIELD,
   TIPE_BUTUH_OPSI,
@@ -48,18 +48,6 @@ function createEmptyOpsi(tipe: TipeFieldEditor): DraftOpsi[] {
   return []
 }
 
-/**
- * Field kosong dengan isian dari template, kalau ada.
- *
- * `preset` menimpa bagian yang diisi. Yang tidak ikut ditimpa: `wajib`, `aktif`,
- * `placeholder`, `deskripsi`. Template tidak menebak keputusan itu — itu milik
- * tiap form.
- *
- * Setiap bagian opsional karena pemanggil boleh mengisi sebagian saja: tombol
- * "+ Field" hanya butuh tipe, template mengisi semua. `opsi` tetap kosong kalau
- * preset menetapkan sumber jawaban (lihat `presetDariTemplate`) karena daftar
- * jawabannya sudah ada di enum atau di database.
- */
 function createDefaultField(
   sectionClientId: string,
   preset?: Partial<PresetField>,
@@ -77,6 +65,7 @@ function createDefaultField(
     placeholder: null,
     deskripsi: null,
     jumlahKolom: tipe === 'group' ? 2 : null,
+    bucket: null,
     optionSourceType: preset?.optionSourceType ?? null,
     optionSourceKey: preset?.optionSourceKey ?? null,
     opsi: preset?.opsi ?? createEmptyOpsi(tipe),
@@ -120,6 +109,7 @@ function definisiToDraft(definisi: DefinisiVersi): DraftFormDocument {
         (f.tipe === 'group'
           ? kolomGroupDefault(f.jumlahKolom ?? 1)
           : undefined),
+      bucket: f.bucket ?? null,
       optionSourceType: f.optionSourceType ?? null,
       optionSourceKey: f.optionSourceKey ?? null,
       opsi: f.opsi.map((o, i) => ({
@@ -152,25 +142,11 @@ interface UseFormBuilderDraftReturn {
   clearDocument: () => void
   addSection: () => string
   deleteSection: (clientId: string) => void
-  /**
-   * Tambah field ke satu section.
-   *
-   * Tanpa `preset` hasilnya field kosong dengan tipe `text` (tombol "+ Field").
-   * Dengan `preset` hasilnya template siap pakai yang langsung terisi.
-   */
   addField: (sectionClientId: string, preset?: Partial<PresetField>) => string
   deleteField: (clientId: string) => void
   updateSection: (clientId: string, patch: Partial<DraftSection>) => void
   updateField: (clientId: string, patch: Partial<DraftField>) => void
   addOpsi: (fieldClientId: string) => void
-  /**
-   * Pasang atau lepas sumber pilihan jawaban pada satu field.
-   *
-   * Sumber dan opsi manual bersifat eksklusif: memilih sumber (kecuali
-   * `suggest`) mengosongkan opsi manual, karena daftar yang tampil saat render
-   * hanya boleh berasal dari satu tempat. `suggest` justru memakai baris `opsi`
-   * yang sama sebagai daftar sarannya.
-   */
   setSumberOpsi: (
     fieldClientId: string,
     type: string | null,
@@ -253,8 +229,6 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
         return {
           ...doc,
           sections: doc.sections.filter((s) => s.clientId !== clientId),
-          // Field dan aturan yang merujuk section/field yang dihapus ikut
-          // dibuang agar draft selalu bisa disimpan dalam satu transaksi.
           fields: doc.fields.filter((f) => f.sectionClientId !== clientId),
           rulesAutofill: (doc.rulesAutofill ?? []).filter(
             (rule) =>
@@ -390,9 +364,6 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
         fields: doc.fields.map((f) => {
           if (f.clientId !== fieldClientId) return f
 
-          // Sumber di luar tipe field ini (mis. `suggest` pada select) ditolak
-          // di UI; di sini tetap dijaga supaya draft tidak pernah berisi
-          // kombinasi yang akan ditolak server saat Build.
           const boleh = type
             ? tipeBolehPakaiSumber({ tipe: f.tipe, type, key })
             : true
@@ -403,7 +374,6 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
             ...f,
             optionSourceType: type,
             optionSourceKey: skept ? null : key,
-            // Saran disimpan sebagai opsi; sumber lain menggantikan opsi manual.
             opsi: skept ? f.opsi : [],
           }
         }),
@@ -454,7 +424,6 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
       }
       const targetData = target.data as { kind?: string; clientId?: string }
 
-      // Komponen palette atau template → buat field baru.
       if (sourceData.kind === 'palette' || sourceData.kind === 'template') {
         const targetSection = cariSectionTargetUntukPalette(
           targetData,
@@ -466,9 +435,6 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
         const preset =
           sourceData.kind === 'template'
             ? (() => {
-                // Id drag dibaca sebagai template. Id tak dikenal diabaikan,
-                // supaya drag yang gagal itu tidak pernah diam-diam membuat field
-                // kosong tanpa penjelasan.
                 const template = cariTemplate(sourceId)
                 return template ? presetDariTemplate(template) : null
               })()
@@ -494,7 +460,6 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
           ? 'field'
           : 'section')
 
-      // Field → reorder / pindah section via move() per grup section.
       if (kind === 'field') {
         const groups: Record<string, string[]> = {}
         for (const f of document.fields) {
@@ -510,7 +475,6 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
         return
       }
 
-      // Section → urutan datar di dalam satu versi form.
       const urutan = document.sections.map((s) => s.clientId)
       const movedSections = move({ sections: urutan }, event).sections
       const newSections = susunUlangSectionSetelahDrag(

@@ -29,23 +29,13 @@ export interface KunjunganRumahState {
   sanitasi: Sanitasi
   anggota: AnggotaKeluarga[]
   penilaian: PenilaianForm[]
-  /**
-   * Cache sesi penilaian yang sasarannya sedang tidak dipilih, dikunci
-   * `(anggotaId, sasaran)`. Hanya untuk memulihkan isian saat kader berganti
-   * sasaran; tidak pernah ikut disimpan ke record.
-   */
+  /** Cache sesi saat ganti sasaran; tidak disimpan ke record. */
   penilaianTersimpan: PenilaianForm[]
   masalah: MasalahTindak[]
   hasil: string
   jadwal: string
   ttd: string
   fotos: KunjunganRumahFoto[]
-  /**
-   * Isian section generik, dengan kunci `${section}::${fieldId}`.
-   *
-   * Dipisah dari `info`/`sanitasi` supaya field baru tidak bisa menabrak field
-   * bawaan yang namanya sama, dan supaya record lama tetap terbaca tanpa migrasi.
-   */
   tambahan: Record<string, string>
   invalid: Record<string, boolean>
 }
@@ -63,7 +53,6 @@ const EMPTY_INFO: KeluargaInfo = {
   posyandu: '',
   namaKK: '',
   nik: '',
-  // [perbaikan] default kosong — expect: simpan baru selalu gagal validasi sampai petugas dipilih.
   petugasId: '',
   petugasNama: '',
 }
@@ -162,11 +151,6 @@ export function penilaianPrefill(
   return values
 }
 
-/**
- * Menyelaraskan field identitas yang diturunkan dari Anggota keluarga (nama,
- * tanggal lahir, umur, jenis kelamin) ke penilaian terkait agar tidak perlu
- * diisi ulang di tiap kartu sasaran.
- */
 function sinkronIdentitasAnggota(
   p: PenilaianForm,
   anggota: AnggotaKeluarga,
@@ -185,6 +169,41 @@ function sinkronIdentitasAnggota(
     }
   }
   return berubah ? { ...p, values: nextValues } : p
+}
+
+function sinkronMasalahDariAnggota(
+  masalah: MasalahTindak[],
+  anggota: AnggotaKeluarga[],
+  info: KeluargaInfo,
+): MasalahTindak[] {
+  let berubah = false
+  const next: MasalahTindak[] = []
+  for (const m of masalah) {
+    const agg = m.anggotaId
+      ? anggota.find((a) => a.id === m.anggotaId)
+      : undefined
+    if (
+      !agg ||
+      (m.nama === agg.nama &&
+        m.nik === agg.nik &&
+        m.tglLahir === agg.tglLahir &&
+        m.alamat === info.alamat &&
+        m.telepon === info.hpKK)
+    ) {
+      next.push(m)
+      continue
+    }
+    berubah = true
+    next.push({
+      ...m,
+      nama: agg.nama,
+      nik: agg.nik,
+      tglLahir: agg.tglLahir,
+      alamat: info.alamat,
+      telepon: info.hpKK,
+    })
+  }
+  return berubah ? next : masalah
 }
 
 function penilaianBaru(
@@ -240,11 +259,6 @@ export type KunjunganRumahAction =
       templates: KunjunganRumahTemplates
     }
   | {
-      /**
-       * Ganti sasaran anggota tanpa membuang isian sasaran sebelumnya: entry
-       * lama dipindahkan ke `penilaianTersimpan` dan dipulihkan bila sasaran itu
-       * dipilih lagi.
-       */
       type: 'GANTI_SASARAN'
       anggotaId: string
       sasaran: SasaranKey
@@ -262,6 +276,7 @@ export type KunjunganRumahAction =
       key: keyof MasalahTindak | string
       value: string
     }
+  | { type: 'PILIH_ANGGOTA_MASALAH'; id: string; anggotaId: string }
   | { type: 'REMOVE_MASALAH'; id: string }
   | { type: 'SET_HASIL'; value: string }
   | { type: 'SET_JADWAL'; value: string }
@@ -294,8 +309,14 @@ export function kunjunganRumahReducer(
   switch (action.type) {
     case 'REPLACE_STATE':
       return action.state
-    case 'SET_FIELD':
-      return { ...state, info: { ...state.info, [action.key]: action.value } }
+    case 'SET_FIELD': {
+      const nextInfo = { ...state.info, [action.key]: action.value }
+      const masalah =
+        action.key === 'alamat' || action.key === 'hpKK'
+          ? sinkronMasalahDariAnggota(state.masalah, state.anggota, nextInfo)
+          : state.masalah
+      return { ...state, info: nextInfo, masalah }
+    }
     case 'SET_SAN_FIELD':
       return {
         ...state,
@@ -313,13 +334,19 @@ export function kunjunganRumahReducer(
       const nextAnggota = state.anggota.map((m) =>
         m.id === action.id ? { ...m, [action.key]: action.value } : m,
       )
+      const masalah =
+        action.key === 'nama' ||
+        action.key === 'nik' ||
+        action.key === 'tglLahir'
+          ? sinkronMasalahDariAnggota(state.masalah, nextAnggota, state.info)
+          : state.masalah
       const perluSinkron =
         action.key === 'nama' ||
         action.key === 'tglLahir' ||
         action.key === 'jk'
-      if (!perluSinkron) return { ...state, anggota: nextAnggota }
+      if (!perluSinkron) return { ...state, anggota: nextAnggota, masalah }
       const anggotaBaru = nextAnggota.find((m) => m.id === action.id)
-      if (!anggotaBaru) return { ...state, anggota: nextAnggota }
+      if (!anggotaBaru) return { ...state, anggota: nextAnggota, masalah }
       return {
         ...state,
         anggota: nextAnggota,
@@ -333,6 +360,7 @@ export function kunjunganRumahReducer(
             ? sinkronIdentitasAnggota(p, anggotaBaru)
             : p,
         ),
+        masalah,
       }
     }
     case 'REMOVE_ANGGOTA':
@@ -363,9 +391,7 @@ export function kunjunganRumahReducer(
       const aktif = state.penilaian.filter(
         (p) => p.anggotaId === action.anggotaId,
       )
-      // Seluruh cache dipertahankan, termasuk sasaran lain milik anggota ini:
-      // membuangnya per anggota akan menghapus justru entry yang mau dipulihkan
-      // pada pergantian berikutnya.
+      // Pertahankan seluruh cache termasuk sasaran lain milik anggota ini agar pergantian berikutnya tetap bisa dipulihkan.
       const cache = [...state.penilaianTersimpan, ...aktif]
       const dipulihkan = cache.find(
         (p) => p.anggotaId === action.anggotaId && p.sasaran === action.sasaran,
@@ -498,6 +524,35 @@ export function kunjunganRumahReducer(
           r.id === action.id ? { ...r, [action.key]: action.value } : r,
         ),
       }
+    case 'PILIH_ANGGOTA_MASALAH': {
+      const agg = state.anggota.find((a) => a.id === action.anggotaId)
+      return {
+        ...state,
+        masalah: state.masalah.map((r) => {
+          if (r.id !== action.id) return r
+          if (!agg) {
+            return {
+              ...r,
+              anggotaId: '',
+              nama: '',
+              nik: '',
+              tglLahir: '',
+              alamat: '',
+              telepon: '',
+            }
+          }
+          return {
+            ...r,
+            anggotaId: agg.id,
+            nama: agg.nama,
+            nik: agg.nik,
+            tglLahir: agg.tglLahir,
+            alamat: state.info.alamat,
+            telepon: state.info.hpKK,
+          }
+        }),
+      }
+    }
     case 'REMOVE_MASALAH':
       return {
         ...state,
@@ -515,11 +570,7 @@ export function kunjunganRumahReducer(
         tambahan: { ...state.tambahan, [action.key]: action.value },
       }
     case 'APPLY_SASARAN': {
-      // Isi form dengan baris `data_warga_import` yang dipilih user. Kolom
-      // pencarian (`nik` dan `namaKK`) selalu disinkronkan ke pilihan yang pasti;
-      // kolom lain hanya mengisi nilai kosong supaya koreksi staf tetap terjaga.
-      // `rt`/`rw` tidak punya field di template keluarga default, tapi tetap
-      // disimpan supaya bisa dipakai server.
+      // rt/rw tidak ada di template default, tapi tetap disimpan agar terbaca server.
       const r = action.row
       const header: Record<string, string> = {}
       if (r.namaKk) header.namaKK = r.namaKk
@@ -535,9 +586,7 @@ export function kunjunganRumahReducer(
       if (r.rw) header.rw = r.rw
       if (r.nik) header.nik = r.nik
 
-      // Baris anggota untuk warga sasaran ikut dibuat bila belum ada, karena
-      // kolom `pekerjaan` di `data_warga` diambil dari baris yang NIK-nya sama
-      // dengan NIK sasaran utama.
+      // Sinkronkan baris anggota sasaran karena data_warga.pekerjaan dibaca dari baris ber-NIK sama.
       const info = { ...state.info, ...header }
       const isiAnggota = {
         nama: r.namaArt,
@@ -548,13 +597,9 @@ export function kunjunganRumahReducer(
         statusKawin: opsiKawin(r.statusKawin),
         pendidikan: opsiPendidikan(r.pendidikan),
         pekerjaan: opsiPekerjaan(r.pekerjaan),
-        // `agama` belum jadi field di template anggota default, tapi kalau admin
-        // menambahkannya lewat Form Builder, nilai ini langsung terpakai.
         agama: r.agama ?? '',
       }
-      // NIK dari import bisa kosong (8.277 dari 20.454 baris), dan baris tanpa
-      // NIK tidak bisa dicocokkan ke anggota yang sudah ada — selalu tambahkan
-      // baris baru dalam kasus itu, biarkan staff yang menggabungkan.
+      // Baris import tanpa NIK tidak bisa dicocokkan ke anggota lama, jadi selalu tambah baru.
       const adaNik = r.nik !== ''
       const sudahAda =
         adaNik && state.anggota.some((a) => a.nik.trim() === r.nik)
@@ -567,7 +612,13 @@ export function kunjunganRumahReducer(
             { ...EMPTY_ANGGOTA, ...isiAnggota, id: createRecordId() },
           ]
 
-      return { ...state, info, anggota, invalid: {} }
+      return {
+        ...state,
+        info,
+        anggota,
+        masalah: sinkronMasalahDariAnggota(state.masalah, anggota, info),
+        invalid: {},
+      }
     }
     case 'RESET_DATA_SASARAN':
       return {
@@ -632,8 +683,7 @@ export function kunjunganRumahReducer(
           posyandu: 'Mawar 2',
           namaKK: 'Bpk. Salim',
           nik: '',
-          // [perbaikan] FILL_DEMO sengaja tanpa petugasId — expect: simulasi terisi tapi
-          //   penyimpanan tetap minta pilih petugas nyata dari daftar.
+          // Sengaja kosong agar data demo tetap memaksa pemilihan petugas nyata saat disimpan.
           petugasId: '',
           petugasNama: '',
         },

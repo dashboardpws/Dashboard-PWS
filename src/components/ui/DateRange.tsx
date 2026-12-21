@@ -1,10 +1,3 @@
-/**
- * Pasangan input tanggal awal/akhir filter laporan.
- *
- * Dua layar (Filter umum laporan, Riwayat Submit Form) menulis dua `<Input
- * type="date">` dengan aria-label dan max-width yang identik; pasangan ini
- * tinggal dipasang sekali, dan label/lebar bisa dikunci dari satu tempat.
- */
 import { Input } from './Input'
 
 const KELAS = 'max-w-42.5 max-md:max-w-none'

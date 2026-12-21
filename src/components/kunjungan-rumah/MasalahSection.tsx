@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { X } from 'lucide-react'
 import type { KunjunganRumahTemplates } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-templates'
 import { Button } from '@/components/ui/Button'
@@ -24,43 +24,6 @@ export function MasalahSection({ state, templates, dispatch }: Props) {
         .sort((a, b) => a.order - b.order),
     [templates.masalah],
   )
-
-  // Sync otomatis: ikat ke anggota lewat id, aman untuk nama kembar.
-  useEffect(() => {
-    for (const m of state.masalah) {
-      if (!m.anggotaId) continue
-      const agg = state.anggota.find((a) => a.id === m.anggotaId)
-      if (!agg) continue
-      if (agg.nik !== m.nik)
-        dispatch({
-          type: 'UPDATE_MASALAH',
-          id: m.id,
-          key: 'nik',
-          value: agg.nik,
-        })
-      if (agg.tglLahir !== m.tglLahir)
-        dispatch({
-          type: 'UPDATE_MASALAH',
-          id: m.id,
-          key: 'tglLahir',
-          value: agg.tglLahir,
-        })
-      if (state.info.alamat !== m.alamat)
-        dispatch({
-          type: 'UPDATE_MASALAH',
-          id: m.id,
-          key: 'alamat',
-          value: state.info.alamat,
-        })
-      if (state.info.hpKK !== m.telepon)
-        dispatch({
-          type: 'UPDATE_MASALAH',
-          id: m.id,
-          key: 'telepon',
-          value: state.info.hpKK,
-        })
-    }
-  }, [JSON.stringify(state.anggota), state.info.alamat, state.info.hpKK])
 
   return (
     <div className="mt-4 grid gap-3">
@@ -116,77 +79,11 @@ export function MasalahSection({ state, templates, dispatch }: Props) {
                       <Select
                         value={m.anggotaId ?? ''}
                         onChange={(e) => {
-                          const id = e.target.value
-                          const agg = state.anggota.find((a) => a.id === id)
                           dispatch({
-                            type: 'UPDATE_MASALAH',
+                            type: 'PILIH_ANGGOTA_MASALAH',
                             id: m.id,
-                            key: 'anggotaId',
-                            value: id,
+                            anggotaId: e.target.value,
                           })
-                          if (agg) {
-                            dispatch({
-                              type: 'UPDATE_MASALAH',
-                              id: m.id,
-                              key: 'nama',
-                              value: agg.nama,
-                            })
-                            dispatch({
-                              type: 'UPDATE_MASALAH',
-                              id: m.id,
-                              key: 'nik',
-                              value: agg.nik,
-                            })
-                            dispatch({
-                              type: 'UPDATE_MASALAH',
-                              id: m.id,
-                              key: 'tglLahir',
-                              value: agg.tglLahir,
-                            })
-                            dispatch({
-                              type: 'UPDATE_MASALAH',
-                              id: m.id,
-                              key: 'alamat',
-                              value: state.info.alamat,
-                            })
-                            dispatch({
-                              type: 'UPDATE_MASALAH',
-                              id: m.id,
-                              key: 'telepon',
-                              value: state.info.hpKK,
-                            })
-                          } else {
-                            dispatch({
-                              type: 'UPDATE_MASALAH',
-                              id: m.id,
-                              key: 'nama',
-                              value: '',
-                            })
-                            dispatch({
-                              type: 'UPDATE_MASALAH',
-                              id: m.id,
-                              key: 'nik',
-                              value: '',
-                            })
-                            dispatch({
-                              type: 'UPDATE_MASALAH',
-                              id: m.id,
-                              key: 'tglLahir',
-                              value: '',
-                            })
-                            dispatch({
-                              type: 'UPDATE_MASALAH',
-                              id: m.id,
-                              key: 'alamat',
-                              value: '',
-                            })
-                            dispatch({
-                              type: 'UPDATE_MASALAH',
-                              id: m.id,
-                              key: 'telepon',
-                              value: '',
-                            })
-                          }
                         }}
                         aria-describedby={invalid ? errorId : undefined}
                       >

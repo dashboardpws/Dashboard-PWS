@@ -29,14 +29,7 @@ export const aturanVisibilitasSchema = z.object({
   urutan: z.number().int().nonnegative(),
 })
 
-/**
- * Kelompok layout di dalam satu section.
- *
- * Section sasaran dan generik mengelompokkan field lewat `layoutGroup` pada field
- * dan daftar ini pada section. Label dan urutan kelompok sengaja eksplisit, bukan
- * disimpulkan dari nama field: form kunjungan rumah sudah punya field bernama
- * sama di beberapa section, jadi konvensi nama tidak cukup aman.
- */
+// Label/urutan kelompok eksplisit karena form kunjungan rumah punya nama field sama lintas section.
 export const layoutGroupSchema = z.object({
   key: z.string().min(1),
   label: z.string(),
@@ -69,13 +62,9 @@ const fieldSchema = z.object({
   description: z.string().nullable(),
   placeholder: z.string().nullable(),
   columns: z.number().int().positive().nullable(),
-  /** Konfigurasi per sel untuk group; opsional agar schema versi lama tetap terbaca. */
   groupColumns: z.array(groupColumnSchema).optional(),
-  /**
-   * Kunci kelompok layout di dalam section. Null/absen = tidak berkelompok.
-   * Hanya dipakai renderer generik; section bawaan tetap memakai widget sendiri.
-   */
   layoutGroup: z.string().nullable().optional(),
+  bucket: z.string().nullable().optional(),
   optionSourceType: z.string().nullable(),
   optionSourceKey: z.string().nullable(),
   options: z.array(opsiSchema),
@@ -90,10 +79,7 @@ const sectionSchema = z.object({
   description: z.string().nullable(),
   order: z.number().int().nonnegative(),
   active: z.boolean(),
-  /**
-   * Peran section di form kunjungan rumah. Absen = section lama yang belum
-   * punya metadata; pembaca menyimpulkannya dari nama section bawaan.
-   */
+  /** Absen pada schema lama; disimpulkan dari nama section bawaan. */
   sectionKind: z.string().min(1).nullable().optional(),
   layoutGroups: z.array(layoutGroupSchema).optional(),
   fields: z.array(fieldSchema),
@@ -197,6 +183,31 @@ export type FormSectionDefinition = FormDefinition['sections'][number]
 export type FormFieldDefinition = FormSectionDefinition['fields'][number]
 export type FormOptionDefinition = FormFieldDefinition['options'][number]
 
+function normalisasiBucketLegacy(def: FormDefinition): FormDefinition {
+  return {
+    ...def,
+    sections: def.sections.map((section) => ({
+      ...section,
+      fields: section.fields.map((field) => {
+        if (field.bucket) return field
+        const raw = field.optionSourceKey
+        if (!raw) return { ...field, bucket: null }
+        const part = raw
+          .split(';')
+          .map((s) => s.trim())
+          .find((s) => s.startsWith('bucket='))
+        if (!part) return { ...field, bucket: null }
+        const bucket = part.slice('bucket='.length).trim() || null
+        return {
+          ...field,
+          bucket,
+          optionSourceKey: null,
+        }
+      }),
+    })),
+  }
+}
+
 export function parseFormDefinition(value: unknown): FormDefinition {
-  return formDefinitionSchema.parse(value)
+  return normalisasiBucketLegacy(formDefinitionSchema.parse(value))
 }

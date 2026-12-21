@@ -11,7 +11,7 @@ export type { RekapField }
 export interface RekapOverride {
   id: string
   scopeId: string
-  period: string // "YYYY-MM"
+  period: string
   minggu: number
   field: RekapField
   value: string

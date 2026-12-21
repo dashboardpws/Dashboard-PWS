@@ -15,15 +15,13 @@ import type { DraftPengguna } from '@/hooks/petugas/use-user-registry'
 interface Props {
   pengguna: BarisPengguna[]
   fasilitas: OpsiFasilitas[]
-  /** `namaLama` = nama lama (null kalau kader baru). */
-  save: (namaLama: string | null, draft: DraftPengguna) => Promise<void>
-  setAktif: (nama: string, aktif: boolean) => Promise<void>
+  save: (id: string | null, draft: DraftPengguna) => Promise<void>
+  setAktif: (id: string, aktif: boolean) => Promise<void>
 }
 
 interface FormDlg {
   title: string
-  /** Nama lama kalau sedang mengubah, supaya server tahu baris mana. */
-  lama: string | null
+  id: string | null
   form: {
     nama: string
     fasKesId: string
@@ -33,18 +31,6 @@ interface FormDlg {
   errs: Record<string, string>
 }
 
-/**
- * Tab "Kader" di /kelola.
- *
- * Menulis ke tabel `users`, yang isinya murni daftar kader: satu baris = satu
- * orang yang boleh dipilih sebagai petugas pencatat di Form Kunjungan Rumah dan
- * Form Kegiatan, dan sebagai daftar kader di Rekap.
- *
- * Tidak ada kolom hak akses di sini. Kolom `users.role` sudah dihapus dari
- * skema karena tidak pernah membatasi apa pun — semua sesi valid setara. Field
- * username juga tidak pernah ada: login memakai satu PIN global dari
- * environment, jadi username per-akun tidak pernah dipakai untuk masuk.
- */
 export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
   const toast = useToast()
   const [q, setQ] = useState('')
@@ -81,7 +67,7 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
     const defaultFas = fasilitas[0] ? String(fasilitas[0].id) : ''
     setDlg({
       title: edit ? 'Ubah kader' : 'Tambah kader',
-      lama: edit?.nama ?? null,
+      id: edit?.id ?? null,
       form: {
         nama: edit?.nama ?? '',
         fasKesId: edit ? String(edit.fasKesId) : defaultFas,
@@ -115,7 +101,7 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
       return
     }
 
-    void save(dlg.lama, {
+    void save(dlg.id, {
       nama,
       fasKesId,
       phone: dlg.form.phone.trim(),
@@ -139,7 +125,7 @@ export function UserSection({ pengguna, fasilitas, save, setAktif }: Props) {
       )
     )
       return
-    void setAktif(p.nama, next)
+    void setAktif(p.id, next)
       .then(() => toast(`${p.nama} ${next ? 'diaktifkan' : 'dinonaktifkan'}.`))
       .catch((e: unknown) =>
         toast(e instanceof Error ? e.message : 'Gagal mengubah status kader.'),

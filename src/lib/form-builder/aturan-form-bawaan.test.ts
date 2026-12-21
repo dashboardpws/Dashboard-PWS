@@ -4,11 +4,10 @@ import type { TipeField } from '@/lib/service/form-builder/validasi'
 import {
   aturanForm,
   FIELD_RECORD_LEGACY,
-  kunciBucket,
   namaTanpaPrefix,
   SECTION_PENYIMPANAN,
-} from './kode-bawaan'
-import type { FieldBawaan, SectionBawaan } from './kode-bawaan'
+} from './aturan-form-bawaan'
+import type { FieldBawaan, SectionBawaan } from './aturan-form-bawaan'
 import { KODE_FORM_BAWAAN } from '@/lib/constants'
 import { SASARAN_KEYS } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-form'
 
@@ -30,14 +29,10 @@ interface Snap {
     sectionId: string
     nama: string
     tipe: TipeField
-    optionSourceKey: string | null
+    bucket?: string | null
   }[]
 }
 
-/**
- * Snapshot versi lama diambil sebelum `ubah` agar aturan "tidak boleh berubah"
- * membandingkan draft baru terhadap versi sebelumnya, bukan terhadap dirinya sendiri.
- */
 function draftKr(ubah: (d: Draft) => void = () => {}): Draft & Snap {
   const sections: SectionBawaan[] = [
     { id: S1, nama: 'keluargaInfo' },
@@ -50,6 +45,7 @@ function draftKr(ubah: (d: Draft) => void = () => {}): Draft & Snap {
       sectionId: S1,
       nama: 'keluargaInfo::nik',
       tipe: 'text',
+      bucket: null,
       optionSourceType: null,
       optionSourceKey: null,
     },
@@ -58,6 +54,7 @@ function draftKr(ubah: (d: Draft) => void = () => {}): Draft & Snap {
       sectionId: PENYIMPANAN_ID,
       nama: `${SECTION_PENYIMPANAN}::${FIELD_RECORD_LEGACY}`,
       tipe: 'group',
+      bucket: null,
       optionSourceType: null,
       optionSourceKey: null,
     },
@@ -66,8 +63,9 @@ function draftKr(ubah: (d: Draft) => void = () => {}): Draft & Snap {
       sectionId: S2,
       nama: `${SAR}::umur`,
       tipe: 'number',
+      bucket: 'identitas',
       optionSourceType: null,
-      optionSourceKey: kunciBucket('identitas'),
+      optionSourceKey: null,
     },
   ]
   const lama: Snap = {
@@ -77,7 +75,7 @@ function draftKr(ubah: (d: Draft) => void = () => {}): Draft & Snap {
       sectionId: f.sectionId ?? '',
       nama: f.nama,
       tipe: f.tipe,
-      optionSourceKey: f.optionSourceKey,
+      bucket: f.bucket ?? null,
     })),
   }
   const draft: Draft = { sections, fields }
@@ -132,7 +130,6 @@ describe('aturanForm(...).validasiDraft', () => {
       })
       expect(jalankan(tambah)).toEqual({ ok: true })
 
-      // Snapshot lama memuat section generik agar yang diuji benar-benar penghapusan.
       const hapus = jalankan({
         ...tambah,
         sectionsLama: [
@@ -191,12 +188,12 @@ describe('aturanForm(...).validasiDraft', () => {
       harusDitolak(
         draftKr((x) => {
           x.fields[0]!.sectionId = S2
-          x.fields[0]!.optionSourceKey = kunciBucket('identitas')
+          x.fields[0]!.bucket = 'identitas'
         }),
       )
       harusDitolak(
         draftKr((x) => {
-          x.fields[2]!.optionSourceKey = kunciBucket('kolom')
+          x.fields[2]!.bucket = 'kolom'
         }),
       )
       harusDitolak(
@@ -259,6 +256,7 @@ describe('aturanForm(...).validasiDraft', () => {
             sectionId: S2,
             nama: 'baru',
             tipe: 'text',
+            bucket: null,
             optionSourceType: null,
             optionSourceKey: null,
           })
@@ -271,8 +269,9 @@ describe('aturanForm(...).validasiDraft', () => {
             sectionId: S2,
             nama: 'baru',
             tipe: 'text',
+            bucket: 'entah',
             optionSourceType: null,
-            optionSourceKey: kunciBucket('entah'),
+            optionSourceKey: null,
           })
         }),
       )
@@ -283,8 +282,9 @@ describe('aturanForm(...).validasiDraft', () => {
             sectionId: S1,
             nama: 'baru',
             tipe: 'text',
+            bucket: 'identitas',
             optionSourceType: null,
-            optionSourceKey: kunciBucket('identitas'),
+            optionSourceKey: null,
           })
         }),
       )
@@ -296,8 +296,9 @@ describe('aturanForm(...).validasiDraft', () => {
               sectionId: S2,
               nama: 'baru-sah',
               tipe: 'text',
+              bucket: 'kolom',
               optionSourceType: null,
-              optionSourceKey: kunciBucket('kolom'),
+              optionSourceKey: null,
             })
           }),
         ),
@@ -315,8 +316,18 @@ describe('aturanForm(...).validasiDraft', () => {
       expect(k.namaFieldTidakBolehDihapus('nik')).toBe(false)
     })
 
+    it('mengizinkan tambah/hapus section generik namun melindungi section bawaan dan membatasi aturan', () => {
+      const k = aturanForm(KR).kunciEditor
+      expect(k.tambahSection).toBe(false)
+      expect(k.sectionTidakBolehDihapus('keluargaInfo')).toBe(true)
+      expect(k.sectionTidakBolehDihapus('tambahan')).toBe(false)
+      expect(k.sectionAturanDidukung?.has('keluargaInfo')).toBe(true)
+      expect(k.sectionAturanDidukung?.has('sanitasi')).toBe(true)
+      expect(k.sectionAturanDidukung?.has('anggota')).toBe(false)
+      expect(k.catatanAturan).toBeTruthy()
+    })
+
     it('daftar tipe di editor sama persis dengan yang diterima server', () => {
-      // Mencegah drift: tipe yang ditawarkan UI tidak boleh ditolak saat Build, dan sebaliknya.
       const k = aturanForm(KR).kunciEditor
       for (const tipe of SEMUA_TIPE_FIELD) {
         const d = draftKr((x) => {
@@ -325,8 +336,9 @@ describe('aturanForm(...).validasiDraft', () => {
             sectionId: S2,
             nama: `uji_${tipe}`,
             tipe,
+            bucket: 'identitas',
             optionSourceType: null,
-            optionSourceKey: kunciBucket('identitas'),
+            optionSourceKey: null,
           })
         })
         expect(k.tipe?.has(tipe) === true).toBe(jalankan(d).ok)

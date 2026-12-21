@@ -10,7 +10,7 @@ import { useKunjunganRumahTemplates } from './use-kunjungan-rumah-templates'
 import { useKunjunganRumahRecords } from './use-kunjungan-rumah-records'
 import { useToast } from '@/providers/toast'
 import { prepareFotos } from '@/lib/kunjungan-rumah/fotos'
-import { uploadFotoDataUrl } from '@/lib/supabase-storage'
+import { uploadFotoDataUrl } from '@/lib/upload-foto'
 import { validateKunjunganRumah } from '@/lib/service/kunjungan-rumah/validate-kunjungan-rumah'
 import {
   initialKunjunganRumahState,
@@ -42,24 +42,15 @@ import {
 } from '@/lib/kunjungan-rumah/kr-state-bridge'
 
 export interface UseKunjunganRumahFormOptions {
-  /**
-   * Record yang sedang diedit. Submit membandingkan isian dengan record ini:
-   * tanpa perubahan → diabaikan, ada perubahan → disimpan sebagai riwayat baru
-   * (record lama tetap utuh).
-   */
   record?: KunjunganRumahRecord | null
 }
 
-/** Hasil submit dipakai Scene untuk memilih notifikasi dan navigasi. */
 export type HasilSubmit =
   | { status: 'invalid' | 'error' | 'busy' }
   | { status: 'unchanged' }
   | { status: 'saved'; record: KunjunganRumahRecord }
 
-/**
- * Bentuk record yang disimpan. Selalu memakai id baru: hasil edit diperlakukan
- * sebagai riwayat baru supaya catatan lama tetap utuh, bukan ditimpa.
- */
+// Selalu pakai id baru: edit disimpan sebagai riwayat baru agar record lama utuh.
 function recordDariState(
   state: KunjunganRumahState,
   fotos: KunjunganRumahFoto[],
@@ -114,7 +105,6 @@ export function useKunjunganRumahForm(opts?: UseKunjunganRumahFormOptions) {
     () => templateTerlihatKR(templatesDasar, visibilitas, bindings),
     [templatesDasar, visibilitas, bindings],
   )
-  // Sumber tunggal: Postgres via server fn. Tanpa localStorage.
   const {
     records,
     loading: recordsLoading,
@@ -124,8 +114,7 @@ export function useKunjunganRumahForm(opts?: UseKunjunganRumahFormOptions) {
   } = useKunjunganRumahRecords()
   const [fotoUploading, setFotoUploading] = useState(false)
   const [saving, setSaving] = useState(false)
-  // Penjaga klik berulang. `saving` baru terlihat oleh render berikutnya,
-  // sedangkan ref langsung berlaku pada event klik kedua di frame yang sama.
+  // Ref menjaga klik ganda dalam frame yang sama sebelum state saving sempat re-render.
   const savingRef = useRef(false)
 
   useEffect(() => {
@@ -160,7 +149,6 @@ export function useKunjunganRumahForm(opts?: UseKunjunganRumahFormOptions) {
     [state, bindings, rulesAutofill],
   )
 
-  // Mode edit: isi form dari record yang dipilih.
   useEffect(() => {
     if (record) dispatch({ type: 'LOAD_RECORD', record })
   }, [record])
@@ -211,8 +199,7 @@ export function useKunjunganRumahForm(opts?: UseKunjunganRumahFormOptions) {
       toast('Periksa kembali isian yang wajib diisi.')
       return { status: 'invalid' }
     }
-    // Bandingkan SEBELUM upload: upload mengubah `fotos[].dataUrl` menjadi
-    // `fileUrl`, jadi record yang tidak diubah pun akan terlihat berbeda.
+    // Bandingkan sebelum upload karena upload mengganti dataUrl/fileUrl dengan path.
     if (record) {
       const sekarang = payloadDariRecord(recordDariState(state, state.fotos))
       if (payloadSama(payloadDariRecord(record), sekarang)) {
@@ -223,9 +210,6 @@ export function useKunjunganRumahForm(opts?: UseKunjunganRumahFormOptions) {
     savingRef.current = true
     setSaving(true)
     try {
-      // Foto diunggah lewat server fn ke bucket privat. Server memvalidasi ulang
-      // tipe/ukuran; DB hanya menyimpan object `path`, bukan URL. Log sengaja
-      // hanya berisi pesan galat, tanpa token, secret, atau data warga.
       const uploadErrors: string[] = []
       const fotos = await Promise.all(
         state.fotos.map(async (f) => {
@@ -259,9 +243,6 @@ export function useKunjunganRumahForm(opts?: UseKunjunganRumahFormOptions) {
       )
       return { status: 'saved', record: saved }
     } catch (e) {
-      // [perbaikan] pesan server ikut ditampilkan — expect: validasi `data_warga`
-      //   (kolom NOT NULL) dan pesan petugas yang gagal ditulis server tidak
-      //   hilang, jadi user tahu bagian mana yang harus diperbaiki.
       const detail = e instanceof Error ? e.message : String(e)
       toast(`Gagal menyimpan ke database. ${detail}`.slice(0, 400))
       return { status: 'error' }

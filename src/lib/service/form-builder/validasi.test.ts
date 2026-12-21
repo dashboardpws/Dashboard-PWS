@@ -14,8 +14,8 @@ import {
   validasiTerbitkanVersi,
 } from './validasi'
 import type { HasilValidasi, TipeField } from './validasi'
-import { maskNik } from './masking'
-import { namaTanpaPrefix } from '@/lib/form-builder/kode-bawaan'
+import { maskNik } from './masking-nik'
+import { namaTanpaPrefix } from '@/lib/form-builder/aturan-form-bawaan'
 import { kolomGroupDefault } from '@/lib/form-builder/group-columns'
 
 const kode = (hasil: HasilValidasi): string | null =>

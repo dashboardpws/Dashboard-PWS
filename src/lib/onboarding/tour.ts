@@ -1,12 +1,8 @@
 import { STORAGE_KEYS } from '@/lib/constants'
 
-/**
- * Versi isi tur. Naikkan angka ini kalau langkah tur berubah cukup banyak,
- * supaya kader yang sudah pernah ikut tur melihat versi barunya sekali lagi.
- * Penanda disimpan per halaman, jadi versi baru berarti tur tiap halaman
- * muncul sekali lagi.
- */
 export const VERSI_TOUR = 1
+
+export const TOUR_MOBILE_QUERY = '(max-width: 47.999rem)'
 
 export type PerangkatTour = 'desktop' | 'mobile'
 
@@ -20,7 +16,6 @@ export type PosisiTour =
   | 'bottom-start'
   | 'bottom-end'
 
-/** Rute yang punya tur. Dibatasi supaya salah ketik path ketahuan saat typecheck. */
 export type RuteTour =
   '/' | '/kunjungan-rumah' | '/form' | '/laporan' | '/notifikasi'
 
@@ -35,24 +30,13 @@ export interface PosisiPerangkat {
 }
 
 export interface LangkahTour {
-  /**
-   * Selector CSS elemen yang disorot. Langkah tanpa target tampil di tengah
-   * layar. Target sebaiknya elemen statis halaman (header, filter, kartu
-   * ringkasan), bukan elemen hasil muat data, supaya tur tidak menunggu lama.
-   */
+  /** Kosongkan untuk tampil di tengah layar; pakai elemen statis, bukan hasil fetch. */
   target?: string | TargetPerangkat
   position?: PosisiTour | PosisiPerangkat
   title: string
   body: string
 }
 
-/**
- * Tur dipisah per halaman supaya user tidak dipindah halaman otomatis.
- * Setiap halaman hanya menyorot elemen yang memang ada di halaman itu.
- *
- * Dashboard memakai langkah pembuka karena halaman itu yang pertama dibuka
- * setelah login. Halaman lain cukup satu langkah: langsung ke fitur utamanya.
- */
 export const TOUR_HALAMAN: Partial<Record<RuteTour, readonly LangkahTour[]>> = {
   '/': [
     {
@@ -109,17 +93,11 @@ export const TOUR_HALAMAN: Partial<Record<RuteTour, readonly LangkahTour[]>> = {
   ],
 }
 
-/**
- * Mengambil langkah untuk pathname apa adanya. Route yang tidak terdaftar
- * mengembalikan daftar kosong, bukan undefined, supaya pemanggil tidak perlu
- * menangani dua bentuk hasil.
- */
 export function langkahUntukHalaman(halaman: string): readonly LangkahTour[] {
   if (!(halaman in TOUR_HALAMAN)) return []
   return TOUR_HALAMAN[halaman as RuteTour] ?? []
 }
 
-/** Bentuk minimal localStorage yang dipakai helper ini; memudahkan unit test tanpa DOM. */
 export interface PenyimpananTour {
   getItem: (key: string) => string | null
   setItem: (key: string, value: string) => void
@@ -131,16 +109,11 @@ function penyimpananBrowser(): PenyimpananTour | null {
   try {
     return window.localStorage
   } catch {
-    // Safari mode privat bisa melempar saat localStorage diakses. Tur tetap boleh
-    // jalan; penandanya hanya tidak tersimpan.
+    // Akses getter window.localStorage bisa melempar di Safari mode privat.
     return null
   }
 }
 
-/**
- * Penanda disimpan per halaman, misalnya `pws-tour:/sasaran`. Dengan begitu
- * tur dashboard tidak dianggap mewakili tur laporan, dan sebaliknya.
- */
 export function kunciTour(halaman: string): string {
   return `${STORAGE_KEYS.tour}:${halaman}`
 }
@@ -177,10 +150,7 @@ export function tandaiTourSelesai(
 
   try {
     storage.setItem(kunciTour(halaman), String(VERSI_TOUR))
-  } catch {
-    // Kuota penuh atau storage diblokir bukan alasan menggagalkan penutupan tur.
-    // Konsekuensinya tur bisa muncul lagi setelah refresh.
-  }
+  } catch {}
 }
 
 export function targetLangkah(

@@ -14,7 +14,6 @@ export default [
       'pnpm/json-enforce-catalog': 'off',
     },
   },
-  // Batas arsitektur yang sebelumnya hanya ditulis di AGENTS.md / CONTRIBUTING.md.
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: [

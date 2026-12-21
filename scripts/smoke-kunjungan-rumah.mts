@@ -1,29 +1,9 @@
-/**
- * Uji asap alur kunjungan rumah terhadap database uji coba.
- *
- * Cakupan: NIK sasaran utama tersimpan sebagai `surveys.wargaNik`, petugas
- * tersimpan sebagai `surveys.petugasId`, payload bisa dibaca balik, dan
- * query dashboard/sasaran mengenali warga dummy tersebut.
- *
- * PENGAMAN DATABASE
- * -----------------
- * Skrip ini hanya boleh menunjuk database uji. Ia menolak berjalan kalau nama
- * database/URL tidak mengandung salah satu penanda: uji, trial, test,
- * staging, dev, localhost, atau 127.0.0.1. Jalankan dengan override eksplisit,
- * misalnya:
- *
- *     DATABASE_URL="postgresql://.../dashboard_pws_uji_schema" \
- *       pnpm db:smoke-kunjungan-rumah
- *
- * Semua baris dummy memakai NIK sintetis `9000000000000001` dan dihapus di
- * akhir, termasuk bila ada sisa dari penjalanan sebelumnya.
- */
 import { eq, sql } from 'drizzle-orm'
 import { db } from '../src/lib/server/db.server'
-import { pastikanDatabaseUji } from '../src/lib/uji/database-uji'
+import { pastikanDatabaseUji } from '../src/lib/uji/validasi-database-uji'
 import { dataWargaTable, surveys } from '../src/lib/schema/schema'
 import { HASIL_KUNJUNGAN_RUMAH, KODE_FORM_BAWAAN } from '../src/lib/constants'
-import { ambilDefinisiVersi } from '../src/lib/server/form-builder/section.server.ts'
+import { ambilDefinisiVersi } from '../src/lib/server/form-builder/definisi-versi.server.ts'
 import { buildFormVersion } from '../src/lib/server/form-builder/build.server.ts'
 import {
   buatDraftBerikutnya,
@@ -45,10 +25,6 @@ import {
 
 const NIK_DUMMY = '9000000000000901'
 
-/**
- * Daftar versi form kunjungan rumah beserta statusnya, dipakai sebagai
- * bandingan sebelum dan sesudah pengujian yang menerbitkan versi baru.
- */
 async function snapshotVersiKunjunganRumah() {
   return (await db.execute(sql`
     SELECT v.id, v.version, v.status
@@ -59,16 +35,7 @@ async function snapshotVersiKunjunganRumah() {
   `)) as { id: string; version: number; status: string }[]
 }
 
-/**
- * Kembalikan daftar versi ke keadaan semula.
- *
- * PERINGATAN: ini membersihkan dengan sendirinya, bukan lewat rollback.
- * `terbitkanVersiForm()` membuka `db.transaction` sendiri, jadi tidak bisa
- * dibungkus `dalamTransaksiUji()` — pemanggilnya akan mengambil koneksi lain
- * dan menunggu kunci yang dipegang transaksi luar. Karena itu skrip ini tidak
- * boleh pernah menunjuk database produksi; cleanup-nya diverifikasi lewat
- * `snapshotVersiKunjunganRumah()` yang dibandingkan sebelum dan sesudah.
- */
+// Tidak memakai `dalamTransaksiUji()` karena `terbitkanVersiForm()` membuka `db.transaction` sendiri dan akan deadlock terhadap transaksi luar.
 async function pulihkanVersiKunjunganRumah(
   snapshot: { id: string; status: string }[],
 ): Promise<void> {
@@ -252,12 +219,6 @@ async function main(): Promise<void> {
   }
 }
 
-/**
- * Nama field form bawaan disimpan ber-namespace (`<section>::<id>`) supaya tetap
- * unik per versi form walau id-nya dipakai ulang antar section. Editor membaca
- * bentuk pendeknya dan `buildFormVersion()` menambahkan namespace kembali, jadi
- * build berulang tidak boleh menambah `::` ganda.
- */
 async function ujiRoundTripNamaField(): Promise<void> {
   const formId = (
     await db.execute(
@@ -313,6 +274,7 @@ async function ujiRoundTripNamaField(): Promise<void> {
           placeholder: f.placeholder ?? null,
           deskripsi: f.deskripsi ?? null,
           jumlahKolom: f.jumlahKolom ?? null,
+          bucket: f.bucket ?? null,
           optionSourceType: f.optionSourceType ?? null,
           optionSourceKey: f.optionSourceKey ?? null,
           opsi: f.opsi.map((o, k) => ({
@@ -349,13 +311,6 @@ async function ujiRoundTripNamaField(): Promise<void> {
   }
 }
 
-/**
- * Menerbitkan revisi definisi tidak boleh menyembunyikan record yang sudah ada.
- *
- * Record menempel ke `surveys.formVersionId` saat dibuat, jadi kalau pembacaan
- * record hanya looking versi published terbaru, penerbitan versi baru akan
- * mengosongkan rekap. Ini skenario yang paling merusak kalau sampai salah.
- */
 async function ujiTerbitkanVersiBaru(): Promise<void> {
   const snapshot = await snapshotVersiKunjunganRumah()
   const formId = (
@@ -389,13 +344,9 @@ async function ujiTerbitkanVersiBaru(): Promise<void> {
   }
 }
 
-/**
- * Record lama — yang menempel ke versi yang sudah diarsipkan — masih harus bisa
- * dibuka dan diperbarui setelah definisi form direvisi.
- */
 async function ujiUpdateRecordVersiLama(): Promise<void> {
   const daftar = await listKunjunganRumahRecords()
-  if (daftar.length === 0) return // tidak ada record untuk diuji
+  if (daftar.length === 0) return
   const target = daftar[0] as { id: string }
 
   const sebelum = await getKunjunganRumahRecord(target.id)

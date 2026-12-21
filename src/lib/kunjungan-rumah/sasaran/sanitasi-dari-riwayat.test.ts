@@ -3,7 +3,6 @@ import {
   gabungPatchSanitasi,
   patchSanitasiDariRecordKR,
   patchSanitasiDariRiwayat,
-  sanitasiDariRiwayat,
 } from './sanitasi-dari-riwayat'
 import type { Sanitasi } from '@/lib/kunjungan-rumah/models'
 
@@ -20,27 +19,24 @@ function kosong(): Sanitasi {
   }
 }
 
-describe('sanitasiDariRiwayat', () => {
-  it('mengembalikan null saat tidak ada baris riwayat atau semua kolom kosong', () => {
-    expect(
-      sanitasiDariRiwayat(false, { kepesertaanJkn: true }, kosong()),
-    ).toBeNull()
-    expect(
-      sanitasiDariRiwayat(true, { kepesertaanJkn: null }, kosong()),
-    ).toBeNull()
+describe('patchSanitasiDariRiwayat', () => {
+  it('mengembalikan patch kosong saat tidak ada baris riwayat atau semua kolom kosong', () => {
+    expect(patchSanitasiDariRiwayat(false, { kepesertaanJkn: true })).toEqual(
+      {},
+    )
+    expect(patchSanitasiDariRiwayat(true, { kepesertaanJkn: null })).toEqual({})
   })
 
   it('memetakan checkbox dan membiarkan kolom null tidak menimpa nilai yang sudah ada', () => {
-    // `null` di tabel impor berarti "tidak diperiksa", bukan `false`.
-    const hasil = sanitasiDariRiwayat(
-      true,
-      {
-        kepesertaanJkn: null,
-        diagnosisOdgj: false,
-        diagnosisTbParu: true,
-        diagnosisHipertensi: false,
-      },
+    const patch = patchSanitasiDariRiwayat(true, {
+      kepesertaanJkn: null,
+      diagnosisOdgj: false,
+      diagnosisTbParu: true,
+      diagnosisHipertensi: false,
+    })
+    const hasil = gabungPatchSanitasi(
       { ...kosong(), jkn: true, odgj: true },
+      patch,
     )
     expect(hasil).toMatchObject({
       jkn: true,
@@ -51,35 +47,32 @@ describe('sanitasiDariRiwayat', () => {
   })
 
   it('menormalisasi kapitalisasi/spasi dan mengosongkan nilai select tak dikenal', () => {
-    const cocok = sanitasiDariRiwayat(
-      true,
-      {
+    const cocok = gabungPatchSanitasi(
+      kosong(),
+      patchSanitasiDariRiwayat(true, {
         jenisJambanSaniter: '  plengseran/TERANG  ',
         jenisSumberAirTerlindung: '  Ledeng/PDAM  ',
-      },
-      kosong(),
+      }),
     )
     expect(cocok).toMatchObject({
       jambanSaniter: 'Plengseran',
       jenisAir: 'Ledeng/PDAM',
     })
 
-    const takDikenal = sanitasiDariRiwayat(
-      true,
-      {
+    const takDikenal = gabungPatchSanitasi(
+      { ...kosong(), jambanSaniter: 'Kloset', jenisAir: 'Sumur pompa' },
+      patchSanitasiDariRiwayat(true, {
         jenisJambanSaniter: ' septic tank ',
         jenisSumberAirTerlindung: 'air hujan',
-      },
-      { ...kosong(), jambanSaniter: 'Kloset', jenisAir: 'Sumur pompa' },
+      }),
     )
     expect(takDikenal).toMatchObject({ jambanSaniter: '', jenisAir: '' })
   })
 
   it('mempertahankan field tanpa kolom impor dan field kustom', () => {
-    const hasil = sanitasiDariRiwayat(
-      true,
-      { kepesertaanJkn: true },
+    const hasil = gabungPatchSanitasi(
       { ...kosong(), ventilasi: true, dm: true, airBersih: 'Ya' },
+      patchSanitasiDariRiwayat(true, { kepesertaanJkn: true }),
     )
     expect(hasil).toMatchObject({ ventilasi: true, dm: true, airBersih: 'Ya' })
   })
@@ -87,7 +80,6 @@ describe('sanitasiDariRiwayat', () => {
 
 describe('patchSanitasiDariRecordKR', () => {
   it('hanya mengambil checkbox bernilai true termasuk ventilasi dan dm', () => {
-    // `false` tidak bisa dibedakan dari belum disentuh, jadi tidak boleh menghapus `true` dari impor.
     const patch = patchSanitasiDariRecordKR({
       jkn: true,
       odgj: false,

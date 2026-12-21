@@ -1,33 +1,3 @@
-/**
- * Penjaga definisi form kunjungan rumah di database.
- *
- * SEBELUM Form Builder bisa menyunting form bawaan, skrip ini membandingkan
- * definisi di database dengan template bawaan di kode dan gagal begitu ada satu
- * field pun yang beda. Sekarang admin boleh mengubah label, opsi, urutan, dan
- * field aktif, jadi perbandingan itu tidak bisa jadi penjaga — dia akan gagal
- * justru karena admin sedang bekerja.
- *
- * Karena itu skrip ini punya dua mode:
- *
- *   `pnpm db:check-parity`         Mode default. Memeriksa struktur yang HARUS
- *                                  tetap benar supaya form kader bisa dirender:
- *                                  section tetap ada, field penyimpan data ada,
- *                                  tiap sasaran punya field dan bucketnya sah,
- *                                  nama field tetap ber-namespace, dan mapper
- *                                  bisa mengubah baris jadi form. Perubahan admin
- *                                  tidak akan menggagalkan mode ini.
- *
- *   `pnpm db:check-parity --baseline`
- *                                  Mode ketat. Membandingkan database dengan
- *                          template bawaan di kode. Hanya berguna untuk database
- *                                  yang baru di-seed dan belum pernah disentuh
- *                                  admin — itulah tujuannya: memastikan seeder
- *                                  dan template di kode tidak menyimpang. Jalankan
- *                                  sekali setelah `pnpm db:seed`, jangan di
- *                                  produksi yang sudah berisi perubahan admin.
- *
- * Jalankan: `pnpm db:check-parity` (butuh DATABASE_URL)
- */
 import 'dotenv/config'
 import { sql } from 'drizzle-orm'
 import { db } from '../src/lib/server/db.server'
@@ -43,12 +13,12 @@ import { KODE_FORM_BAWAAN } from '../src/lib/constants.ts'
 import {
   BUCKET_SASARAN,
   FIELD_RECORD_LEGACY,
-  PREFIX_BUCKET,
   SECTION_PENYIMPANAN,
   SECTION_TERLINDUNGI,
   TIPE_KADER,
   namaDenganPrefix,
-} from '../src/lib/form-builder/kode-bawaan.ts'
+} from '../src/lib/form-builder/aturan-form-bawaan.ts'
+import { parseFormDefinition } from '../src/lib/form-builder/form-schema.ts'
 
 const modeBaseline = process.argv.includes('--baseline')
 
@@ -66,10 +36,6 @@ if (!rows) {
   process.exit(1)
 }
 
-// ---------------------------------------------------------------------------
-// Mode default: struktur yang wajib utuh supaya form kader bisa dirender.
-// ---------------------------------------------------------------------------
-
 /** Baris mentah, supaya nama field yang ter-prefix `::` masih terlihat. */
 const versions = await db.execute(sql`
   SELECT fv.schema
@@ -79,31 +45,19 @@ const versions = await db.execute(sql`
     AND fv.status = 'published'
 `)
 const barisMentah = versions.flatMap((row) => {
-  const schema = row.schema as {
-    sections: Array<{
-      name: string
-      fields: Array<{
-        name: string
-        type: string
-        optionSourceKey: string | null
-      }>
-    }>
-  }
+  const schema = parseFormDefinition(row.schema)
   return schema.sections.flatMap((section) =>
     section.fields.map((field) => ({
       section: section.name,
       nama: field.name,
       tipe: field.type,
+      bucket: field.bucket ?? null,
       optionSourceKey: field.optionSourceKey,
     })),
   )
 })
 
-// 1. Section tetap harus lengkap. Section yang hilang berarti seluruh isian di
-//    dalamnya tidak bisa dirender dan tidak akan muncul di mana pun. Section
-//    generik dari Form Builder boleh ada; yang dijaga hanya section bawaan.
-//    `hasil` boleh kosong pada schema lama; mapper menyediakan opsi fallback
-//    agar record lama tetap bisa dibuka.
+// `hasil` boleh kosong pada schema lama; mapper menyediakan fallback.
 const SECTION_TANPA_FIELD_DB = new Set(['hasil'])
 const sectionMeta = new Map(
   (rows.sections ?? []).map((section) => [section.nama, section]),
@@ -126,8 +80,6 @@ for (const nama of sectionAda) {
     )
 }
 
-// 2. Field penyimpan data wajib ada. Tanpa ini seluruh data kunjungan lama tidak
-//    bisa dibaca maupun diperbarui karena isiannya satu baris jsonb di sini.
 const namaRecord = `${SECTION_PENYIMPANAN}::${FIELD_RECORD_LEGACY}`
 const recordAda = barisMentah.some((b) => b.nama === namaRecord)
 if (!recordAda)
@@ -135,9 +87,6 @@ if (!recordAda)
     `field "${namaRecord}" tidak ada — seluruh data kunjungan rumah bisa hilang`,
   )
 
-// 3. Nama field harus ber-namespace. `form_fields.nama` unik per versi form,
-//    sedangkan id-nya sengaja dipakai ulang antar section, jadi prefix itu satu-
-//    satunya cara keduanya bisa hidup berdampingan.
 for (const b of barisMentah) {
   if (!b.nama.includes('::')) {
     lap(
@@ -151,8 +100,6 @@ for (const b of barisMentah) {
   }
 }
 
-// 4. Tipe harus bisa dirender form kader. Menyelipkan tipe lain hanya lewat
-//    penyuntingan langsung di database, karena build menolaknya.
 for (const b of barisMentah) {
   if (!TIPE_KADER.has(b.tipe) && b.nama !== namaRecord) {
     lap(
@@ -161,41 +108,34 @@ for (const b of barisMentah) {
   }
 }
 
-// 5. Field sasaran wajib punya bucket yang sah, dan field section biasa tidak
-//    boleh punya apa pun di option_source_key. Bucket ini yang menentukan field
-//    masuk panel identitas, kolom, bools, atau baha.
 for (const b of barisMentah) {
   const diSasaran = (SASARAN_KEYS as readonly string[]).includes(b.section)
   if (diSasaran) {
-    if (!b.optionSourceKey?.startsWith(PREFIX_BUCKET)) {
+    if (!b.bucket) {
+      lap(`field sasaran "${b.nama}" tidak punya bucket layout`)
+    } else if (!BUCKET_SASARAN.has(b.bucket)) {
       lap(
-        `field sasaran "${b.nama}" tidak punya prefix "${PREFIX_BUCKET}" pada option source key`,
-      )
-      continue
-    }
-    const bucket = b.optionSourceKey.slice(PREFIX_BUCKET.length)
-    if (!BUCKET_SASARAN.has(bucket)) {
-      lap(
-        `field sasaran "${b.nama}" punya bucket "${bucket}" yang tidak dikenal`,
+        `field sasaran "${b.nama}" punya bucket "${b.bucket}" yang tidak dikenal`,
       )
     }
-  } else if (b.optionSourceKey !== null && b.nama !== namaRecord) {
+  } else if (b.bucket !== null && b.nama !== namaRecord) {
+    lap(
+      `field "${b.nama}" (section ${b.section}) punya bucket "${b.bucket}" yang tidak boleh ada`,
+    )
+  }
+  if (b.optionSourceKey !== null && b.nama !== namaRecord) {
     lap(
       `field "${b.nama}" (section ${b.section}) punya option source key "${b.optionSourceKey}" yang tidak boleh ada`,
     )
   }
 }
 
-// 6. Tiap sasaran harus punya minimal satu field, kalau tidak panelnya kosong
-//    dan kader tidak bisa mengisi apa pun untuk kelompok itu.
 for (const key of SASARAN_KEYS) {
   const jumlah = barisMentah.filter((b) => b.section === key).length
   if (jumlah === 0)
     lap(`section sasaran "${key}" tidak punya field sama sekali`)
 }
 
-// 7. Mapper harus berhasil mengubah baris jadi form. Ini yang sebenarnya
-//    dijalankan form kader, jadi gaganya di sini sama dengan gaganya di aplikasi.
 let template = null
 try {
   template = templateFromRows(rows)
@@ -234,10 +174,6 @@ if (template) {
     )
   }
 }
-
-// ---------------------------------------------------------------------------
-// Mode --baseline: database harus sama persis dengan template bawaan.
-// ---------------------------------------------------------------------------
 
 if (modeBaseline) {
   if (!template) {
@@ -346,9 +282,7 @@ if (modeBaseline) {
     bandingDaftar(a.fields, b.fields, `sasaran.${key}`)
   }
 
-  // `version` tidak dibandingkan: `templateFromRows()` selalu mengisinya dari
-  // konstanta di kode, bukan dari `form_versions.version`, jadi bandingannya
-  // selalu sama dan tidak memeriksa apa pun.
+  // `version` tidak dibandingkan karena `templateFromRows()` selalu mengisinya dari konstanta kode.
   if (JSON.stringify(template.hasilOpsi) !== JSON.stringify(dariKode.hasilOpsi))
     lap('baseline hasilOpsi berbeda dari kode')
 

@@ -6,17 +6,6 @@ import type {
 } from '@/lib/kunjungan-rumah/store/kunjungan-rumah-reducer'
 import { FieldCell } from './FieldCell'
 
-/**
- * Renderer section generik dari Form Builder.
- *
- * Nilainya disimpan di `state.tambahan` dengan kunci `${section}::${fieldId}`,
- * bukan di `info`/`sanitasi`. Namespace itu mencegah field baru menimpa isian
- * bawaan yang kebetulan bernama sama, dan membuat record lama tetap terbaca.
- *
- * Pengelompokan memakai `layoutGroups` + `field.layoutGroup` yang eksplisit di
- * schema. Tidak ada tebakan dari nama field: label kelompok dan urutannya datang
- * dari definisi form, jadi admin bisa mengubahnya tanpa menyentuh kode.
- */
 export function GenericSection({
   section,
   state,

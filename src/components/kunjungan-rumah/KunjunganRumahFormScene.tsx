@@ -29,7 +29,6 @@ import { useFasilitas } from '@/hooks/faskes/use-fasilitas'
 import { cn } from '@/lib/utils'
 
 interface Props {
-  /** Record yang sedang diedit. null/kosong = mode input baru. */
   record?: KunjunganRumahRecord | null
 }
 
@@ -263,7 +262,6 @@ export function KunjunganRumahFormScene({ record }: Props) {
         ) : null}
       </div>
 
-      {/* Penunjuk langkah HP menyatu: kontras tinggi dan mudah ditekan */}
       {isMobile ? (
         <div className="mt-4 rounded-[8px] border border-line bg-surface p-4">
           <div className="flex items-baseline justify-between gap-2">
@@ -471,7 +469,6 @@ export function KunjunganRumahFormScene({ record }: Props) {
         </>
       ) : null}
 
-      {/* Navigasi langkah khusus HP: solid tanpa kaca buram, selalu mudah dijangkau jempol */}
       {isMobile ? (
         <div className="sticky bottom-16 z-10 -mx-4 mt-5 flex gap-2.5 border-t border-line bg-surface px-4 py-3">
           {mobileStep > 0 ? (

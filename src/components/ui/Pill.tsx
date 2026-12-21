@@ -9,10 +9,6 @@ export interface PillProps extends HTMLAttributes<HTMLSpanElement> {
   bold?: boolean
 }
 
-/**
- * Penanda status tipografis (titik semantik + teks berwarna, tanpa kapsul/kotak
- * dekoratif agar daftar dan kartu tetap bersih dan tidak ramai bingkai).
- */
 export function Pill({
   variant = 'pending',
   bold = true,

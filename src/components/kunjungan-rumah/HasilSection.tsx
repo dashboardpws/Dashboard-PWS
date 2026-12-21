@@ -22,10 +22,6 @@ export function HasilSection({ state, templates, dispatch }: Props) {
   const kind = hasilKind(state.hasil)
   const jadwalWajib = kind === 'jadwal'
 
-  // [perbaikan] kader yang menandatangani dipilih dari daftar akun petugas aktif,
-  //   bukan diketik manual — expect: nama cadres yang di histori sama persis dengan
-  //   nama di tabel surveyor, dan `ttd` terisi otomatis begitu petugas dipilih.
-  //   Petugas dipindah ke akhir form karena ini Newsigned penutup, bukan identitas household.
   const [petugas, setPetugas] = useState<{ id: string; nama: string }[]>([])
   useEffect(() => {
     let hidup = true
@@ -78,9 +74,6 @@ export function HasilSection({ state, templates, dispatch }: Props) {
             aria-describedby={state.invalid.jadwal ? 'jadwal-error' : undefined}
           />
         </FormField>
-        {/* [perbaikan] select kader menggantikan ketikan TTD manual — expect: satu
-            pilihan mengisi `petugasId` (uuid untuk header DB) dan `ttd` (nama tersimpan
-            di histori) sekaligus, jadi konsisten dan tidak bisa beda dengan petugas. */}
         <FormField
           label="TTD / nama jelas kader"
           required

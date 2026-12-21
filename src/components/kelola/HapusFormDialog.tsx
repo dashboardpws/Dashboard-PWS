@@ -1,17 +1,3 @@
-/**
- * Dialog hapus form dari Form Builder.
- *
- * `ConfirmModal` yang biasa dipakai tidak cukup untuk kasus ini: form yang sudah
- * pernah diisi tidak bisa dihapus lewat `DELETE FROM forms` — foreign key
- * `surveys.formVersionId` tidak meng-cascade, jadi Postgres menolaknya dengan
- * pesan yang tidak berguna untuk petugas. Karena itu dialog ini menampilkan
- * angka dulu (versi, isian, jawaban, warga, tanggal terakhir) dan, kalau ada
- * isian, mewajibkan admin mengetik nama form sebelum tombolnya aktif.
- *
- * Angka dihitung server lewat `ringkasanHapusFormBuilder` dan sudah jadi
- * keputusan di backend: dialog ini hanya menampilkan dan mengirim apa yang
- * diketik, tidak menentukan sendiri boleh atau tidaknya dihapus.
- */
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -40,8 +26,6 @@ export function HapusFormDialog({
   if (!ringkasan) return null
 
   const adaIsian = ringkasan.jumlahSubmit > 0
-  // Konfirmasi nama dibandingkan apa adanya (kecuali spasi di tepi) supaya
-  // tidak bisa lolos karena ketikan tidak sengaja sama kapitalnya.
   const namaCocok = ketikan.trim() === nama
   const bolehHapus = !adaIsian || namaCocok
 
@@ -118,7 +102,6 @@ export function HapusFormDialog({
   )
 }
 
-/** Tanggal `YYYY-MM-DD` → `12 Mei 2026`, sama seperti format di halaman lain. */
 function fmtTanggal(iso: string): string {
   const [tahun, bulan, tanggal] = iso.split('-').map((v) => Number(v))
   if (!tahun || !bulan || !tanggal) return iso

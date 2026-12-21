@@ -33,8 +33,6 @@ interface AturanSubbagian {
   subOrder?: number
 }
 
-// Label tampilan dirapikan per field ID agar label bawaan seperti "tempat" atau
-// "TD periksa 1 thn - hasil" tidak mengulang judul subbagiannya di layar.
 const LABEL_TAMPILAN: Record<string, string> = {
   k1Tempat: 'Tempat',
   k1Tanggal: 'Tanggal',
@@ -136,8 +134,6 @@ export function rapikanLabelField(
   const khusus = LABEL_TAMPILAN[field.id]
   if (khusus) return { ...field, label: khusus }
 
-  // Hapus awalan berulang "Imunisasi X bln - " dan "PMBA: " karena sudah
-  // masuk ke subbagiannya masing-masing.
   const imunMatch = field.label.match(/^Imunisasi\s+\d+\s*bln\s*[-–]\s*(.+)$/i)
   if (imunMatch?.[1]) return { ...field, label: imunMatch[1].trim() }
 
@@ -391,7 +387,6 @@ function aturanUntukField(
     return null
   }
 
-  // Sisa sasaran yang mungkin adalah 'tbc'.
   if (
     [
       'tglDiagnosa',
@@ -422,19 +417,12 @@ function aturanUntukField(
   return null
 }
 
-// Checkbox tertentu punya kaitan langsung dengan subbagian isian (mis. obat TD,
-// obat DM, atau cek PTM ≥ 15 tahun), sehingga lebih mudah dipahami kader bila
-// diletakkan tepat di dalam subbagiannya.
 const BOOL_IKUT_SUBBAGIAN: Partial<Record<SasaranKey, ReadonlySet<string>>> = {
   remaja: new Set(['ptmTdCek', 'ptmGdCek']),
   dewasa: new Set(['tdAdaObat', 'tdMinum24', 'gdAdaObat', 'gdMinum24']),
   lansia: new Set(['tdAdaObat', 'tdMinum24', 'gdAdaObat', 'gdMinum24']),
 }
 
-/**
- * Mengelompokkan field isian (`sasaran:kolom`) dan checkbox terkait ke dalam
- * subbagian yang jelas judulnya agar kader tidak melihat deretan input berulang.
- */
 export function kelompokkanIsianSasaran(
   sasaran: SasaranKey,
   kolomFields: readonly KunjunganRumahTemplateField[],
@@ -566,10 +554,6 @@ function usiaImunisasi(field: KunjunganRumahTemplateField): number | null {
   return null
 }
 
-/**
- * Memisahkan daftar centang kondisi/pelayanan agar checklist Imunisasi (bayi &
- * balita) dikelompokkan per usia dan PMBA punya subbagian tersendiri.
- */
 export function kelompokkanCentangSasaran(
   boolFields: readonly KunjunganRumahTemplateField[],
 ): KelompokCentangSasaran {

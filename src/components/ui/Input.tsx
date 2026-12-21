@@ -7,7 +7,6 @@ export interface InputProps extends Omit<
   'size'
 > {
   invalid?: boolean
-  /** `sm` untuk grid padat (row panel peserta); bawaan ukuran nyaman 44px. */
   size?: 'md' | 'sm'
 }
 

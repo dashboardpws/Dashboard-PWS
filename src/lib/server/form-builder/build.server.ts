@@ -17,7 +17,7 @@ import {
   aturanForm,
   namaDenganPrefix,
   namaTanpaPrefix,
-} from '@/lib/form-builder/kode-bawaan'
+} from '@/lib/form-builder/aturan-form-bawaan'
 import { catatAudit } from './audit.server'
 import type {
   BuildFormVersionInput,
@@ -43,12 +43,8 @@ type ExistingField = {
   sectionId: string
   nama: string
   tipe: TipeField
-  optionSourceKey: string | null
+  bucket: string | null
 }
-
-// Dipertahankan sebagai re-export agar konsumen lama tidak berubah; implementasi
-// pesan tetap murni dan dapat diuji tanpa memuat modul database.
-export { pesanFieldTerpakai } from '@/lib/service/form-builder/pesan-field-terpakai'
 
 function validasiSections(sections: SectionInput[]): HasilValidasi {
   const namaMap = new Map<string, string>()
@@ -145,15 +141,7 @@ function bentukSchema(
   const fieldIdByClientId = new Map(
     fields.map((field) => [field.clientId, field.id ?? field.clientId]),
   )
-  /**
-   * Metadata yang tidak punya kontrol di editor tetap dipertahankan.
-   *
-   * `sectionKind`, `layoutGroups`, dan `layoutGroup` menentukan renderer dan
-   * namespace isian. Kalau build menulis ulang schema tanpa tiga hal ini,
-   * setiap kali admin menyimpan draft section generik akan berubah jadi section
-   * biasa yang tidak dikenali. Untuk section/field baru nilainya null, dan
-   * pembaca menyimpulkannya sebagai generik.
-   */
+  // Pertahankan metadata tanpa kontrol editor (sectionKind, layoutGroups, layoutGroup) agar build tidak merusak peran section.
   const sectionLamaById = new Map(
     oldSchema.sections.map((section) => [section.id, section]),
   )
@@ -235,6 +223,10 @@ function bentukSchema(
                 kolomGroupDefault(field.jumlahKolom ?? 1))
               : undefined,
           layoutGroup: fieldLamaById.get(fieldId)?.layoutGroup ?? null,
+          bucket:
+            field.bucket !== undefined
+              ? field.bucket
+              : (fieldLamaById.get(fieldId)?.bucket ?? null),
           optionSourceType: field.optionSourceType,
           optionSourceKey: field.optionSourceKey,
           options: field.opsi.map((option, optionOrder) => ({
@@ -256,11 +248,7 @@ function bentukSchema(
   return formDefinitionSchema.parse({ version, sections: sectionDefinitions })
 }
 
-/**
- * Build memvalidasi satu payload lengkap lebih dulu, lalu mengganti satu dokumen
- * JSONB di dalam transaksi. ID section dan field yang sudah ada dipertahankan;
- * field baru memakai clientId UUID sebagai ID permanen.
- */
+/** Field baru memakai `clientId` UUID sebagai ID permanen agar referensi aturan langsung terikat dalam satu transaksi. */
 export async function buildFormVersion(
   input: BuildFormVersionInput,
 ): Promise<BuildFormVersionResult> {
@@ -298,7 +286,7 @@ export async function buildFormVersion(
       sectionId: section.id,
       nama: field.name,
       tipe: field.type,
-      optionSourceKey: field.optionSourceKey,
+      bucket: field.bucket ?? null,
     })),
   )
   const sections = input.sections
@@ -400,6 +388,10 @@ export async function buildFormVersion(
         sectionId: sectionIdByClientId.get(field.sectionClientId) ?? null,
         nama: field.nama,
         tipe: field.tipe,
+        bucket:
+          field.bucket !== undefined
+            ? field.bucket
+            : (oldFields.find((old) => old.id === field.id)?.bucket ?? null),
         optionSourceType: field.optionSourceType,
         optionSourceKey: field.optionSourceKey,
       })),

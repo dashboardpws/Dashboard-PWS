@@ -14,13 +14,13 @@ import {
   langkahUntukHalaman,
   sudahMengikutiTour,
   tandaiTourSelesai,
+  targetLangkah,
+  TOUR_MOBILE_QUERY,
 } from '@/lib/onboarding/tour'
 import { useAuth } from '@/providers/auth'
 
 interface TourContextValue {
-  /** Membuka tur halaman yang sedang aktif. Tidak melakukan apa-apa kalau halaman belum punya tur. */
   mulaiTour: () => void
-  /** False kalau halaman aktif belum punya langkah; Topbar memakai ini untuk menyembunyikan tombol bantuan. */
   tersedia: boolean
 }
 
@@ -33,18 +33,6 @@ export function useTour(): TourContextValue {
   return useContext(TourContext)
 }
 
-/**
- * Jeda sebelum tur otomatis dimulai. Halaman masih merender header dan filter
- * saat pertama dibuka; memberi jeda kecil membuat elemen target sudah terpasang
- * ketika Mantine mencari posisinya.
- */
-const JEDA_AUTO_MS = 900
-
-/**
- * Menyimpan status tur di level root supaya tombol bantuan di Topbar dan
- * overlay tur berbagi state yang sama. Tur sendiri tidak berpindah halaman;
- * kalau user navigasi, tur halaman lama ditutup.
- */
 export function TourProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const pathname = useLocation({ select: (location) => location.pathname })
@@ -54,8 +42,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const [aktif, setAktif] = useState(false)
   const [langkah, setLangkah] = useState(0)
   const aktifRef = useRef(false)
-  // Halaman pemilik tur yang sedang jalan. Dipakai saat menandai selesai,
-  // supaya penanda tetap masuk ke halaman yang benar walau pathname berubah.
+  // Simpan pathname asal agar tandaiTourSelesai menandai halaman lama saat pathname berubah.
   const halamanTour = useRef(pathname)
 
   useEffect(() => {
@@ -75,17 +62,12 @@ export function TourProvider({ children }: { children: ReactNode }) {
     tandaiTourSelesai(halamanTour.current)
   }, [])
 
-  // Tur hanya untuk sesi yang valid. Logout atau redirect ke /pin harus
-  // menutup overlay, bukan meninggalkannya menutupi halaman login.
   useEffect(() => {
     if (!user || pathname === '/pin') {
       setAktif(false)
     }
   }, [user, pathname])
 
-  // User pindah halaman sendiri saat tur masih terbuka. Tur halaman lama
-  // ditutup dan dianggap sudah dilihat, jadi tidak muncul lagi di kunjungan
-  // berikutnya.
   useEffect(() => {
     if (!aktif) return
     if (pathname === halamanTour.current) return
@@ -94,24 +76,52 @@ export function TourProvider({ children }: { children: ReactNode }) {
     tandaiTourSelesai(halamanTour.current)
   }, [aktif, pathname])
 
-  // Auto-start sekali per halaman per perangkat. Hanya setelah sesi valid dan
-  // hanya kalau timer selesai saat user masih di halaman yang sama.
   useEffect(() => {
     if (!user || pathname === '/pin') return
     if (!tersedia) return
     if (sudahMengikutiTour(pathname)) return
 
-    const timer = window.setTimeout(() => {
-      if (aktifRef.current) return
-      if (window.location.pathname !== pathname) return
+    const perangkat = window.matchMedia(TOUR_MOBILE_QUERY).matches
+      ? 'mobile'
+      : 'desktop'
+    const selectorAwal = targetLangkah(daftarLangkah[0]?.target, perangkat)
 
+    let dibatalkan = false
+    let rafId: number | null = null
+    let observer: MutationObserver | null = null
+
+    const mulaiJikaSiap = () => {
+      if (dibatalkan || aktifRef.current) return
+      if (window.location.pathname !== pathname) return
+      if (selectorAwal && !document.querySelector(selectorAwal)) return
+
+      observer?.disconnect()
+      observer = null
       halamanTour.current = pathname
       setLangkah(0)
       setAktif(true)
-    }, JEDA_AUTO_MS)
+    }
 
-    return () => window.clearTimeout(timer)
-  }, [user, pathname, tersedia])
+    rafId = window.requestAnimationFrame(() => {
+      rafId = null
+      if (!selectorAwal || document.querySelector(selectorAwal)) {
+        mulaiJikaSiap()
+        return
+      }
+      observer = new MutationObserver(() => {
+        if (document.querySelector(selectorAwal)) {
+          mulaiJikaSiap()
+        }
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+    })
+
+    return () => {
+      dibatalkan = true
+      if (rafId !== null) window.cancelAnimationFrame(rafId)
+      observer?.disconnect()
+    }
+  }, [user, pathname, tersedia, daftarLangkah])
 
   const value = useMemo(() => ({ mulaiTour, tersedia }), [mulaiTour, tersedia])
 

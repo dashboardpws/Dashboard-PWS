@@ -86,7 +86,6 @@ function Dashboard() {
     [data.kelurahan],
   )
 
-  // Dependency kosong: objek stabil, tidak memicu recompute tiap render
   const period = useMemo(() => computePeriod(), [])
 
   const warnings = useMemo(
@@ -140,7 +139,6 @@ function Dashboard() {
         }
       />
 
-      {/* Satu strip ringkasan terbagi 1px di atas bidang terbuka */}
       <div
         className="mt-6 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0"
         data-tour="dashboard-statistik"
@@ -177,7 +175,6 @@ function Dashboard() {
         />
       ) : null}
 
-      {/* Dua blok sejajar di layar lebar agar peringatan dan tren langsung terbaca tanpa gulir */}
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
         <PerluPerhatian
           warnings={warnings}

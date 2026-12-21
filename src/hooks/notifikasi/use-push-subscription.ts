@@ -1,25 +1,39 @@
-/**
- * Pendaftaran Web Push per perangkat.
- *
- * Notifikasi di dalam aplikasi hanya muncul saat ada yang membuka dashboard;
- * push adalah satu-satunya kanal yang tetap muncul saat tab tidak ada. Karena
- * itu langganan harus dibuat di sisi browser (izin + service worker) lalu
- * disimpan ke server lewat `simpanPushSubscriptionFn`.
- *
- * Pendaftarannya OTOMATIS (lihat `PushOtomatis` di Topbar): begitu izin
- * "granted", baris di bawah `daftarLanggananPush()` berjalan tanpa tombol.
- * Satu-satunya syarat yang tidak bisa dilewati adalah prompt izin browser itu
- * sendiri - semua browser menuntut gesture pengguna untuk menampilkannya,
- * jadi prompt MUNCUL SEKALI pada interaksi pertama, lalu selamanya otomatis.
- *
- * Tidak ada tampilan status push: keadaan yang berubah (izin dicabut, browser
- * tanpa dukungan) ditangani senyap oleh `PushOtomatis`. Kalau suatu saat butuh
- * kartu status kembali, kembalikan hook ini lewat riwayat git.
- */
-
 import { simpanPushSubscriptionFn } from '@/lib/api/server-fns'
 
-/** Cek dukungan tanpa efek samping, aman dipanggil saat SSR juga. */
+const TANDA_SIMPAN = 'push.langganan-terdaftar'
+const TTL_TANDA_SIMPAN_MS = 24 * 60 * 60_000
+
+interface TandaLanggananTersimpan {
+  endpoint: string
+  at: number
+}
+
+function bacaTandaTersimpan(): TandaLanggananTersimpan | null {
+  try {
+    const mentah = localStorage.getItem(TANDA_SIMPAN)
+    if (!mentah) return null
+    const parsed: unknown = JSON.parse(mentah)
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      typeof (parsed as { endpoint?: unknown }).endpoint !== 'string' ||
+      typeof (parsed as { at?: unknown }).at !== 'number'
+    ) {
+      return null
+    }
+    return parsed as TandaLanggananTersimpan
+  } catch {
+    return null
+  }
+}
+
+function tulisTandaTersimpan(endpoint: string): void {
+  try {
+    const data: TandaLanggananTersimpan = { endpoint, at: Date.now() }
+    localStorage.setItem(TANDA_SIMPAN, JSON.stringify(data))
+  } catch {}
+}
+
 export function siapPushBrowser(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -29,15 +43,6 @@ export function siapPushBrowser(): boolean {
   )
 }
 
-/**
- * Register service worker, pastikan langganan, dan simpan ke server.
- *
- * Idempoten: dipanggil berulang setiap buka halaman, tapi hanya mengirim upsert
- * ke server saat perlu (langganan baru, atau tanda simpan belum ada di
- * localStorage). Jadi buka halaman 20x tidak berarti 20x menulis ke DB.
- *
- * Melempar `Error` dengan pesan Indonesia yang bisa langsung ditampilkan.
- */
 export async function daftarLanggananPush(): Promise<void> {
   if (!siapPushBrowser()) {
     throw new Error(
@@ -52,9 +57,7 @@ export async function daftarLanggananPush(): Promise<void> {
     )
   }
 
-  // Kalau izin belum pernah diminta, requestPermission di sini HARUS dipanggil
-  // dari event gesture pengguna (lihat `PushOtomatis`); dipanggil begitu saja
-  // di mount, browser membisukannya tanpa menampilkan prompt.
+  // requestPermission() wajib dipanggil dari gesture pengguna (lihat PushOtomatis) agar tidak dibisukan browser.
   const izin =
     Notification.permission === 'granted'
       ? 'granted'
@@ -68,8 +71,7 @@ export async function daftarLanggananPush(): Promise<void> {
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      // Kunci base64url langsung diterima semua browser modern; mengubah ke
-      // Uint8Array di sini justru menambah satu tempat salah decode.
+      // Browser modern menerima kunci base64url langsung tanpa konversi Uint8Array.
       applicationServerKey: kunciVapid,
     }))
 
@@ -80,12 +82,12 @@ export async function daftarLanggananPush(): Promise<void> {
     throw new Error('Langganan browser tidak lengkap.')
   }
 
-  const TANDA_SIMPAN = 'push.langganan-terdaftar'
+  const tersimpan = bacaTandaTersimpan()
   if (
-    (await reg.pushManager.getSubscription())?.endpoint === json.endpoint &&
-    localStorage.getItem(TANDA_SIMPAN) === '1'
+    tersimpan &&
+    tersimpan.endpoint === json.endpoint &&
+    Date.now() - tersimpan.at < TTL_TANDA_SIMPAN_MS
   ) {
-    // Sudah dikenal server; tidak perlu menulis ulang tiap kunjungan.
     return
   }
 
@@ -96,5 +98,5 @@ export async function daftarLanggananPush(): Promise<void> {
       userAgent: navigator.userAgent,
     },
   })
-  localStorage.setItem(TANDA_SIMPAN, '1')
+  tulisTandaTersimpan(json.endpoint)
 }

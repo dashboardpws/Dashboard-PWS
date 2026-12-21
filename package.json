@@ -19,7 +19,7 @@
     "db:smoke-kunjungan-rumah": "tsx scripts/smoke-kunjungan-rumah.mts",
     "db:smoke-notifikasi": "tsx scripts/smoke-notifikasi.mts",
     "db:seed-uji": "tsx scripts/seed-uji-coba.mts",
-    "db:set-non-warga": "tsx scripts/set-warga-bentuk-non-warga.mts",
+    "db:set-non-warga": "tsx scripts/set-form-kustom-non-warga.mts",
     "db:push": "drizzle-kit push",
     "db:pull": "drizzle-kit pull",
     "db:sql": "drizzle-kit generate",

@@ -1,4 +1,3 @@
-// Simple event emitter for cross-component communication
 type Listener = () => void
 
 const listeners = new Set<Listener>()

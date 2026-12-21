@@ -3,10 +3,9 @@ import { db } from '@/lib/server/db.server'
 import { formVersions, forms } from '@/lib/schema/schema'
 import { parseFormDefinition } from '@/lib/form-builder/form-schema'
 import { KesalahanValidasi } from './form-version.server'
-import { namaTanpaPrefix } from '@/lib/form-builder/kode-bawaan'
+import { namaTanpaPrefix } from '@/lib/form-builder/aturan-form-bawaan'
 import { kolomGroupDefault } from '@/lib/form-builder/group-columns'
 
-/** Satu pilihan jawaban milik satu field. */
 export interface OpsiDefinisiField {
   id: string
   fieldId: string
@@ -16,12 +15,6 @@ export interface OpsiDefinisiField {
   aktif: boolean
 }
 
-/**
- * Versi form beserta struktur editor yang sudah diparsing dari satu dokumen.
- *
- * Nama field form bawaan tetap dikembalikan tanpa prefix penyimpanan. Prefix
- * ditambahkan saat Build agar kode lama yang memetakan section tetap stabil.
- */
 export async function ambilDefinisiVersi(formVersionId: string) {
   const [versi] = await db
     .select({
@@ -65,6 +58,7 @@ export async function ambilDefinisiVersi(formVersionId: string) {
       nama: bawaan ? namaTanpaPrefix(field.name) : field.name,
       label: field.label,
       tipe: field.type,
+      bucket: field.bucket ?? null,
       optionSourceType: field.optionSourceType,
       optionSourceKey: field.optionSourceKey,
       deskripsi: field.description,

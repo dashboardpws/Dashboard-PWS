@@ -1,4 +1,3 @@
-/** Pesan untuk field yang sudah punya isian dan karena itu tidak boleh dihapus. */
 export function pesanFieldTerpakai(
   dipakai: { fieldId: string; total: number }[],
   namaField: Map<string, string>,

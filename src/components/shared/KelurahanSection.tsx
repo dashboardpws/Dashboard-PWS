@@ -18,7 +18,6 @@ export interface SummaryCardData {
 export interface KelurahanSectionProps {
   items: SummaryCardData[]
   emptyMessage?: ReactNode
-  /** Kalau diisi, tiap kolom kelurahan dapat ditekan untuk membuka detail prioritas. */
   onSelect?: (name: string) => void
 }
 
@@ -48,7 +47,6 @@ export function KelurahanSection({
         </h2>
       </div>
 
-      {/* Satu panel terbagi garis 1px agar tidak membentuk empat kotak berulang */}
       <div className="grid grid-cols-4 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-lg:grid-cols-2 max-lg:divide-x-0 max-sm:grid-cols-1">
         {items.map((d, idx) => {
           const namaRapi = formatNamaWilayah(d.name)

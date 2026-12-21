@@ -1,7 +1,3 @@
-/**
- * Load aturan autofill dan visibilitas untuk runtime form
- */
-
 import { db } from '@/lib/server/db.server'
 import { eq } from 'drizzle-orm'
 import { formVersions } from '@/lib/schema/schema'

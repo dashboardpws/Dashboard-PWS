@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { dalamTransaksiUji } from './uji-db'
-import type { TransactionRunner } from './uji-db'
+import { dalamTransaksiUji } from './transaksi-uji'
+import type { TransactionRunner } from './transaksi-uji'
 
 function runnerPalsu(catatan: { commit: number; rollback: number }) {
   return (async (cb: (tx: unknown) => Promise<unknown>) => {
@@ -44,7 +44,6 @@ describe('dalamTransaksiUji', () => {
   })
 
   it('melempar error bila runner selesai tanpa menjalankan callback', async () => {
-    // Mencegah uji terlihat lulus diam-diam jika transaksi tidak mengeksekusi callback.
     const tanpaCallback = (async () =>
       undefined) as unknown as TransactionRunner
     await expect(

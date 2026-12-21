@@ -1,23 +1,7 @@
-/**
- * Cron notifikasi harian.
- *
- * Dipanggil dari server route `/cron/notifikasi` dan dijadwalkan lewat
- * `vercel.json`. Logika di sini sengaja bebas dari HTTP: route yang membaca
- * request, modul ini yang menghitung dan mengirim.
- *
- * Isi push dibangun dari `buildWarnings` yang sama dengan lonceng Topbar dan
- * halaman /notifikasi. Cron tidak menyimpan "sudah dibaca": pengingat harian
- * memang diulang selama peringatannya masih aktif.
- *
- * Yang disimpan adalah penanda PENGIRIMAN, bukan status baca. Retry cron pada
- * hari yang sama tidak boleh menggandakan push, jadi pengiriman diklaim lebih
- * dulu lewat tabel `cron_notifikasi_terkirim` (lihat `kunciIdempotensi`).
- */
-
 import { eq } from 'drizzle-orm'
 import { buildWarnings } from '@/lib/dashboard/warning'
 import { bearerCronCocok } from '@/lib/notifikasi/cron-secret'
-import { kunciIdempotensi, tanggalWib } from '@/lib/notifikasi/idempotensi'
+import { kunciIdempotensi, tanggalWib } from '@/lib/notifikasi/idempotensi-cron'
 import { db } from '@/lib/server/db.server'
 import { cronNotifikasiTerkirim } from '@/lib/schema/schema'
 import { konfigurasiWebPush, kirimPushKeSemua } from './push.server'
@@ -25,20 +9,12 @@ import type { HasilKirimPush, PushPayload } from './push.server'
 import { ambilNotifikasiData } from './data.server'
 
 export interface HasilCronNotifikasi extends HasilKirimPush {
-  /** Jumlah warning aktif saat cron jalan. */
   peringatan: number
-  /** Bagian dari `peringatan` yang severity-nya kritis. */
   kritis: number
-  /** True kalau tidak ada yang dikirim (tidak ada warning / VAPID bermasalah). */
   dilewati: boolean
   alasan?: string
 }
 
-/**
- * Vercel Cron mengirim `Authorization: Bearer <CRON_SECRET>` otomatis bila env
- * itu diisi. Uji manual memakai header yang sama; query string tidak lagi
- * didukung karena URL bocor ke access log dan Referer.
- */
 export function secretCronCocok(request: Request): boolean {
   return bearerCronCocok(
     request.headers.get('authorization'),
@@ -70,8 +46,7 @@ export async function jalankanCronNotifikasi(): Promise<HasilCronNotifikasi> {
     warnings.map((w) => w.id),
   )
 
-  // Klaim pengiriman. `ON CONFLICT DO NOTHING` membuat dua cron bersamaan hanya
-  // menghasilkan satu pemenang; yang kalah langsung berhenti di sini.
+  // Klaim atomik via ON CONFLICT DO NOTHING agar dua cron paralel tidak menggandakan push.
   const klaim = await db
     .insert(cronNotifikasiTerkirim)
     .values({ kunci, hari })
@@ -97,15 +72,13 @@ export async function jalankanCronNotifikasi(): Promise<HasilCronNotifikasi> {
   try {
     hasil = await kirimPushKeSemua(payload)
   } catch (err) {
-    // Pengiriman gagal total: lepaskan klaim supaya retry berikutnya boleh
-    // mencoba, bukan terkunci selamanya oleh baris yang tidak pernah terkirim.
+    // Lepas klaim saat gagal total agar retry berikutnya tetap boleh mencoba.
     await lepasKlaim(kunci)
     throw err
   }
 
   if (hasil.terkirim === 0) {
-    // Tidak ada perangkat yang berhasil menerima (belum ada subscriber atau
-    // semua endpoint mati). Tidak ada yang perlu dicegah terkirim dua kali.
+    // Tidak ada perangkat yang menerima, jadi lepas klaim agar pengiriman berikutnya tidak terblokir.
     await lepasKlaim(kunci)
     return { ...dasar, ...hasil, dilewati: false }
   }
@@ -115,8 +88,7 @@ export async function jalankanCronNotifikasi(): Promise<HasilCronNotifikasi> {
     .set({ terkirim: hasil.terkirim })
     .where(eq(cronNotifikasiTerkirim.kunci, kunci))
     .catch((err) => {
-      // Push sudah terkirim; gagal memperbarui hitungan tidak boleh membuat
-      // cron membalas error dan memicu retry yang justru menggandakan push.
+      // Jangan gagalkan cron setelah push terkirim agar retry tidak menggandakan notifikasi.
       console.error('[cron] gagal memperbarui penanda terkirim', err)
     })
 

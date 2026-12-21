@@ -5,14 +5,9 @@ import type { NilaiJSON } from '@/lib/form-builder/engine/types'
 
 export const KUNJUNGAN_RUMAH_TEMPLATE_VERSION = 17 as const
 
-// ── Tipe ──
 export type KunjunganRumahFieldKind =
   'text' | 'number' | 'date' | 'select' | 'checkbox'
 
-/**
- * Section UI. Nama section generik bebas, jadi tipenya string; nilai bawaan
- * tetap didokumentasikan di {@link KunjunganRumahSectionNama}.
- */
 export type KunjunganRumahSection = string
 
 export type KunjunganRumahSectionNama =
@@ -26,13 +21,6 @@ export type KunjunganRumahSectionNama =
   | 'masalah'
   | 'hasil'
 
-/**
- * Peran section di form kunjungan rumah.
- *
- * Renderer memilih widget dari nilai ini, bukan dari nama field. Section lama
- * yang belum punya metadata disimpulkan dari nama bawaan (lihat
- * `resolveSectionKind`).
- */
 export type KunjunganRumahSectionKind =
   | 'keluarga'
   | 'anggota'
@@ -74,9 +62,7 @@ export interface KunjunganRumahVisibilityRule {
 
 export interface KunjunganRumahTemplateField {
   id: string
-  /** ID field database; tidak ada pada definisi fallback lokal. */
   runtimeId?: string
-  /** ID section database; dipakai aturan visibilitas runtime. */
   runtimeSectionId?: string
   label: string
   kind: KunjunganRumahFieldKind
@@ -87,11 +73,8 @@ export interface KunjunganRumahTemplateField {
   order: number
   options?: string[]
   hint?: string
-  /** Placeholder dari Form Builder; null/absen = pakai placeholder bawaan. */
   placeholder?: string
-  /** Lebar field dalam jumlah kolom grid. */
   columns?: number
-  /** Kunci kelompok layout di dalam section. */
   layoutGroup?: string
   visibilityRules?: KunjunganRumahVisibilityRule[]
 }
@@ -105,7 +88,6 @@ export interface KunjunganRumahSectionTemplate {
   active: boolean
   fields: KunjunganRumahTemplateField[]
   layoutGroups: KunjunganRumahLayoutGroup[]
-  /** ID section database; tidak ada pada definisi fallback lokal. */
   runtimeId?: string
 }
 
@@ -116,11 +98,6 @@ export interface KunjunganRumahSasaranTemplate {
   prioritasDefault: string[]
 }
 
-/**
- * Kelompok awal agar form yang sudah berjalan tetap punya susunan familiar.
- * Setelah disimpan di schema, renderer hanya membaca metadata ini; field baru
- * bisa memakai kelompok yang sama tanpa menambah aturan pada komponen.
- */
 function grupAwalSasaran(key: SasaranKey, fieldId: string): string | undefined {
   if (/^k[1-6](Tempat|Tanggal|Petugas)$/.test(fieldId))
     return 'kunjungan-antenatal'
@@ -216,9 +193,7 @@ export interface KunjunganRumahTemplates {
   sanitasi: KunjunganRumahTemplateField[]
   sasaran: Record<SasaranKey, KunjunganRumahSasaranTemplate>
   masalah: KunjunganRumahTemplateField[]
-  /** Section non-sasaran dan non-penyimpanan, terurut sesuai DB. */
   sections: KunjunganRumahSectionTemplate[]
-  /** Urutan DB section sasaran; dipakai scene menempatkan kartu Form Sasaran. */
   sasaranOrder: number
   hasilOpsi: string[]
   hasilWajib: boolean
@@ -249,12 +224,7 @@ export function isKunjunganRumahSectionKind(
   )
 }
 
-/**
- * Tentukan peran section.
- *
- * Nama bawaan selalu menang supaya section lama tanpa metadata tetap dirender
- * widget aslinya. Selain itu metadata eksplisit dipakai; absen = generik.
- */
+// Nama section bawaan selalu menang agar section lama tanpa metadata tetap memakai widget aslinya.
 export function resolveSectionKind(
   nama: string,
   declared?: string | null,
@@ -267,14 +237,11 @@ export function resolveSectionKind(
   return 'form_generik'
 }
 
-/** Label default saat section lama tidak membawa label dari DB. */
 export function labelSectionBawaan(nama: string): string {
   return NAMA_SECTION_BAWAAN[nama]?.label ?? nama
 }
 
-// ── Default ──
 export function createDefaultKunjunganRumahTemplates(): KunjunganRumahTemplates {
-  // KeluargaInfo 12 field
   const keluargaDefs: {
     id: string
     label: string
@@ -614,8 +581,6 @@ function isTemplateField(
     return false
   if (!KUNJUNGAN_RUMAH_KINDS.includes(o.kind as KunjunganRumahFieldKind))
     return false
-  // Section generik boleh bernama apa saja; section bawaan tetap dicocokkan
-  // lewat `expectedSection` oleh pemanggil.
   if (typeof o.section !== 'string' || !o.section) return false
   if (expectedSection && o.section !== expectedSection) return false
   if (typeof o.required !== 'boolean' || typeof o.active !== 'boolean')
@@ -625,7 +590,6 @@ function isTemplateField(
     const opts: unknown = o.options
     if (!Array.isArray(opts) || !opts.every((x) => typeof x === 'string'))
       return false
-    // select wajib punya opsi; checkbox boleh boolean atau multi-pilihan.
     if (o.kind === 'select' && opts.length === 0) return false
     if (o.kind !== 'select' && o.kind !== 'checkbox' && opts.length > 0)
       return false
@@ -758,7 +722,6 @@ export function validateKunjunganRumahTemplates(
     )
       return false
   }
-  // [Iterasi 3 Fix] hasilOpsi wajib berupa array non-kosong berisi string
   if (
     !Array.isArray(o.hasilOpsi) ||
     o.hasilOpsi.length === 0 ||

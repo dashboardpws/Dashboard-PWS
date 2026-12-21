@@ -84,7 +84,6 @@ function Notifikasi() {
         description={`Periode ${fmtDate(period.startDate)} s.d. ${fmtDate(period.endDate)} · Sisa ${period.daysRemaining} hari`}
       />
 
-      {/* Ringkasan satu strip terbagi garis tipis */}
       <div
         className="mt-6 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0"
         data-tour="notifikasi-ringkasan"

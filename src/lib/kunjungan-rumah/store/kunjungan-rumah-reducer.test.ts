@@ -408,7 +408,6 @@ describe('APPLY_SASARAN dan ISI_ANGGOTA_KELUARGA', () => {
       pendidikan: 'SMA',
     })
 
-    // NIK kosong pada data import tidak bisa dicocokkan ke anggota lama.
     const tanpaNik1 = kunjunganRumahReducer(gabung, {
       type: 'APPLY_SASARAN',
       row: suggestion({ nik: '' }),
@@ -516,5 +515,118 @@ describe('LOAD_RECORD', () => {
       record: recordUji(),
     })
     expect(tanpaTambahan.tambahan).toEqual({})
+  })
+})
+
+describe('sinkronisasi masalah terhadap anggota dan info keluarga', () => {
+  it('PILIH_ANGGOTA_MASALAH mengisi identitas sekaligus dan mengosongkannya saat pilihan dibatalkan', () => {
+    const dasar = initialKunjunganRumahState()
+    const awal: KunjunganRumahState = {
+      ...dasar,
+      info: { ...dasar.info, alamat: 'Jl. Melati 1', hpKK: '081234' },
+      anggota: [anggota],
+      masalah: [
+        {
+          id: 'm1',
+          anggotaId: '',
+          nama: '',
+          nik: '',
+          tglLahir: '',
+          alamat: '',
+          telepon: '',
+          masalah: 'Hipertensi',
+          tindakLanjut: '',
+        },
+      ],
+    }
+
+    const terpilih = kunjunganRumahReducer(awal, {
+      type: 'PILIH_ANGGOTA_MASALAH',
+      id: 'm1',
+      anggotaId: 'a1',
+    })
+    expect(terpilih.masalah[0]).toMatchObject({
+      anggotaId: 'a1',
+      nama: anggota.nama,
+      nik: anggota.nik,
+      tglLahir: anggota.tglLahir,
+      alamat: 'Jl. Melati 1',
+      telepon: '081234',
+      masalah: 'Hipertensi',
+    })
+
+    const kosong = kunjunganRumahReducer(terpilih, {
+      type: 'PILIH_ANGGOTA_MASALAH',
+      id: 'm1',
+      anggotaId: '',
+    })
+    expect(kosong.masalah[0]).toMatchObject({
+      anggotaId: '',
+      nama: '',
+      nik: '',
+      tglLahir: '',
+      alamat: '',
+      telepon: '',
+      masalah: 'Hipertensi',
+    })
+  })
+
+  it('UPDATE_ANGGOTA dan SET_FIELD menyelaraskan masalah yang terikat secara atomik', () => {
+    const dasar = initialKunjunganRumahState()
+    const awal: KunjunganRumahState = {
+      ...dasar,
+      info: { ...dasar.info, alamat: 'Jl. Lama', hpKK: '0811' },
+      anggota: [anggota],
+      masalah: [
+        {
+          id: 'm1',
+          anggotaId: 'a1',
+          nama: anggota.nama,
+          nik: anggota.nik,
+          tglLahir: anggota.tglLahir,
+          alamat: 'Jl. Lama',
+          telepon: '0811',
+          masalah: 'Batuk',
+          tindakLanjut: '',
+        },
+      ],
+    }
+
+    let state = kunjunganRumahReducer(awal, {
+      type: 'UPDATE_ANGGOTA',
+      id: 'a1',
+      key: 'nik',
+      value: '3579015202809999',
+    })
+    state = kunjunganRumahReducer(state, {
+      type: 'UPDATE_ANGGOTA',
+      id: 'a1',
+      key: 'tglLahir',
+      value: '1981-03-20',
+    })
+    state = kunjunganRumahReducer(state, {
+      type: 'UPDATE_ANGGOTA',
+      id: 'a1',
+      key: 'nama',
+      value: 'Budi Baru',
+    })
+    state = kunjunganRumahReducer(state, {
+      type: 'SET_FIELD',
+      key: 'alamat',
+      value: 'Jl. Baru',
+    })
+    state = kunjunganRumahReducer(state, {
+      type: 'SET_FIELD',
+      key: 'hpKK',
+      value: '0822',
+    })
+
+    expect(state.masalah[0]).toMatchObject({
+      nama: 'Budi Baru',
+      nik: '3579015202809999',
+      tglLahir: '1981-03-20',
+      alamat: 'Jl. Baru',
+      telepon: '0822',
+    })
   })
 })

@@ -1,8 +1,3 @@
-/**
- * Template field kunjungan rumah dari DB, serta record kunjungan (simpan, ubah, hapus).
- * Warga sasaran yang ikut tersimpan diurus di `sasaran.server.ts`.
- */
-
 import type {
   TemplateQuestionRow,
   TemplateSectionRow,
@@ -35,8 +30,7 @@ import type {
 import { sanitizeRecord } from '@/lib/kunjungan-rumah/types'
 import type { KunjunganPrioritas } from '@/lib/dashboard/prioritas-kelurahan'
 
-export // ---- kunjungan rumah langsung ke DB — pengganti localStorage `pws-kunjungan-rumah` ----
-type JsonRecord = Record<string, unknown>
+export type JsonRecord = Record<string, unknown>
 
 function asJsonRecord(v: unknown): JsonRecord {
   if (!v || typeof v !== 'object' || Array.isArray(v))
@@ -44,11 +38,7 @@ function asJsonRecord(v: unknown): JsonRecord {
   return v as JsonRecord
 }
 
-/** Foto untuk DB: simpan `path` object, bukan URL.
- *  Upload baru selalu menghasilkan `path`; `fileUrl`/`dataUrl` hanya
- *  dipertahankan untuk record lama yang belum punya `path`, supaya tidak hilang
- *  saat record itu diedit. Signed URL dibuat saat baca, tidak pernah disimpan.
- */
+// Simpan path object (bukan signed URL); pertahankan fileUrl/dataUrl hanya untuk record lawas tanpa path.
 function cleanFotos(fotos: unknown): Array<Record<string, unknown>> {
   if (!Array.isArray(fotos)) return []
   return fotos.slice(0, MAX_FOTO).map((f) => {
@@ -70,7 +60,6 @@ function cleanFotos(fotos: unknown): Array<Record<string, unknown>> {
   })
 }
 
-/** Object path sebuah foto, dari `path` baru atau `fileUrl` publik lama. */
 function pathFoto(f: unknown): string | null {
   if (!f || typeof f !== 'object') return null
   const o = f as Record<string, unknown>
@@ -79,13 +68,6 @@ function pathFoto(f: unknown): string | null {
   return null
 }
 
-/** Tempelkan signed URL ke tiap foto saat dibaca.
- *
- *  DB hanya menyimpan `path`; signed URL berumur pendek jadi dibuat ulang tiap
- *  baca. Foto lama tanpa `path` diambil dari `fileUrl` publik yang sudah
- *  tersimpan, jadi tetap tampil walau belum di-backfill. Kalau signing gagal,
- *  foto dikembalikan apa adanya supaya halaman tidak ikut gagal.
- */
 async function fotosBerUrl(
   fotos: unknown,
 ): Promise<Array<Record<string, unknown>>> {
@@ -101,19 +83,7 @@ async function fotosBerUrl(
   })
 }
 
-// ---- definisi form kunjungan rumah dari DB ----
-// Definisi form (section + field + opsi) dibaca dari tabel v2: `form_sections`,
-// `form_fields`, `form_field_options`. Record jawaban ditulis ke `surveys` +
-// `survey_entries`; lihat catatan mapping di `saveKunjunganRumahRecord`.
-
-/**
- * Form + versi published terbaru untuk form kunjungan rumah.
- *
- * Dicari lewat `forms.kode`, bukan `forms.nama`: `nama` boleh diubah admin lewat
- * Form Builder, sedangkan `kode` dikunci seeder. Kalau lewat `nama`, satu
- * rename saja membuat seluruh form kader jatuh ke template fallback tanpa error
- * yang jelas. Lihat `KODE_FORM_BAWAAN` di src/lib/constants.ts.
- */
+// Cari lewat forms.kode (bukan forms.nama) agar rename form oleh admin tidak memutus form kader.
 async function getKunjunganRumahForm() {
   const [row] = await db
     .select({
@@ -135,19 +105,7 @@ async function getKunjunganRumahForm() {
   return row ?? null
 }
 
-/**
- * Id SEMUA versi form kunjungan rumah, apa pun statusnya.
- *
- * Berbeda dengan `getKunjunganRumahForm()` yang sengaja terkunci ke versi
- * published terbaru — itu untuk membaca definisi form dan untuk menulis record
- * baru. Untuk menghitung record yang sudah ada, versi tidak boleh jadi filter:
- * begitu admin menerbitkan revisi definisi lewat Form Builder, versi lama jadi
- * `archived`, dan record yang dibuat padanya ikut hilang dari rekap hanya karena
- * definisi form berubah. Data petugas tidak boleh hilang begitu saja.
- *
- * Versi baru tetap membaca definisi terbaru; record lamanya tetap bisa dibuka
- * karena `getKunjunganRumahRecord()` mencari lewat `surveys.id`.
- */
+// Ambil semua status versi (termasuk archived) agar record lama tidak hilang dari rekap setelah form diterbitkan ulang.
 async function semuaVersiKunjunganRumah(): Promise<string[] | null> {
   const rows = await db
     .select({ id: formVersions.id })
@@ -202,7 +160,7 @@ export async function getKunjunganRumahTemplateRows() {
         kode: namaFieldTanpaPrefix(field.name),
         pertanyaan: field.label,
         tipe: field.type,
-        bucket: parseBucket(field.optionSourceKey),
+        bucket: field.bucket ?? null,
         hint: field.description,
         wajib: field.required,
         urutan: field.order,
@@ -237,55 +195,13 @@ export async function getKunjunganRumahTemplateRows() {
   }
 }
 
-/**
- * Buka lagi `<section>::<id>` jadi `<id>`.
- *
- * `form_fields.nama` wajib unik per versi form, tapi template lokal memakai
- * ulang id antar section (`nama` dan `nik` muncul di banyak section). Seeder
- * karena itu menyimpan `<section>::<id>`; di sini prefix-nya dibuang supaya
- * `templateFromRows()` menerima id yang sama seperti template lokal.
- *
- * Field yang tidak punya prefix dikembalikan utuh, supaya baris yang dibuat
- * manual di Form Builder (yang tidak lewat seeder) tetap terbaca.
- */
 function namaFieldTanpaPrefix(nama: string): string {
   const found = nama.indexOf(PEMBATAS_NAMA_FIELD)
   return found === -1 ? nama : nama.slice(found + PEMBATAS_NAMA_FIELD.length)
 }
 
-/** Baca bucket dari prefix `bucket=` pada `form_fields.optionSourceKey`. */
-function parseBucket(key: string | null): string | null {
-  if (!key) return null
-  const found = key.split(';').find((part) => part.trim().startsWith('bucket='))
-  return found ? found.trim().slice('bucket='.length) || null : null
-}
-
-// ---- record kunjungan rumah di atas tabel v2 ----
-// Record lama adalah satu baris jsonb (`kunjungan_rumah_records.payload`) berisi
-// seluruh isian form sekaligus. Schema v2 tidak punya tabel jsonb tunggal, jadi isian
-// itu dipetakan ke `surveys` (header) + `survey_entries` (satu baris jawaban).
-//
-// PEMETAAN SAMPAI SEKARANG: seluruh isian legacy disimpan sebagai SATU entry jsonb di
-// field `record_legacy`. Bentuk jsonb di API sengaja tidak diubah supaya UI yang sudah
-// jalan (src/components/kunjungan-rumah, src/hooks/kunjungan-rumah, routes) tidak perlu disentuh. Kolom
-// `surveys` yang bisa terisi — `wargaNik`, `petugasId`, `tanggal` — tetap diisi dari
-// `info` supaya filter dashboard, sasaran, dan laporan tetap bekerja.
-//
-// Batasnya yang perlu diketahui: rekap per-field ("berapa warga dengan TD tinggi?")
-// belum bisa dijawab, karena itu butuh `survey_entries` satu baris per field, dan
-// memecah payload legacy ke level field adalah pekerjaan tersendiri.
-
-/** Field tempat seluruh payload legacy disimpan. Wajib ada di seed form kunjungan. */
 const FIELD_RECORD_LEGACY = 'record_legacy'
 
-/**
- * Nama field di database untuk field di atas.
- *
- * `form_fields.nama` unik per versi form dan template lokal memakai ulang id
- * antar section, jadi seeder menyimpan `<section>::<id>`. Section `penyimpanan`
- * hanya dibuat oleh seeder; lihat `namaFieldUnik()` di scripts/seed-form-defaults.ts.
- * Kedua sisi harus diubah bersamaan — `pnpm db:check-parity` adalah penjaganya.
- */
 const NAMA_FIELD_RECORD_LEGACY = 'penyimpanan::' + FIELD_RECORD_LEGACY
 
 async function fieldIdRecordLegacy(
@@ -304,7 +220,6 @@ async function fieldIdRecordLegacy(
   )
 }
 
-/** Baca metadata header dari `info` di payload legacy. */
 function headerDariPayload(rec: JsonRecord): {
   wargaNik: string
   petugasId: string
@@ -326,8 +241,6 @@ function headerDariPayload(rec: JsonRecord): {
 }
 
 export async function listKunjunganRumahRecords() {
-  // Semua versi ikut, bukan cuma published terbaru: lihat catatan
-  // `semuaVersiKunjunganRumah()`.
   const versionIds = await semuaVersiKunjunganRumah()
   if (!versionIds) return []
   const fieldIds = (
@@ -434,14 +347,7 @@ function kondisiStatus(status: KunjunganRumahDashboardStatus) {
   return undefined
 }
 
-/**
- * Bagian payload kunjungan yang dibutuhkan rekap prioritas dashboard.
- *
- * Sengaja hanya mengambil potongan jsonb (`info`, `anggota`, `penilaian`) alih-alih
- * seluruh payload: record lama ikut menyimpan foto dan isian form panjang, dan
- * dashboard tidak membutuhkannya. Bentuknya sengaja `unknown` — normalisasi
- * dilakukan di `lib/dashboard/prioritas-kelurahan.ts` yang bisa diuji tanpa DB.
- */
+// Ambil potongan jsonb yang dibutuhkan rekap prioritas saja agar tidak memuat foto dan isian panjang.
 export async function queryKunjunganPrioritas(): Promise<KunjunganPrioritas[]> {
   const fields = await fieldVersiKunjunganRumah()
   if (fields.length === 0) return []
@@ -470,7 +376,6 @@ export async function queryKunjunganPrioritas(): Promise<KunjunganPrioritas[]> {
   }))
 }
 
-/** Rekap grafik dan drawer sama-sama dibatasi ke payload form kunjungan rumah. */
 export async function queryKunjunganRumahMonthlyStats(): Promise<
   MonthlyKunjunganRumahStat[]
 > {
@@ -663,8 +568,7 @@ export async function saveKunjunganRumahRecord(payload: unknown) {
   const barisWarga = await barisWargaKeluargaDariPayload(rec)
 
   await db.transaction(async (tx) => {
-    // `surveys.wargaNik` punya FK ke `data_warga.nik`, jadi data anggota
-    // diperbarui lebih dulu dalam transaksi yang sama.
+    // Simpan data_warga dulu dalam transaksi yang sama untuk memenuhi FK surveys.wargaNik.
     await simpanWargaSasaran(tx, barisWarga)
     await tx.insert(surveys).values({
       id,
@@ -701,8 +605,6 @@ export async function updateKunjunganRumahRecord(id: string, payload: unknown) {
 
   const head = headerDariPayload(clean)
   if (head.wargaNik && head.petugasId) {
-    // Sama seperti saat menyimpan: warga sasaran ditulis dulu kalau belum
-    // terdaftar, supaya `surveys.wargaNik` tidak menggagalkan update.
     if (!head.tanggal) throw new Error('Tanggal kunjungan wajib diisi')
     if (!isValidNik(head.wargaNik)) {
       throw new Error('NIK sasaran utama wajib 16 digit.')
@@ -734,8 +636,7 @@ export async function updateKunjunganRumahRecord(id: string, payload: unknown) {
     return { id, ...clean }
   }
 
-  // Entry lama ditimpa: `survey_entries` punya UNIQUE (surveyId, fieldId) dan tidak
-  // punya kolom untuk patch sebagian, jadi delete-then-insert satu baris.
+  // Delete-then-insert karena survey_entries punya UNIQUE (surveyId, fieldId) tanpa kolom patch.
   await db
     .delete(surveyEntries)
     .where(
@@ -746,6 +647,5 @@ export async function updateKunjunganRumahRecord(id: string, payload: unknown) {
 }
 
 export async function removeKunjunganRumahRecord(id: string) {
-  // `survey_entries` cascade dari `surveys`, jadi cukup hapus header.
   await db.delete(surveys).where(eq(surveys.id, id))
 }

@@ -40,7 +40,6 @@ describe('sasaranDariTglLahir', () => {
   ] as const)(
     'batas usia %s pada acuan menghasilkan %s',
     (tglLahir, ekspektasi) => {
-      // Di bawah 6 tahun sengaja null karena bayi vs balita butuh presisi bulan.
       expect(sasaranDariTglLahir(tglLahir, ACUAN)).toBe(ekspektasi)
     },
   )

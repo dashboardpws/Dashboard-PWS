@@ -22,7 +22,6 @@ export function buildConditionalMap(
   return m
 }
 
-/** Evaluasi visibility metadata sasaran tanpa memakai efek auto-clear engine. */
 export function fieldSasaranAktif(
   fields: KunjunganRumahTemplateField[],
   values: Record<string, string>,

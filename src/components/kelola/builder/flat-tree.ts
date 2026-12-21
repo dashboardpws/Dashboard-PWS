@@ -2,20 +2,8 @@ import type { DraftSection, DraftField, FlatNode } from './types'
 
 export type { FlatNode } from './types'
 
-/**
- * Kunci grup sortable untuk section. Section tidak punya anak, jadi semua
- * section berbagi satu grup dan urutannya datar.
- */
 export const SECTION_GROUP = 'sections'
 
-/**
- * Ubah draft form jadi daftar datar untuk ditampilkan di editor.
- *
- * Section tidak pernah punya anak, jadi hasilnya sederhana: setiap section
- * diikuti field-fieldnya, sesuai urutan input. Tidak ada pohon, tidak ada
- * tingkat kedalaman — urutan array sudah menentukan tampilan.
- */
-/** Field yang section-nya tidak ada. Ditampilkan ikut warning, tidak dibuang. */
 export function getOrphanFieldIds(
   sections: DraftSection[],
   fields: DraftField[],
@@ -38,8 +26,7 @@ export function flattenDatar(
   }
 
   const flat: FlatNode[] = []
-  // Identitas objek dipakai, bukan clientId: draft korup bisa punya field sah dan
-  // orphan dengan clientId sama, dan keduanya tetap harus terlihat.
+  // Pakai identitas objek, bukan clientId, agar field sah dan yatim ber-clientId sama tetap tampil.
   const fieldsInFlat = new Set<DraftField>()
   let index = 0
 
@@ -61,8 +48,6 @@ export function flattenDatar(
     }
   }
 
-  // Field yang section-nya sudah tidak ada: tempel di akhir agar tidak hilang
-  // diam-diam dan admin sempat melihatnya sebelum disimpan.
   const sectionIds = new Set(sections.map((s) => s.clientId))
   for (const f of fields) {
     if (!fieldsInFlat.has(f) && !sectionIds.has(f.sectionClientId)) {

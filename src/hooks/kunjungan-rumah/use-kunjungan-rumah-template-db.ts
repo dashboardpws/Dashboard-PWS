@@ -12,7 +12,6 @@ import type {
   RuleVisibilitas,
 } from '@/lib/form-builder/engine/types'
 
-/** Definisi bawaan, dipakai kalau DB kosong atau gagal dibaca. */
 const FALLBACK = createDefaultKunjunganRumahTemplates()
 
 interface HasilTemplateDb {
@@ -23,7 +22,6 @@ interface HasilTemplateDb {
   pesan: string | null
 }
 
-/** Template form dari DB; jatuh ke `FALLBACK` supaya form tidak blank saat DB bermasalah. */
 export function useKunjunganRumahTemplateDb() {
   const { data, loading, error, reload } = useAsyncData<HasilTemplateDb>(
     async () => {
@@ -45,8 +43,6 @@ export function useKunjunganRumahTemplateDb() {
             'Form kunjungan rumah belum ada di database, memakai definisi bawaan.',
         }
       }
-      // Hasil mapper divalidasi ulang dengan validator yang sama seperti localStorage,
-      // supaya baris DB yang rusak tidak sampai jadi form yang tidak bisa diisi.
       const mapped = templateFromRows(rows)
       if (validateKunjunganRumahTemplates(mapped)) {
         return {
@@ -76,8 +72,6 @@ export function useKunjunganRumahTemplateDb() {
     },
     {
       cancel: false,
-      // Pesan asli ikut ditampilkan: mapper dan server fn sudah menulis alasan yang
-      // bisa ditindaklanjuti (mis. versi definisi tidak cocok).
       mapError: (e) =>
         e instanceof Error
           ? e.message

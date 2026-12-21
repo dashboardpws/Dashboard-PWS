@@ -28,7 +28,6 @@ export function computeFillPercent(args: {
   )
   const reqAnggota = templates.anggota.filter((f) => f.active && f.required)
   const reqMasalah = templates.masalah.filter((f) => f.active && f.required)
-  // Field wajib section generik dihitung tunggal (bukan per baris berulang).
   const reqTambahan = templates.sections
     .filter((s) => s.active && s.kind === 'form_generik')
     .flatMap((s) =>
@@ -39,7 +38,7 @@ export function computeFillPercent(args: {
 
   const hasilWajib = templates.hasilWajib
   let totalReq =
-    reqKeluarga.length + 2 + Number(hasilWajib) + reqTambahan.length // ttd + dokumentasi, hasil bila aktif
+    reqKeluarga.length + 2 + Number(hasilWajib) + reqTambahan.length
   let filledReq = 0
 
   for (const f of reqKeluarga) {
@@ -47,7 +46,6 @@ export function computeFillPercent(args: {
     if (String(v).trim()) filledReq++
   }
 
-  // per anggota: tiap field wajib dihitung untuk tiap anggota
   if (reqAnggota.length > 0) {
     if (anggota.length > 0) {
       totalReq += reqAnggota.length * anggota.length

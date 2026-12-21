@@ -1,13 +1,3 @@
-/**
- * Pengiriman Web Push ke perangkat yang sudah mengizinkannya.
- *
- * Notifikasi di dalam aplikasi hanya muncul saat ada yang membuka dashboard.
- * Cron memakai kanal ini supaya peringatan tetap sampai ke HP kader walau
- * website sedang tidak dibuka. Yang disimpan hanya langganan browser
- * (`push_subscriptions`), bukan status "sudah dibaca": aplikasi ini masih
- * memakai satu profil sesi global, jadi read-state per orang tidak bermakna.
- */
-
 import { eq } from 'drizzle-orm'
 import webpush from 'web-push'
 import { db } from '@/lib/server/db.server'
@@ -19,7 +9,7 @@ export interface PushSubscriptionInput {
   userAgent?: string
 }
 
-/** Isi notifikasi yang tampil di OS. Sengaja kecil; batas payload Web Push 4 KB. */
+/** Batas payload Web Push 4 KB; jaga tetap ringkas. */
 export interface PushPayload {
   title: string
   body: string
@@ -33,13 +23,7 @@ export interface HasilKirimPush {
 
 let vapidSiap: boolean | null = null
 
-/**
- * Setel kunci VAPID sekali per proses.
- *
- * Fungsi ini tidak melempar saat env kosong/salah: cron hanya perlu tahu bahwa
- * push belum bisa dikirim, sedangkan halaman lain tidak boleh ikut error
- * gara-gara fitur opsional ini belum dikonfigurasi.
- */
+// Tidak melempar saat env kosong/salah agar fitur Web Push opsional tidak menjatuhkan halaman lain.
 export function konfigurasiWebPush(): boolean {
   if (vapidSiap !== null) return vapidSiap
   const publicKey = process.env.VAPID_PUBLIC_KEY
@@ -48,16 +32,14 @@ export function konfigurasiWebPush(): boolean {
     vapidSiap = false
     return false
   }
-  // `VAPID_SUBJECT` wajib URL. Env sering diisi alamat email tanpa skema, dan
-  // web-push menolaknya; tambahkan `mailto:` alih-alih membuat cron gagal
-  // hanya karena format env yang kurang satu prefix.
-  const mentah = (process.env.VAPID_SUBJECT ?? '').trim()
-  const subject =
-    mentah === ''
-      ? 'mailto:admin@localhost'
-      : /^(mailto:|https:\/\/)/i.test(mentah)
-        ? mentah
-        : `mailto:${mentah}`
+  const subject = (process.env.VAPID_SUBJECT ?? '').trim()
+  if (!/^(mailto:|https:\/\/)/i.test(subject)) {
+    console.error(
+      'VAPID_SUBJECT wajib diisi URL berawalan mailto: atau https://',
+    )
+    vapidSiap = false
+    return false
+  }
   try {
     webpush.setVapidDetails(subject, publicKey, privateKey)
   } catch (err) {
@@ -99,13 +81,6 @@ async function listPushSubscriptions() {
   return db.select().from(pushSubscriptions)
 }
 
-/**
- * Kirim satu payload ke semua perangkat yang berlangganan.
- *
- * Endpoint yang sudah mati (410 Gone / 404) dihapus di tempat. Kalau tidak,
- * tabel akan menumpuk langganan browser yang sudah di-uninstall dan tiap cron
- * membuang waktu untuk mengirim ke alamat yang tidak ada.
- */
 export async function kirimPushKeSemua(
   payload: PushPayload,
 ): Promise<HasilKirimPush> {
@@ -130,6 +105,7 @@ export async function kirimPushKeSemua(
     } catch (err) {
       gagal++
       const status = (err as { statusCode?: number }).statusCode
+      // Hapus endpoint 404/410 agar cron tidak terus mengirim ke browser yang sudah tidak aktif.
       if (status === 404 || status === 410) {
         await hapusPushSubscription(s.endpoint)
       }

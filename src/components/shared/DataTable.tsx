@@ -69,7 +69,6 @@ export interface DataTableProps<T> {
   canNext?: boolean
   onPrev?: () => void
   onNext?: () => void
-  /** Hapus bingkai luar ketika DataTable duduk langsung di dalam SectionCard. */
   flat?: boolean
   className?: string
 }

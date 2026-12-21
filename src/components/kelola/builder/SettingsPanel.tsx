@@ -26,7 +26,7 @@ import {
   tipeBolehPakaiSumber,
   SUMBER_CARI_WARGA,
 } from '@/lib/service/form-builder/sumber-opsi'
-import type { KunciEditor } from '@/lib/form-builder/kode-bawaan'
+import type { KunciEditor } from '@/lib/form-builder/aturan-form-bawaan'
 import {
   TIPE_KOLOM_GROUP,
   kolomGroupDefault,
@@ -42,12 +42,6 @@ interface Props {
   selectedItem: SelectedItem
   onClose: () => void
   document: { sections: DraftSection[]; fields: DraftField[] } | null
-  /**
-   * Bagian editor yang form ini larang, dari `aturanForm(forms.kode)`.
-   *
-   * Diteruskan sebagai prop supaya panel ini tidak memanggil registry sendiri:
-   * pemanggil sudah menyelesaikannya sekali untuk seluruh editor.
-   */
   kunci: KunciEditor
   updateSection: (clientId: string, patch: Partial<DraftSection>) => void
   deleteSection: (clientId: string) => void
@@ -100,17 +94,16 @@ export function SettingsPanel({
   const ruleFields = fieldsWithSection
     .filter(
       ({ field, sectionName }) =>
-        !kunci.strukturSection ||
+        !kunci.sectionAturanDidukung ||
         (field.tipe !== 'group' &&
-          (sectionName === 'keluargaInfo' || sectionName === 'sanitasi')),
+          sectionName !== undefined &&
+          kunci.sectionAturanDidukung.has(sectionName)),
     )
     .map(({ field }) => ({
       id: field.clientId,
       nama: field.label || field.nama || 'Field tanpa nama',
     }))
-  const catatanDukunganRule = kunci.strukturSection
-    ? 'Form KR saat ini menjalankan rule untuk field tunggal Data Keluarga dan Sanitasi. Field anggota dan sasaran yang berulang belum mendukung rule per baris.'
-    : undefined
+  const catatanDukunganRule = kunci.catatanAturan
   if (!selectedItem) {
     return (
       <div className="h-full min-h-0 w-[320px] shrink-0 overflow-y-auto border-l border-line bg-surface-2 p-3 max-md:w-full max-md:border-l-0">
@@ -142,8 +135,8 @@ export function SettingsPanel({
         setRulesVisibilitas={setRulesVisibilitas}
         disabled={disabled}
         canAddRule={
-          !kunci.strukturSection ||
-          ['keluargaInfo', 'sanitasi'].includes(
+          !kunci.sectionAturanDidukung ||
+          kunci.sectionAturanDidukung.has(
             document?.sections.find((s) => s.clientId === selectedItem.clientId)
               ?.nama ?? '',
           )
@@ -172,8 +165,8 @@ export function SettingsPanel({
       setRulesVisibilitas={setRulesVisibilitas}
       disabled={disabled}
       canAddRule={
-        !kunci.strukturSection ||
-        ['keluargaInfo', 'sanitasi'].includes(
+        !kunci.sectionAturanDidukung ||
+        kunci.sectionAturanDidukung.has(
           fieldsWithSection.find(
             ({ field }) => field.clientId === selectedItem.clientId,
           )?.sectionName ?? '',
@@ -270,7 +263,7 @@ function SectionSettings({
           Aktif (tampil di form)
         </label>
 
-        {kunci.strukturSection ? null : (
+        {kunci.sectionTidakBolehDihapus(section.nama) ? null : (
           <div className="pt-2 border-t border-line">
             <Button
               size="sm"
@@ -385,20 +378,12 @@ function FieldSettings({
       ),
     })
   }
-  /**
-   * Tipe yang boleh dipilih form ini. `null` = semua bebas.
-   *
-   * Field bawaan bisa punya tipe di luar daftar itu — satu-satunya contoh adalah
-   * `record_legacy` yang bertipe `group`. Tipe itu tetap ditampilkan supaya
-   * petugas tidak melihat select kosong, tapi tidak bisa diganti.
-   */
+  // Field bawaan seperti record_legacy (group) bisa bertipe di luar kunci.tipe; tetap ditampilkan agar select tidak kosong.
   const tipeTersedia = kunci.tipe
     ? SEMUA_TIPE_FIELD.filter((t) => kunci.tipe!.has(t))
     : SEMUA_TIPE_FIELD
   const tipeDiKunci = kunci.tipe !== null && !kunci.tipe.has(field.tipe)
   const bolehHapusField = !kunci.namaFieldTidakBolehDihapus(field.nama)
-  // Sumber yang boleh dipasang ke field ini. `text` hanya boleh memakai daftar
-  // saran, jadi daftar opsi lain sengaja tidak ikut ditampilkan.
   const sumberTersedia = useMemo(
     () =>
       kunci.optionSource
@@ -482,8 +467,6 @@ function FieldSettings({
             }}
             disabled={tipeDiKunci}
           >
-            {/* Tipe bawaan yang tidak ada di daftar pilihan tetap ikut
-                dirender supaya select tidak tampak kosong. */}
             {tipeDiKunci ? (
               <option value={field.tipe}>
                 {TIPE_FIELD_LABELS[field.tipe]}

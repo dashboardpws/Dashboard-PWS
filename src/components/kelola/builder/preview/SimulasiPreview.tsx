@@ -1,29 +1,3 @@
-/**
- * Layar SIMULASI pengisian di dalam Form Builder.
- *
- * Berbeda dengan `PratinjauOverlay` yang mode baca, layar ini memakai komponen
- * yang sama persis dengan halaman isi (`DynamicField`) TANPA `readOnly`, jadi
- * field benar-benar bisa diketik. Gunanya untuk admin yang formnya panjang:
- * editor menampilkan daftar field sebagai baris tree yang tersusun rapat, jadi
- * sulit dibaca sebagai satu dokumen. Di sini admin bisa membaca dan mengisi
- * form seperti bentuk yang akan dilihat petugas.
- *
- * YANG TIDAK BOLEH terjadi di layar ini
- * ------------------------------------
- * Isian simulasi TIDAK PERNAH menyentuh database. Nilai hidup di state
- * komponen dan hilang saat layar ditutup. Ini bukan bug: kalau isian simulasi
- * diam-diam ikut tersimpan, admin akan mengira data uji yang mereka ketik sudah
- * jadi data kunjungan sungguhan. Menyimpan draft tetap lewat tombol Build.
- *
- * State tetap milik layar ini, bukan workspace. Yang perlu bertahan hanyalah
- * isian selama form yang sama belum diganti; effect pemuat di bawah sudah
- * menambah baris baru dan membuang isian form lama, jadianswers dari field yang
- * sekarang punya nama lain tidak ikut terbawa.
- *
- * Field dirender tanpa nilai contoh. Contoh yang dikarang justru menutupi
- * masalah yang dicari lewat simulasi — placeholder yang tidak muat, opsi yang
- * tumpang tindih, atau label yang memotong jadi dua baris.
- */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -45,29 +19,16 @@ export interface SimulasiPreviewProps {
   onClose: () => void
 }
 
-/** Peta `clientId` field ke nilai yang diketik admin selama simulasi. */
 type IsianSimulasi = Record<string, unknown>
 
-/** Kunci storage penanda draft yang sedang disimulasikan. */
 const KUNCI_SIMPANAN = 'simulasiIsianByForm'
 
-/**
- * Isian per form, bukan satu peta global.
- *
- * Admin berpindah antara form yang berbeda dan akan membuka simulasi lagi di
- * form yang sama. Satu peta global akan mengembalikan jawaban dari form lain ke
- * field yang kebetulan punya `clientId` sama — cukup untuk bikin salah paham.
- * `storage` dibaca lazy supaya modul ini tetap bisa di-import di server.
- */
 function useIsianPerForm(formVersionId: string | null): {
   isian: IsianSimulasi
   setIsian: (isian: IsianSimulasi) => void
 } {
   const [isian, setIsianState] = useState<IsianSimulasi>({})
 
-  // Muat ulang setiap ganti form. `formVersionId` sengaja jadi satu-satunya
-  // dependensi: efek ini harus memberi isian form yang baru, bukan ikut
-  // bereaksi ke setiap ketikan.
   useEffect(() => {
     if (!formVersionId || typeof window === 'undefined') {
       setIsianState({})
@@ -79,8 +40,6 @@ function useIsianPerForm(formVersionId: string | null): {
       const semua = JSON.parse(mentah) as Record<string, IsianSimulasi>
       setIsianState(semua[formVersionId] ?? {})
     } catch {
-      // sessionStorage bisa diblokir atau isinya rusak. Simulasi tidak layak
-      // gagal total hanya karena isiannya tidak bisa disimpan — isi tetap jalan.
       setIsianState({})
     }
   }, [formVersionId])
@@ -96,10 +55,7 @@ function useIsianPerForm(formVersionId: string | null): {
           : {}
         semua[formVersionId] = berikut
         window.sessionStorage.setItem(KUNCI_SIMPANAN, JSON.stringify(semua))
-      } catch {
-        // Sama seperti di atas: kegagalan menyimpan tidak boleh menghentikan
-        // simulasi, karena nilai masih ada di state.
-      }
+      } catch {}
     },
     [formVersionId],
   )
@@ -107,13 +63,6 @@ function useIsianPerForm(formVersionId: string | null): {
   return { isian, setIsian }
 }
 
-/**
- * Apakah satu field dianggap terisi.
- *
- * Sengaja longgar: tuple satu elemen itu terisi, string kosong bukan. Tepatnya
- * tidak penting karena angka ini hanya untuk indikator progres, bukan penentu
- * validitas — server tetap satu-satunya otoritas saat data benar-benar disimpan.
- */
 function terisi(nilai: unknown): boolean {
   if (nilai === null || nilai === undefined) return false
   if (typeof nilai === 'string') return nilai.trim() !== ''
@@ -143,8 +92,6 @@ export function SimulasiPreview({
   )
 
   const reset = useCallback(() => setIsian({}), [setIsian])
-
-  // Esc dan scroll-lock ditangani OverlayFullscreen (useOverlayClose).
 
   const semuaField = useMemo(
     () => [

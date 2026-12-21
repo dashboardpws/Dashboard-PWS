@@ -25,11 +25,7 @@ function opsiSearch(search: Record<string, unknown>): {
   return { q, status, kel, page }
 }
 
-/**
- * Data Sasaran sekarang berada di dalam halaman Laporan (tab Data Sasaran).
- * Route ini dipertahankan sebagai pengalihan supaya tautan atau bookmark lama
- * tetap mendarat di daftar sasaran dengan filter yang sama.
- */
+// Dipertahankan sebagai pengalihan agar tautan/bookmark lama ke /sasaran tetap bekerja.
 export const Route = createFileRoute('/sasaran/')({
   validateSearch: (search: Record<string, unknown>) => opsiSearch(search),
   beforeLoad: async ({ search }) => {

@@ -1,7 +1,11 @@
 import { Tour } from '@mantine/core'
 import type { TourLabels } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { posisiLangkah, targetLangkah } from '@/lib/onboarding/tour'
+import {
+  posisiLangkah,
+  targetLangkah,
+  TOUR_MOBILE_QUERY,
+} from '@/lib/onboarding/tour'
 import type { LangkahTour, PerangkatTour } from '@/lib/onboarding/tour'
 
 const LABEL_TOUR: Partial<TourLabels> = {
@@ -20,14 +24,6 @@ export interface AppTourProps {
   onTutup: () => void
 }
 
-/**
- * Kulit Mantine Tour untuk onboarding.
- *
- * Daftar langkah per halaman, target, dan penanda localStorage ada di
- * `lib/onboarding/tour.ts` supaya bisa diuji tanpa DOM. Komponen ini hanya
- * memilih target yang cocok dengan perangkat lalu merender langkah halaman
- * yang sedang aktif.
- */
 export function AppTour({
   aktif,
   daftarLangkah,
@@ -35,9 +31,7 @@ export function AppTour({
   onLangkahChange,
   onTutup,
 }: AppTourProps) {
-  // Breakpoint disamakan dengan `md` Tailwind: sidebar tampil >= 768px,
-  // bottom nav hanya di bawahnya.
-  const mobile = useMediaQuery('(max-width: 47.999rem)', false)
+  const mobile = useMediaQuery(TOUR_MOBILE_QUERY, false)
   const perangkat: PerangkatTour = mobile ? 'mobile' : 'desktop'
 
   return (

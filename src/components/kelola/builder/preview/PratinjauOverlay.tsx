@@ -1,19 +1,3 @@
-/**
- * Layar pratinjau draft di dalam Form Builder.
- *
- * Yang dirender adalah DRAFT yang sedang diedit — bukan hasil Build dan bukan
- * versi tayang. Jadi admin bisa lihat bentuk form sebelum menyimpan ke database,
- * dan perubahan terakhir selalu langsung terlihat tanpa perlu Build dulu.
- *
- * Pratinjau ini MODE BACA. Setiap field digambar dengan komponen yang sama
- * dengan halaman isi (`DynamicField`), tapi dengan `readOnly`, jadi tidak ada
- * input yang menerima ketikan dan tidak ada jawaban yang bisa terkirim. Yang
- * tidak ikut ditampilkan: blok meta pencatatan (petugas, tanggal, warga),
- * Stepper, dan FillBar — ketiganya milik alur pengisian, bukan tampilan form.
- *
- * Field bertipe `image` tampil sebagai area foto yang tidak bisa diisi di sini;
- * `file` tetap menampilkan catatan belum didukung.
- */
 import { useMemo } from 'react'
 import { Eye, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -34,7 +18,6 @@ export interface PratinjauOverlayProps {
   onClose: () => void
 }
 
-/** `onChange` sekali, dibuat stabil supaya `memo` di `DynamicField` menahan render. */
 function abaikanPerubahan(): void {}
 
 export function PratinjauOverlay({
@@ -46,8 +29,6 @@ export function PratinjauOverlay({
     () => (document ? draftKeRuntime(document) : null),
     [document],
   )
-
-  // Esc dan scroll-lock ditangani OverlayFullscreen (useOverlayClose).
 
   if (!isOpen) return null
 

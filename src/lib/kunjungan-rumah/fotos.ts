@@ -10,29 +10,11 @@ import {
   ukuranFotoValid,
 } from '@/lib/foto-file'
 
-// Test lama mengimpor helper ini dari sini. Re-export supaya jalur lama tetap
-// bekerja sementara kode asalnya sudah naik ke modul bersama.
-export { compressDataUrl, fileToDataUrl, MAX_TOTAL_BYTES }
-
 export interface PrepareResult {
   added: KunjunganRumahFoto[]
   skipped: number
 }
 
-/**
- * Siapkan foto baru dari FileList: filter tipe/ukuran, kompres,
- * hormati batas jumlah & total byte. Murni async, tanpa state.
- *
- * Satu file yang gagal TIDAK boleh menghentikan file lain. `try/catch` di
- * dalam loop itu wajib: tanpa itu, satu `RangeError` dari file kedua
- * membuat seluruh promise menolak, pemanggil tidak pernah sampai
- * `dispatch(ADD_FOTOS)`, dan foto pertama yang sudah berhasil hilang
- * bersama -- User melihat "tidak ada foto masuk" padahal ada yang sempat
- * diproses. Itu persis gejala yang dilaporkan.
- *
- * Kegagalan jadi `skipped`, bukan exception: pemanggil sudah punya jalur
- * untuk menampilkan berapa berkas yang dilewati beserta alasannya.
- */
 export async function prepareFotos(
   existing: KunjunganRumahFoto[],
   files: File[],

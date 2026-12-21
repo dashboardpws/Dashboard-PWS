@@ -1,17 +1,3 @@
-/**
- * Entry point `pnpm db:seed`.
- *
- * Dua langkah, sengaja dipisah karena aturannya berbeda:
- *   1. `seedReferenceData()` - wilayah kerja, fasilitas kesehatan, pengguna
- *      awal. Isi kalau belum ada, tidak pernah menimpa data yang sudah ada.
- *   2. `seedFormDefaults()` - dua form bawaan. Berhenti kalau `forms.kode`
- *      sudah ada dan formnya punya definisi, supaya edit admin di Form Builder
- *      tidak hilang. Form yang kosong total justru diisi definisi bawaannya;
- *      lihat catatan di `scripts/seed-form-defaults.ts`.
- *
- * Urutannya penting: `users.fasKesId` menunjuk `fasilitas_kesehatan`, jadi
- * langkah 1 harus selesai sebelum ada yang bisa membuat akun.
- */
 import 'dotenv/config'
 import { seedFormDefaults } from './seed-form-defaults'
 import { seedReferenceData } from './seed-reference'
