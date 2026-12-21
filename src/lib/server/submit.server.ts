@@ -1,8 +1,3 @@
-/**
- * Riwayat submit survei untuk tab Riwayat di laporan: isian form, jawaban per submit,
- * dan ringkasan jumlahnya. Sumbernya tabel `surveys` dan `survey_entries`.
- */
-
 import { db } from './db.server'
 import { eq, sql } from 'drizzle-orm'
 import { formVersions, surveyEntries, surveys } from '@/lib/schema/schema'
@@ -12,14 +7,7 @@ import { signedUrls } from '@/lib/server/storage.server'
 import { ringkasAnggota } from '@/lib/laporan/anggota-submit'
 import type { AnggotaRingkas } from '@/lib/laporan/anggota-submit'
 
-/**
- * NIK kepala keluarga dari payload `record_legacy`.
- *
- * `data_warga` hanya menyimpan `nama_kk`, bukan NIK KK. Payload kunjungan
- * menyimpan seluruh anggota keluarga, jadi kepala keluarga dicari di sana:
- * `hubKK` = "Kepala Keluarga" lebih dulu, lalu nama yang sama dengan `namaKK`.
- * Alias `s` (surveys) dan `w` (data_warga) harus sudah ada di query pemanggil.
- */
+// data_warga tidak menyimpan NIK KK; turunkan dari anggota record_legacy (butuh alias s = surveys).
 const joinNikKk = sql`
         LEFT JOIN LATERAL (
             SELECT anggota->>'nik' AS "nik"
@@ -45,52 +33,21 @@ const joinNikKk = sql`
         ) kk ON TRUE
 `
 
-/** Baris isian form yang dipakai dashboard, laporan, dan detail sasaran. */
 export interface BarisIsianForm {
   id: string
   tanggal: string
-  /** NULL kalau form-nya tidak menunjuk warga per-submission (mis. kegiatan). */
   nik: string | null
-  /** Ref publik sasaran (`data_warga.public_id`) untuk URL detail. */
   ref: string | null
-  /** Nama kepala keluarga; fallback ke nama warga bila KK tidak ada. */
   nama: string
-  /** NIK kepala keluarga; fallback ke `nik` warga bila tidak bisa diturunkan. */
   nikKk: string | null
   kelurahan: string
   petugas: string
-  /** Nama form dari `forms`, bukan label hardcoded — ini yang membuat record
-   *  form buatan Form Builder tidak lagi tampil sebagai "kunjungan rumah". */
   formNama: string
   formKode: string | null
   formVersion: number
 }
 
-/**
- * Isian form dari semua form, untuk dashboard dan laporan.
- *
- * JOIN, bukan tiga query lalu dicocokkan di JS. Versi lama membaca SELURUH
- * `data_warga` dan SELURUH `users` tanpa `.limit()`, lalu memfilter/memetakan
- * di memori — jadi saat `data_warga` terisi banyak warga (form Kunjungan Rumah
- * menyimpan warga ke sana), satu halaman laporan menarik seluruh tabel cuma untuk
- * menampilkan 50–500 baris. Index yang dipakai: `surveys_tanggal_idx` untuk
- * `ORDER BY ... DESC LIMIT`, `data_warga_pkey` untuk lookup NIK per baris.
- *
- * `tanggal` dikirim lewat `to_char` supaya tipenya string `YYYY-MM-DD`. Kolomnya
- * bertipe `date`, dan driver postgres mengembalikan objek Date untuk tipe itu,
- * sedangkan pemanggil (`SurveyRow`) dan pembanding rentang tanggal di UI
- * (`laporan.tsx`: `r.tanggal >= dari`) memperlakukan string — tanpa `to_char`,
- * perbandingan string itu diam-diam jadi tidak berlaku.
- *
- * FILTER FORM TIDAK ADA DI SINI, dan itu disengaja. Tabel `surveys` tidak punya
- * kolom penanda form; identitas form hanya `formVersionId`, jadi nama form
- * diambil lewat join `form_versions → forms`. Query lama menyaring
- * `wargaNik IS NOT NULL` lalu UI melabeli hasilnya "Kunjungan Rumah" — itu
- * membuat submit form buatan Form Builder ikut terhitung sebagai kunjungan.
- * Sekarang semua baris ikut, dan setiap baris membawa `formNama` untuk
- * dilabelikan sesuai form asalnya. `nik` karena itu jadi nullable: form yang tidak
- * mewajibkan warga (kegiatan, form generic) tetap tampil, hanya tanpa kolom warga.
- */
+// Format tanggal lewat to_char karena driver postgres mengembalikan Date, sedangkan UI memakai string YYYY-MM-DD.
 export async function querySurveysWithWarga(
   limit = 500,
   nik?: string,
@@ -141,7 +98,6 @@ export async function querySurveysWithWarga(
   return rows as unknown as BarisIsianForm[]
 }
 
-/** Satu baris riwayat submit untuk tab "Riwayat Submit Form". */
 export interface BarisRiwayatSubmit {
   id: string
   tanggal: string
@@ -151,47 +107,27 @@ export interface BarisRiwayatSubmit {
   formVersion: number
   petugas: string
   nik: string | null
-  /** Nama kepala keluarga; fallback ke nama warga bila KK tidak ada. */
   nama: string
-  /** NIK kepala keluarga; fallback ke `nik` warga bila tidak bisa diturunkan. */
   nikKk: string | null
   kelurahan: string
   jumlahJawaban: number
 }
 
-/**
- * Bentuk jsonb yang aman lewat boundary server-fn.
- *
- * `survey_entries.value` bertipe `unknown` di sisi drizzle, dan `unknown` tidak
- * lolos cek serialisasi TanStack Start. Tipe di bawah adalah jsonb yang sebenarnya
- * (tanpa `undefined`/fungsi/siklus), jadi nilai apa pun yang ada di database bisa
- * di-cast ke sini tanpa menebak-nebak.
- */
+// Drizzle mengetik jsonb sebagai unknown, yang ditolak cek serialisasi TanStack Start.
 export type JsonNilai =
   string | number | boolean | null | JsonNilai[] | { [key: string]: JsonNilai }
 
-/** Satu jawaban beserta label field-nya, untuk panel detail riwayat. */
 export interface BarisJawabanSubmit {
   fieldId: string
   nama: string
   label: string
   tipe: string
   urutan: number
-  /** Bentuk jsonb apa adanya; diformat di klien lewat `formatNilaiJawapan`. */
   value: JsonNilai
-  /** Opsi definisi form untuk memetakan value ke label. */
   opsi: Array<{ value: string; label: string | null }>
 }
 
-/**
- * Daftar submit dari semua form, untuk tab "Riwayat Submit Form".
- *
- * Berbeda dengan `querySurveysWithWarga`: tidak ada syarat warga, dan diurutkan
- * `createdAt` (bukan `tanggal`) supaya submit yang tanggal isiannya lama tapi
- * baru dikirim tetap muncul di atas. `formId` opsional untuk menyaring satu
- * form; `q` sengaja tidak dipaksakan ke SQL — pencarian teks diserahkan ke klien
- * karena halamannya sudah mengambil 200 baris.
- */
+// Urutkan berdasarkan createdAt (bukan tanggal) agar submit backdate yang baru dikirim tetap tampil di atas.
 export async function queryRiwayatSubmit(params: {
   limit?: number
   formId?: number | null
@@ -227,13 +163,6 @@ export async function queryRiwayatSubmit(params: {
   return rows as unknown as BarisRiwayatSubmit[]
 }
 
-/**
- * Jawaban satu submit, lengkap dengan label field dan opsi pilihannya.
- *
- * Opsi diambil terpisah dari `form_field_options` karena satu field bisa punya
- * puluhan baris opsi; join langsung ke `survey_entries` akan mengalikan baris
- * jawaban dan membuat jumlah jawaban tidak jujur.
- */
 export async function queryJawabanSubmit(
   surveyId: string,
 ): Promise<BarisJawabanSubmit[]> {
@@ -281,8 +210,6 @@ export async function queryJawabanSubmit(
     ]
   })
 
-  // Foto disimpan sebagai object path. Signed URL dibuat di sini, bukan saat
-  // submit, supaya jawaban lama tetap bisa dibuka tanpa URL yang kedaluwarsa.
   const paths = hasil.flatMap((a) =>
     a.tipe === 'image'
       ? daftarFotoJawaban(a.value).flatMap((f) => (f.path ? [f.path] : []))
@@ -305,12 +232,6 @@ export async function queryJawabanSubmit(
   })
 }
 
-/**
- * Satu baris ringkas untuk satu `surveyId`, dipakai panel detail riwayat.
- *
- * Query terpisah, bukan mencari di hasil `querySurveysWithWarga`: daftar itu
- * dibatasi 500 baris terbaru, jadi submit lama tidak akan ketemu di sana.
- */
 export async function queryRingkasanSubmit(
   surveyId: string,
 ): Promise<BarisIsianForm | null> {
@@ -340,15 +261,6 @@ export async function queryRingkasanSubmit(
   return baris[0] ?? null
 }
 
-/**
- * ART dari payload `record_legacy` satu submit, untuk collapse Pratinjau Data.
- *
- * Dibaca saat baris diklik, bukan saat daftar dimuat: 500 baris × daftar ART
- * tidak perlu dikirim untuk tabel yang belum tentu dibuka. Nama field dicari
- * lewat `form_versions.schema` karena `survey_entries` hanya menyimpan
- * `fieldId`; polanya sama dengan `joinNikKk` di atas. Submit dari form lain
- * tidak punya `record_legacy`, jadi hasilnya array kosong — bukan error.
- */
 export async function queryAnggotaSubmit(
   surveyId: string,
 ): Promise<AnggotaRingkas[]> {
@@ -368,7 +280,6 @@ export async function queryAnggotaSubmit(
   return ringkasAnggota(payload)
 }
 
-/** Form yang punya submission, untuk dropdown filter tab riwayat. */
 export async function queryFormAdaSubmit(): Promise<
   Array<{ formId: number; nama: string; jumlahSubmit: number }>
 > {

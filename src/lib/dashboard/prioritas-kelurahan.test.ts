@@ -84,7 +84,6 @@ describe('hitungPrioritasKelurahan', () => {
       denganPrioritas: 1,
       tanpaPrioritas: 1,
     })
-    // Persen dihitung dari total warga kelurahan (1/3 = 33%), bukan dari yang dikunjungi.
     expect(mayangan.prioritas.find((r) => r.kode === 'TB')).toMatchObject({
       jumlah: 1,
       pct: 33,
@@ -221,7 +220,6 @@ describe('hitungPrioritasKelurahan', () => {
     )
     expect(legacy[0]!.prioritas.find((r) => r.kode === 'TB')?.jumlah).toBe(1)
 
-    // Anggota tunggal ber-NIK beda dari kepala keluarga tidak boleh ditebak ke kepala keluarga.
     const bedaAnggota = hitung(
       [warga(a, 'A'), warga(b, 'B')],
       [

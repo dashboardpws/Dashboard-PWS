@@ -3,9 +3,6 @@ import type { SasaranKey } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-
 import type { KunjunganRumahTemplates } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-templates'
 import type { KunjunganRumahRecord } from '@/lib/kunjungan-rumah/types'
 
-// Rekap murni — tanpa efek samping, bisa diuji unit.
-// Minggu Ke = minggu dalam bulan (1-5) dari info.tglPengumpulan.
-
 export type SasaranGroupKey =
   | 'ibuHamil'
   | 'bersalinNifas'
@@ -78,12 +75,12 @@ export interface RekapResult {
 }
 
 export interface RekapOptions {
-  month?: string // "YYYY-MM"
+  month?: string
   kel?: string | null
   posy?: string | null
   kader?: string | null
   staff?: Staff[]
-  ref?: string // tanggal acuan untuk umur (test)
+  ref?: string
 }
 
 export function emptyRekapAuto(): RekapAuto {
@@ -123,7 +120,6 @@ export function rekapScopeId(
   return parts.join('|')
 }
 
-/** Umur pada tanggal acuan. null bila tanggal lahir tidak valid. */
 export function ageOn(tglLahir: string, ref: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tglLahir)) return null
   const [by, bm, bd] = tglLahir.split('-').map(Number)
@@ -181,7 +177,6 @@ const LANSIA_PELAYANAN_KEYS = [
 
 const TBC_BAHA_KEYS = ['batukTerus', 'demam', 'bbTurun']
 
-/** tanggal pelayanan khas sasaran berdasarkan jenis sasaran */
 function pelayananKeysOf(sasaran: SasaranKey): string[] | null {
   switch (sasaran) {
     case 'ibu-hamil':
@@ -210,7 +205,6 @@ function anyTrue(checks: Record<string, boolean>, keys: string[]): boolean {
   return keys.some((k) => Boolean(checks[k]))
 }
 
-/** Penilaian terhubung TBC: sasaran legacy "tbc" atau prioritas program "TB". */
 function isTbcPenilaian(p: {
   sasaran: SasaranKey
   prioritas: string[]
@@ -226,7 +220,7 @@ export function isDewasaGroup(g: SasaranGroupKey): boolean {
   return g === 'sekolahRemaja' || g === 'produktif' || g === 'lansia'
 }
 
-/** Sasaran dikunjungi → kelompok umur. tbc dikelompokkan lewat umur anggota. */
+/** Sasaran legacy "tbc" tidak punya kolom sendiri sehingga dipetakan ke kelompok umur anggota. */
 export function sasaranGroup(
   p: { sasaran: SasaranKey },
   anggotaByAge?: number | null,
@@ -268,7 +262,6 @@ function anggotaAge(
   return ageOn(a.tglLahir, ref)
 }
 
-/** Nama kader pemilik record: cocokkan tanda tangan dulu, jika kosong pakai wilayah. */
 export function kaderNameOf(
   record: KunjunganRumahRecord,
   staff: Staff[],

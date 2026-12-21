@@ -6,7 +6,6 @@ export interface TabProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   active?: boolean
 }
 
-/* Tab garis bawah Accent Ladder: indikator 2px, area sentuh >= 44px */
 export const Tab = forwardRef<HTMLButtonElement, TabProps>(
   ({ active, type = 'button', className, ...props }, ref) => (
     <button

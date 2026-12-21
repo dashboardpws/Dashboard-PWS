@@ -1,8 +1,6 @@
 import { WARNING_CONFIG } from './warning.config'
 import type { WarningConfig } from './warning.config'
 
-/* ───────────── Domain model ───────────── */
-
 export type WarningSeverity = 'critical' | 'attention' | 'reminder' | 'info'
 export type WarningStatus = 'active' | 'acknowledged' | 'resolved' | 'dismissed'
 export type WarningType =
@@ -42,9 +40,6 @@ export const SEVERITY_ORDER: Record<WarningSeverity, number> = {
   info: 3,
 }
 
-/* ───────────── Input (adapter dari data yang sudah ada) ───────────── */
-
-/** Struktur sama dengan KelurahanStat → `data.kelurahan` bisa langsung dipakai. */
 export interface CoverageRegion {
   name: string
   total: number
@@ -56,7 +51,6 @@ export interface JadwalItem {
   nik: string | null
   nama: string
   kelurahan: string
-  /** YYYY-MM-DD */
   tanggal: string
   status: 'terjadwal' | 'selesai' | 'batal'
 }
@@ -66,13 +60,10 @@ export interface TindakLanjutItem {
   nik: string
   nama: string
   kelurahan: string
-  /** YYYY-MM-DD, tanggal kunjungan yang memunculkan kebutuhan tindak lanjut */
   tanggal: string
   status: 'belum' | 'proses' | 'selesai'
 }
 
-/** Bentuk minimal record Kunjungan Rumah. Mapping dari record asli dilakukan di
- *  pemanggil, jadi form / SASARAN_KEYS / record_legacy tidak disentuh. */
 export interface KunjunganRecordLike {
   id: string
   nik: string | null
@@ -80,7 +71,6 @@ export interface KunjunganRecordLike {
   kelurahan: string
   tanggal: string
   hasil: string | null
-  /** Stempel server untuk memutuskan dua kunjungan pada tanggal yang sama. */
   waktuSimpan?: string
 }
 
@@ -92,14 +82,10 @@ export interface WarningInput {
 
 export interface BuildOptions {
   now?: Date
-  /** Default: periode di config. Memfilter jadwal & tindak lanjut ke rentang ini. */
   period?: { startDate: string; endDate: string }
-  /** Batasi semua perhitungan ke satu wilayah (kelurahan). */
   region?: string
   config?: WarningConfig
 }
-
-/* ───────────── Date helpers (lokal, bukan UTC) ───────────── */
 
 function parseLocalDate(iso: string): Date {
   const [yStr, mStr, dStr] = iso.slice(0, 10).split('-')
@@ -121,8 +107,6 @@ const fmtInt = (n: number) => n.toLocaleString('id-ID')
 const fmtPct = (n: number) =>
   n.toLocaleString('id-ID', { maximumFractionDigits: 1 })
 
-/* ───────────── Periode ───────────── */
-
 export function computePeriod(
   startDate = WARNING_CONFIG.period.startDate,
   endDate = WARNING_CONFIG.period.endDate,
@@ -130,7 +114,6 @@ export function computePeriod(
 ): MonitoringPeriod {
   const s = parseLocalDate(startDate)
   const e = parseLocalDate(endDate)
-  // Akhir periode inklusif: 31 Des masih "active" sampai 23:59:59
   const endExclusive = new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1)
   const today = startOfDay(now)
 
@@ -143,22 +126,12 @@ export function computePeriod(
   return {
     startDate,
     endDate,
-    // hari ini dihitung sebagai hari yang masih tersisa
     daysRemaining: status === 'ended' ? 0 : diffDays(endExclusive, today),
     status,
     progress: total > 0 ? elapsed / total : 0,
   }
 }
 
-/* ───────────── Seleksi jadwal ───────────── */
-
-/**
- * Jadwal kunjungan yang sudah lewat dan belum selesai.
- *
- * Dipakai dua tempat: `buildWarnings()` untuk menghitung warning agregat, dan
- * halaman `/notifikasi` untuk menampilkan record penyebabnya. Satu fungsi supaya
- * angka di judul warning tidak mungkin berbeda dengan jumlah baris daftar.
- */
 export function filterJadwalTerlambat(
   jadwal: JadwalItem[],
   opts: {
@@ -173,7 +146,6 @@ export function filterJadwalTerlambat(
     opts.period?.endDate ?? WARNING_CONFIG.period.endDate,
     now,
   )
-  // Sama seperti builder: sebelum periode mulai tidak ada yang bisa terlambat.
   if (period.status === 'upcoming') return []
 
   const todayISO = toISODate(now)
@@ -190,9 +162,6 @@ export function filterJadwalTerlambat(
   })
 }
 
-/* ───────────── Turunan tindak lanjut dari field yang sudah ada ───────────── */
-
-/** Tanpa waktuSimpan pada dua record lama, urutan input tetap menjadi fallback. */
 export function kunjunganLebihBaru(
   kandidat: Pick<KunjunganRecordLike, 'tanggal' | 'waktuSimpan'>,
   pembanding: Pick<KunjunganRecordLike, 'tanggal' | 'waktuSimpan'>,
@@ -202,11 +171,7 @@ export function kunjunganLebihBaru(
   return (kandidat.waktuSimpan ?? '') > (pembanding.waktuSimpan ?? '')
 }
 
-/**
- * Per NIK, ambil kunjungan TERBARU. Jika hasilnya ada di `openHasil`, tindak lanjut
- * masih terbuka; jika kunjungan terbaru "Selesai", otomatis tertutup (tidak diemit).
- * "proses" belum bisa diturunkan tanpa field baru, jadi selalu "belum".
- */
+// Status selalu `'belum'` karena transisi `'proses'` belum punya field sumber di form.
 export function deriveTindakLanjut(
   records: KunjunganRecordLike[],
   cfg: WarningConfig = WARNING_CONFIG,
@@ -230,10 +195,7 @@ export function deriveTindakLanjut(
     }))
 }
 
-/* ───────────── Builder ───────────── */
-
 export function sortWarnings(list: Warning[]): Warning[] {
-  // Array.prototype.sort stabil → urutan dalam severity yang sama dipertahankan
   return [...list].sort(
     (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
   )
@@ -282,7 +244,6 @@ export function buildWarnings(
   )
   const belum = Math.max(0, total - visited)
 
-  // 1. Sasaran belum dikunjungi
   if (belum > 0) {
     out.push(
       mk({
@@ -298,7 +259,6 @@ export function buildWarnings(
     )
   }
 
-  // 2. Jadwal terlambat: terjadwal, tanggal < hari ini, belum selesai
   const late = filterJadwalTerlambat(input.jadwal ?? [], {
     now,
     period: periodRef,
@@ -319,7 +279,6 @@ export function buildWarnings(
     )
   }
 
-  // 3. Periode mendekati akhir: hanya jika masih ada sasaran yang belum selesai
   if (belum > 0 && period.status === 'active') {
     const m = [...cfg.endOfPeriodMilestones]
       .sort((a, b) => a.days - b.days)
@@ -327,8 +286,7 @@ export function buildWarnings(
     if (m) {
       out.push(
         mk({
-          // id memuat milestone → dismiss/acknowledge milestone 30 hari tidak
-          // membungkam milestone 14 hari berikutnya
+          // `id` memuat milestone agar dismiss milestone 30 hari tidak membungkam milestone 14 hari.
           id: `periode-akhir:${m.days}${suffix}`,
           type: 'periode_mendekati_akhir',
           severity: m.severity,
@@ -342,7 +300,6 @@ export function buildWarnings(
     }
   }
 
-  // 4. Cakupan wilayah rendah: relatif terhadap jumlah sasaran wilayah (persentase)
   const lowCoverage = regions
     .filter((r) => r.total >= cfg.coverage.minSasaran)
     .map((r) => ({
@@ -350,7 +307,7 @@ export function buildWarnings(
       pct: Math.round((Math.min(r.dikunjungi, r.total) / r.total) * 100),
     }))
     .filter((x) => x.pct < cfg.coverage.lowPct)
-    .sort((a, b) => a.pct - b.pct) // terendah dulu
+    .sort((a, b) => a.pct - b.pct)
   for (const { r, pct } of lowCoverage) {
     out.push(
       mk({
@@ -366,7 +323,6 @@ export function buildWarnings(
     )
   }
 
-  // 5. Tindak lanjut belum selesai (+ umur)
   const open = (input.tindakLanjut ?? []).filter(
     (t) =>
       t.status !== 'selesai' && inRegion(t.kelurahan) && inPeriod(t.tanggal),
@@ -414,15 +370,11 @@ export function buildWarnings(
   return sortWarnings(out)
 }
 
-/* ───────────── Status overlay (acknowledged / dismissed / resolved) ───────────── */
-
 export type WarningStateMap = Record<
   string,
   { status: WarningStatus; at: string }
 >
 
-/** Tumpuk status tersimpan ke hasil builder. Persistensinya (DB / localStorage)
- *  belum dibuat; id deterministik memungkinkan ini ditambah tanpa mengubah builder. */
 export function applyWarningStates(
   list: Warning[],
   states: WarningStateMap,
@@ -438,8 +390,6 @@ export function applyWarningStates(
   })
 }
 
-/* ───────────── Seleksi untuk dashboard ───────────── */
-
 export function selectTopWarnings(list: Warning[], limit: number) {
   const all = sortWarnings(list.filter((w) => w.status === 'active'))
   return {
@@ -449,14 +399,6 @@ export function selectTopWarnings(list: Warning[], limit: number) {
   }
 }
 
-/** Tujuan drill-down per warning.
- *
- *  - Cakupan & sasaran → daftar sasaran yang belum dikunjungi.
- *  - Jadwal terlambat → daftar isian penyebab di `/notifikasi`; hash dipakai
- *    supaya halaman langsung menggulir ke section jadwal terlewat.
- *  - Tindak lanjut masih diarahkan ke `/laporan`.
- *
- *  Halaman `/laporan` membaca `section`, `status`, dan `kel` lewat `validateSearch`. */
 export function warningTarget(w: Warning): {
   to: '/laporan' | '/notifikasi'
   search: Record<string, string>

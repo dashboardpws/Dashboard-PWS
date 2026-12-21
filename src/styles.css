@@ -13,15 +13,10 @@ html.theme-anim *::after {
     stroke 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-/* Accent Ladder + Open Plane (Puskesmas Trajeng, Kota Pasuruan):
-   latar mint-batu lembut (#f5f9f7) dengan satu tangga warna hijau-teal puskesmas (#0c6e58),
-   kartu putih datar bertepi tipis 1px tanpa bayangan, dan skala huruf ketat >= 13px
-   agar mudah dibaca kader non-teknis di HP maupun komputer klinik. */
 @theme {
   --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'DM Sans', system-ui, -apple-system, sans-serif;
 
-  /* Skala huruf ketat: tidak ada teks di bawah 13px (0.8125rem) pada tampilan layar */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.4;
   --text-sm: 0.875rem;
@@ -61,7 +56,6 @@ html.theme-anim *::after {
   --color-warn-soft: #fffbeb;
   --color-warn-border: #f2cf7e;
 
-  /* Warna teks dan latar semantik prioritas (kontras >= 4.5:1) */
   --color-chip-prio-odgj-text: #084739;
   --color-chip-prio-odgj-bg: #e2f2ec;
   --color-chip-prio-odgj-border: #a3d7c7;
@@ -78,7 +72,6 @@ html.theme-anim *::after {
   --color-chip-prio-stunt-bg: #faedf5;
   --color-chip-prio-stunt-border: #e6bad6;
 
-  /* Warna status seragam */
   --color-status-done-text: #084739;
   --color-status-done-bg: #e2f2ec;
   --color-status-done-border: #a3d7c7;
@@ -128,7 +121,6 @@ html.theme-anim *::after {
   --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Mode gelap netral (charcoal murni, tanpa navy/slate) */
 :root[data-theme='dark'],
 :root.dark {
   --color-canvas: #0e1110;
@@ -243,7 +235,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Angka sejajar secara vertikal di tabel, NIK, tanggal, dan ringkasan */
 .num,
 table td,
 table th {
@@ -296,7 +287,8 @@ pre code {
     background: #ffffff !important;
     margin: 0 !important;
   }
-  .no-print {
+  .no-print,
+  .mantine-Notifications-root {
     display: none !important;
   }
   .kop-surat {
@@ -314,7 +306,7 @@ pre code {
   .kop-tabel thead {
     display: table-header-group;
   }
-  body.laporan-print-active .app-shell-content {
+  .app-shell-content {
     width: 100% !important;
     max-width: none !important;
     padding: 8mm !important;
@@ -364,7 +356,6 @@ pre code {
   display: none !important;
 }
 
-/* Tour onboarding mengikuti token warna aplikasi termasuk mode gelap. */
 .mantine-Tour-tooltip {
   background-color: var(--color-surface);
   color: var(--color-ink);
@@ -379,7 +370,6 @@ pre code {
   font-size: 14px;
 }
 
-/* Varian tombol Mantine datar, tegas, dan jelas ditekan */
 .mantine-Button-root {
   font-family: var(--font-sans);
   border-radius: 6px;
@@ -458,7 +448,6 @@ pre code {
   }
 }
 
-/* Tombol tur onboarding dibesarkan minimal 44px agar mudah ditekan kader di HP. */
 .mantine-Tour-footer button,
 .mantine-Tour-controls button {
   min-height: 44px;

@@ -1,33 +1,3 @@
-/**
- * Registry kader.
- *
- * Sumber data tunggal untuk siapa saja yang boleh jadi petugas pencatat
- * (dropdown petugas di Form Kunjungan Rumah, dropdown petugas di Form Kegiatan
- * Pemberdayaan, dan daftar kader di Rekap Kunjungan Rumah). Semuanya membaca
- * tabel `users`, bukan tabel `admin_staff` yang sudah dihapus.
- *
- * CATATAN PENTING SOAL AUTENTIKASI
- * --------------------------------
- * Modul ini BUKAN sumber autentikasi, dan tabel `users` BUKAN tabel akun. Login
- * aplikasi memakai satu PIN global dari environment (`isValidPin` membandingkan
- * dengan `process.env.PIN`). Akibatnya:
- *
- *   - Tidak ada kredensial per-kader yang perlu disimpan. Kolom `pinHash` yang
- *     dulu hanya berisi penanda sudah dihapus, karena tidak pernah dibaca.
- *   - Tidak ada penjaga akses berbasis peran. Semua route dilindungi
- *     `requireAuth` (punya sesi valid) dan itu saja; kolom `role` yang dulu
- *     hanya mengklasifikasi jenis petugas juga sudah dihapus dari skema, karena
- *     tidak pernah membatasi halaman mana yang boleh dibuka.
- *   - Tidak ada pemetaan sesi -> `users.id`, jadi `surveys.petugasId` tidak
- *     bisa diisi "otomatis dari siapa yang login".
- *   - Tidak ada scoping data per wilayah. Kolom `kel`/`posy` yang muncul di
- *     tabel /kelola berasal dari join `wilayah_kerja` untuk tampilan saja, dan
- *     tidak pernah membatasi baris data yang bisa dilihat.
- *
- * Petugas selalu dipilih manual di form. Mengganti PIN global dengan login
- * per-akun adalah pekerjaan tersendiri yang belum dikerjakan; lihat catatan di
- * `src/lib/auth/auth.ts`.
- */
 import { eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/server/db.server'
 import { fasilitasKesehatan, users, wilayahKerja } from '@/lib/schema/schema'
@@ -49,12 +19,6 @@ const SELECT_PENGGUNA = {
   kecamatan: sql<string>`${wilayahKerja.kecamatan}`,
 }
 
-/**
- * Semua kader, urut nama. Dipakai form Kader di /kelola.
- *
- * Kader nonaktif ikut dikembalikan supaya bisa diaktifkan lagi tanpa membuat
- * baris baru; filter "aktif" dilakukan di sisi pemanggil.
- */
 export async function listPengguna(): Promise<BarisPengguna[]> {
   return await db
     .select(SELECT_PENGGUNA)
@@ -67,13 +31,6 @@ export async function listPengguna(): Promise<BarisPengguna[]> {
     .orderBy(users.nama)
 }
 
-/**
- * Daftar kader aktif, diproyeksikan ke bentuk `Staff` supaya
- * `computeRekap()` dan `kaderNameOf()` di `src/lib/laporan/rekap-kunjungan-rumah.ts`
- * tidak perlu diubah.
- *
- * @param fasKesId Batasi ke satu fasilitas. null = semua fasilitas.
- */
 export async function listKaderAktif(
   fasKesId?: number | null,
 ): Promise<Staff[]> {
@@ -87,31 +44,16 @@ export async function listKaderAktif(
     .map((u) => keStaff(u))
 }
 
-/**
- * Proyeksi baris `users` ke bentuk `Staff`.
- *
- * `Staff` dipakai ulang karena `computeRekap()` mencocokkan kader lewat
- * `s.posy` dan `s.kel`; bentuk itu persis dengan yang bisa diambil dari
- * `fasilitas_kesehatan` + `wilayah_kerja`, jadi tidak perlu tipe baru.
- */
 export function keStaff(u: BarisPengguna): Staff {
   return {
     nama: u.nama,
     kel: u.kel,
     posy: u.fasKes,
     hp: u.phone ?? '',
-    // Tidak ada kolom username di `users`; login memakai PIN global.
-    // Field ini di UI hanya ditampilkan kalau diisi manual.
-    username: '',
     on: u.aktif,
   }
 }
 
-/**
- * Kader yang boleh jadi petugas pencatat: yang aktif.
- *
- * @param fasKesId Batasi ke satu fasilitas. null = semua fasilitas.
- */
 export async function listPetugasOpsi(
   fasKesId?: number | null,
 ): Promise<OpsiPetugas[]> {
@@ -125,20 +67,6 @@ export async function listPetugasOpsi(
     .map((u) => ({ id: u.id, nama: u.nama, fasKes: u.fasKes }))
 }
 
-/**
- * Pastikan id yang dikirim benar-benar baris kader yang aktif.
- *
- * Dipanggil sebelum menyimpan survey atau kegiatan. `surveys.petugasId` punya FK
- * ke `users`, jadi id ngawur akan ditolak database dengan pesan yang tidak
- * membantu petugas; lebih baik ditolak di sini dengan alasan yang jelas.
- *
- * Mengembalikan `id` dan `nama` sekaligus. `id` dipakai untuk
- * `surveys.petugasId`; `nama` untuk ditampilkan. Keduanya dikembalikan karena
- * pemanggil hampir selalu butuh keduanya.
- *
- * Parameter dibikin nullable karena pemanggilnya lewat dari payload yang belum
- * divalidasi, jadi `null`/`undefined` itu nilai nyata dan bukan kebetulan.
- */
 export async function pastikanPetugasValid(
   petugasId: string | null | undefined,
 ): Promise<{ id: string; nama: string }> {
@@ -171,7 +99,6 @@ function teks(v: unknown, fallback = ''): string {
   return typeof v === 'string' ? v.trim() : fallback
 }
 
-/** True bila nama sudah dipakai kader lain (bukan kader yang sedang diedit). */
 async function namaSudahDipakai(
   nama: string,
   kecualiId?: string,
@@ -184,24 +111,9 @@ async function namaSudahDipakai(
   return baris.length > 0 && baris[0]!.id !== kecualiId
 }
 
-/**
- * Simpan kader baru atau ubah yang lama.
- *
- * `namaLama` = nama sebelum diubah; null berarti baris baru. Pencocokan pakai
- * nama karena form Kader tidak menyimpan id, sama seperti implementasi
- * `admin_staff` sebelumnya.
- *
- * `users.nama` tidak punya constraint unique, jadi nama yang sama dicek manual di
- * sini. Alasannya nama jadi kunci praktis: `listKaderAktif()` memproyeksikan ke
- * `Staff` dan `kaderNameOf()` mencocokkan lewat `s.nama`, jadi dua kader dengan
- * nama sama akan menggabungkan rekap dua kader berbeda.
- *
- * `rec.peran` sengaja diabaikan tanpa error. Kolom `role` sudah dihapus dari
- * skema, jadi payload lama yang masih mengirim `peran` tidak boleh menggagalkan
- * penyimpanan — pemanggil yang mengirimnya diperbaiki, bukan datanya.
- */
+// Cek unik manual karena users.nama belum punya constraint unique di DB dan kaderNameOf() mencocokkan lewat nama.
 export async function simpanPengguna(
-  namaLama: string | null,
+  id: string | null,
   data: unknown,
 ): Promise<BarisPengguna> {
   const rec = asJsonRecord(data)
@@ -227,23 +139,22 @@ export async function simpanPengguna(
     fasKesId,
   }
 
-  const lama = namaLama ? teks(namaLama) : ''
-  if (lama) {
+  const targetId = id ? teks(id) : ''
+  if (targetId) {
     const [existing] = await db
       .select({ id: users.id })
       .from(users)
-      .where(eq(users.nama, lama))
+      .where(eq(users.id, targetId))
       .limit(1)
 
-    if (existing) {
-      if (await namaSudahDipakai(nama, existing.id)) {
-        throw new Error(`Kader dengan nama "${nama}" sudah ada.`)
-      }
-      await db.update(users).set(values).where(eq(users.id, existing.id))
-      const hasil = await ambilSatu(existing.id)
-      if (!hasil) throw new Error('Gagal menyimpan kader.')
-      return hasil
+    if (!existing) throw new Error('Kader tidak ditemukan.')
+    if (await namaSudahDipakai(nama, existing.id)) {
+      throw new Error(`Kader dengan nama "${nama}" sudah ada.`)
     }
+    await db.update(users).set(values).where(eq(users.id, existing.id))
+    const hasil = await ambilSatu(existing.id)
+    if (!hasil) throw new Error('Gagal menyimpan kader.')
+    return hasil
   }
 
   if (await namaSudahDipakai(nama)) {
@@ -259,20 +170,15 @@ export async function simpanPengguna(
   return hasil
 }
 
-/**
- * Nonaktifkan / aktifkan kader.
- *
- * Soft delete: barisnya tetap ada karena `audit_logs.userId` menunjuk ke sana.
- * Menghapus kader akan membuat jejak audit lama berantai jadi NULL.
- */
+// Soft delete agar referensi audit_logs.userId tetap utuh.
 export async function setPenggunaAktif(
-  nama: string,
+  id: string,
   aktif: boolean,
 ): Promise<void> {
   const ada = await db
     .update(users)
     .set({ aktif })
-    .where(eq(users.nama, nama))
+    .where(eq(users.id, id))
     .returning({ id: users.id })
   if (ada.length === 0) throw new Error('Kader tidak ditemukan.')
 }

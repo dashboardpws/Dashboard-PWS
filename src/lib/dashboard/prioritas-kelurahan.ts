@@ -2,39 +2,13 @@ import { pctOf } from '@/lib/utils'
 import type { BarisPrioritas } from '@/lib/prioritas/prioritas'
 import { kunjunganLebihBaru } from './warning'
 
-/*
- * Ringkasan prioritas program per kelurahan untuk drawer dashboard.
- *
- * Sumber satu-satunya adalah `penilaian[].prioritas` di payload kunjungan rumah:
- * kode `TB`, `Bumil Risti`, `Balita Risti`, atau prioritas custom dari menu
- * Prioritas. Tidak ada kolom prioritas di `data_warga`, jadi warga yang belum
- * pernah dikunjungi tidak boleh dianggap "tanpa prioritas" — datanya memang
- * belum ada.
- *
- * Aturan yang dipegang di sini:
- * - Status diambil dari kunjungan TERBARU yang menyebut NIK warga itu. Kalau
- *   kunjungan terbaru tidak menulis prioritas, prioritas lama dianggap gugur.
- * - Persen dihitung dari total warga kelurahan, bukan dari warga yang sudah
- *   dikunjungi, supaya "3% TB" berarti 3% dari seluruh warga kelurahan.
- * - Satu warga boleh punya beberapa prioritas. Karena itu jumlah persen semua
- *   baris bisa lebih dari 100%; itu komposisi, bukan pembagian eksklusif.
- *
- * Fungsi ini murni (tanpa DB) supaya aturan hitung di atas bisa diuji langsung.
- */
-
 export interface WargaKelurahan {
   nik: string
   nama: string
   kelurahan: string
-  /** Ref publik untuk URL `/sasaran/$ref`. */
   ref: string
 }
 
-/**
- * Bentuk minimal satu record kunjungan rumah. Field jsonb sengaja bertipe
- * `unknown`: payload lama dan baru tidak selalu sama bentuknya, jadi
- * normalisasinya dilakukan di sini, bukan di query server.
- */
 export interface KunjunganPrioritas {
   nik?: string | null
   tanggal?: string | null
@@ -47,9 +21,7 @@ export interface KunjunganPrioritas {
 export interface WargaPrioritasRingkas {
   nama: string
   ref: string
-  /** Kelurahan domisili warga (dipakai pada tampilan rekap lintas kelurahan). */
   kelurahan: string
-  /** Tanggal kunjungan terakhir yang menjadi sumber prioritas ini. */
   tanggal: string
 }
 
@@ -60,9 +32,7 @@ export interface BarisPrioritasKelurahan {
   /** True bila kode terdaftar di master `prioritas_program` sehingga statusnya dapat diubah. */
   terdaftar: boolean
   jumlah: number
-  /** Persen dari total warga kelurahan. */
   pct: number
-  /** Contoh warga, dibatasi `batasWarga`. */
   warga: WargaPrioritasRingkas[]
   wargaLainnya: number
 }
@@ -72,9 +42,7 @@ export interface PrioritasKelurahan {
   total: number
   dikunjungi: number
   belumDikunjungi: number
-  /** Sudah dikunjungi dan punya ≥1 prioritas. */
   denganPrioritas: number
-  /** Sudah dikunjungi, tetapi tidak ada prioritas tercatat di kunjungan terbaru. */
   tanpaPrioritas: number
   prioritas: BarisPrioritasKelurahan[]
 }
@@ -111,18 +79,6 @@ function tambahPrioritas(
   map.set(nik, [...new Set([...sekarang, ...kode])])
 }
 
-/**
- * Prioritas per NIK dari satu record kunjungan.
- *
- * `penilaian[].anggotaId` menunjuk `anggota[].id`, bukan NIK. NIK baru bisa
- * dipakai kalau id itu ketemu. Kalau tidak ketemu dan keluarganya hanya punya
- * ≤1 anggota, seluruh penilaian record itu aman diatribusikan ke `info.nik`
- * (kepala keluarga). Selain itu dilewati — menebak lebih berbahaya daripada
- * kehilangan satu baris data.
- *
- * Bentuk lama `penilaianByNik` (map NIK → penilaian) tetap dibaca supaya record
- * generasi sebelumnya tidak hilang dari rekap.
- */
 function prioritasPerNik(k: KunjunganPrioritas): Map<string, string[]> {
   const hasil = new Map<string, string[]>()
   const anggota = larik(k.anggota).flatMap((raw) => {
@@ -143,14 +99,11 @@ function prioritasPerNik(k: KunjunganPrioritas): Map<string, string[]> {
   for (const p of penilaian) {
     const nik = nikById.get(teks(p.anggotaId))
     if (!nik) continue
-    // Tetap dicatat walau kosong: kunjungan terbaru yang menghapus prioritas
-    // harus menimpa prioritas lama, bukan dilewati.
+    // Tetap catat meski kosong agar kunjungan terbaru menimpa prioritas lama.
     tambahPrioritas(hasil, nik, bacaPrioritas(p.prioritas))
   }
 
-  // Fallback hanya kalau tidak ada anggota lain yang bisa tertukar: keluarga
-  // tanpa anggota, atau satu anggota tanpa NIK / NIK-nya sama dengan kepala
-  // keluarga. Kalau anggota tunggal itu NIK lain, atribusi ke `info.nik` salah.
+  // Fallback ke `k.nik` hanya aman bila tidak ada anggota lain ber-NIK berbeda yang bisa tertukar.
   const nikKk = teks(k.nik)
   const satuAnggota = anggota.length === 1 ? (anggota[0] ?? null) : null
   const bolehFallback =
@@ -188,7 +141,6 @@ interface PrioritasTerbaru {
   prioritas: string[]
 }
 
-/** Per NIK, simpan prioritas dari kunjungan terbaru yang menyebut NIK itu. */
 function prioritasTerbaru(
   kunjungan: readonly KunjunganPrioritas[],
 ): Map<string, PrioritasTerbaru> {
@@ -254,7 +206,6 @@ function buatBarisPrioritas({
 
 export interface HitungPrioritasInput {
   warga: readonly WargaKelurahan[]
-  /** NIK yang sudah punya ≥1 isian form; sumbernya sama dengan cakupan kartu. */
   dikunjungi: ReadonlySet<string> | readonly string[]
   kunjungan: readonly KunjunganPrioritas[]
   daftarPrioritas: readonly BarisPrioritas[]
@@ -327,8 +278,7 @@ export function hitungPrioritasKelurahan({
       const prioritas: BarisPrioritasKelurahan[] = []
       for (const item of urutMaster) {
         const daftar = agg.wargaPerKode.get(item.kode) ?? []
-        // Prioritas nonaktif tetap dikirim meski belum ada warganya agar user
-        // sadar ada prioritas yang dinonaktifkan dan bisa menyalakannya langsung.
+        // Prioritas nonaktif tetap dikirim meski belum ada warganya agar user bisa menyalakannya langsung.
         prioritas.push(
           buatBarisPrioritas({
             kode: item.kode,

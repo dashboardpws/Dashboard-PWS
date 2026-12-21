@@ -1,11 +1,6 @@
 import type { KunjunganRumahRecord } from './types'
 
-/**
- * Isian yang dikelola form. Metadata penyimpanan (`id`, `clientId`,
- * `syncedAt`, `waktuSimpan`, `schemaVersion`) sengaja tidak ikut: nilainya
- * selalu berubah tiap simpan, jadi kalau dibandingkan mode edit tidak akan
- * pernah dianggap "tanpa perubahan".
- */
+// Kecualikan metadata penyimpanan yang berubah tiap simpan agar deteksi perubahan mode edit akurat.
 export type PayloadForm = Pick<
   KunjunganRumahRecord,
   | 'info'
@@ -35,11 +30,7 @@ export function payloadDariRecord(record: KunjunganRumahRecord): PayloadForm {
   }
 }
 
-/**
- * Urutan kunci objek tidak stabil setelah bolak-balik JSONB, jadi kunci
- * diurutkan dulu sebelum di-stringify. `undefined` dibuang supaya
- * `{ a: undefined }` dan `{}` dianggap sama, seperti saat lewat JSON.
- */
+// Urutkan kunci karena JSONB tidak menjaga urutan kunci, dan buang undefined agar setara JSON.
 function normalisasi(nilai: unknown): unknown {
   if (Array.isArray(nilai)) return nilai.map(normalisasi)
   if (nilai && typeof nilai === 'object') {

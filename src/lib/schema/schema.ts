@@ -28,32 +28,15 @@ import {
 } from './type-enum'
 import type { FormDefinition } from '@/lib/form-builder/form-schema'
 
-// WAJIB `withTimezone: true` di setiap kolom timestamp. Jangan dikembalikan jadi
-// `timestamp()` polos.
-//
-// Alasannya nyata, bukan teori: driver `postgres` v3 membaca `timestamp without
-// time zone` sebagai waktu LOKAL, sedangkan nilainya ditulis sebagai UTC
-// (`now()` dengan `TimeZone = UTC`). Di Asia/Jakarta hasilnya bergeser 7 jam:
-// `'2026-10-04 07:41:52'::timestamp` terbaca `2026-10-04T00:41:52Z`. Uji nyata
-// lewat driver yang dipakai app, bukan asumsi.
-//
-// Kolom `date` (surveys.tanggal, data_warga.tgl_lahir) TIDAK ikut aturan ini:
-// tanggal kalender memang tidak punya zona waktu.
-//
-// Semua tabel memakai `pgTable.withRLS`, supaya role `anon` dan `authenticated`
-// (jalur PostgREST Supabase) ditolak. Tidak ada policy permissive di mana pun, dan
-// tanpa itu Postgres menolak semua akses baris. Server tidak lewat jalur itu: ia
-// terhubung langsung lewat DATABASE_URL sebagai pemilik tabel, dan pemilik melewati
-// RLS. Tambahkan policy hanya kalau ada klien Supabase yang memang perlu membaca
-// tabel tertentu. Dua tabel impor punya policy RESTRICTIVE di `data-import.ts`;
-// policy itu tidak memberi akses, hanya menambah syarat.
+// WAJIB withTimezone: true pada kolom timestamp: driver postgres v3 membaca
+// timestamp without time zone sebagai waktu lokal (bergeser 7 jam di WIB); kolom date dikecualikan.
+// Semua tabel memakai pgTable.withRLS tanpa policy permissive agar jalur PostgREST
+// anon/authenticated ditolak, sementara server terkoneksi sebagai table owner (melewati RLS).
 
 export const dataWargaTable = pgTable.withRLS(
   'data_warga',
   {
     nik: varchar({ length: 16 }).notNull().primaryKey(),
-    // Ref publik untuk URL detail. NIK tetap primary key internal, tetapi tidak
-    // boleh dipakai sebagai path karena bocor ke history, access log, dan Referer.
     publicId: uuid('public_id').notNull().defaultRandom(),
     nama_art: varchar({ length: 255 }).notNull(),
     nama_kk: varchar({ length: 255 }).notNull(),
@@ -107,7 +90,7 @@ export const fasilitasKesehatan = pgTable.withRLS(
         onDelete: 'cascade',
         onUpdate: 'cascade',
       }),
-    fasKesType: fasKes().notNull(), // Posyandu | Pustu
+    fasKesType: fasKes().notNull(),
     nama: varchar({ length: 20 }).notNull(),
     alamat: text().notNull(),
     rt: varchar({ length: 3 }),
@@ -116,8 +99,6 @@ export const fasilitasKesehatan = pgTable.withRLS(
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    // Menampilkan daftar fasilitas per wilayah kerja, jadi index ini sudah ada di
-    // database dan ikut dicatat di sini agar tidak dianggap index asing.
     index('fasilitas_kesehatan_wilayah_kerja_id_idx').on(t.wilayahKerjaId),
   ],
 )
@@ -132,28 +113,12 @@ export const prioritasProgram = pgTable.withRLS('prioritas_program', {
   updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
 
-/**
- * Daftar kader — bukan tabel akun.
- *
- * Dulunya tabel ini punya kolom `role` (enum 'admin'/'kader') dan `pinHash`.
- * Keduanya dihapus: login memakai satu PIN global dari environment
- * (`isValidPin` di `src/lib/auth/session.server.ts`), jadi tidak ada hash per-akun yang
- * perlu diverifikasi, dan `role` tidak pernah membatasi apa pun — semua sesi
- * valid setara (lihat `src/lib/auth/auth.ts`). Yang tersisa adalah data referensi:
- * siapa saja yang boleh dipilih sebagai petugas pencatat.
- *
- * `pinHash` dihapus, bukan dibiarkan terisi penanda. Kolom itu tidak pernah
- * dibaca, dan kolom yang terlihat seperti kredensial tapi tidak pernah dipakai
- * hanya menimbulkan pertanyaan "ini kredensial atau bukan" bagi siapa pun yang
- * nanti membaca basis data.
- */
+// Daftar kader/petugas pencatat (bukan akun login; auth memakai satu PIN global di session.server.ts).
 export const users = pgTable.withRLS(
   'users',
   {
     id: uuid().primaryKey().defaultRandom(),
-    // RESTRICT, bukan CASCADE: menghapus fasilitas tidak boleh ikut menghapus akun
-    // petugas. Akun petugas adalah audit trail (lihat audit_logs.userId), jadi harus
-    // bertahan walau fasilitasnya dihapus.
+    // RESTRICT agar hapus faskes tidak ikut menghapus referensi petugas yang dipakai audit_logs.
     fasKesId: smallint()
       .notNull()
       .references(() => fasilitasKesehatan.id, {
@@ -166,34 +131,20 @@ export const users = pgTable.withRLS(
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [
-    // Login selalu menyaring lewat fasKesId untuk membatasi petugas ke fasilitas
-    // nya sendiri. Index ini sudah ada di database, cuma belum dicatat di sini.
-    index('users_fas_kes_id_idx').on(t.fasKesId),
-  ],
+  (t) => [index('users_fas_kes_id_idx').on(t.fasKesId)],
 )
 
-// tabel untuk pilihan form, sehingga user bisa membuat atau menghapus form
 export const forms = pgTable.withRLS(
   'forms',
   {
     id: smallint().primaryKey().notNull().generatedAlwaysAsIdentity(),
-    nama: varchar({ length: 100 }).notNull().unique(), // form default saat ini ada Form Kunjungan Rumah | Form Kegiatan Pemberdayaan
-    // Kode stabil untuk seeding idempotent (KEGIATAN_PEMBERDAYAAN,
-    // CHECKLIST_KUNJUNGAN_RUMAH). Dipisah dari `nama` karena `nama` boleh
-    // diubah admin, sedangkan seeder harus menemukan form yang sama lewat
-    // kunci yang tidak ikut berubah. NULL untuk form yang dibuat manual di
-    // editor, jadi form bawaan dan form buatan user tidak tertukar.
+    nama: varchar({ length: 100 }).notNull().unique(),
+    // Kunci stabil form bawaan agar tahan rename `nama`; NULL untuk form buatan manual.
     kode: varchar({ length: 50 }),
-    // Apakah setiap submission form ini wajib menunjuk satu warga di
-    // `surveys.wargaNik`. False untuk Form Kegiatan Pemberdayaan, yang
-    // memang tidak punya warga tetap per-submission (daftar pesertanya
-    // disimpan di dalam field, bukan di header). Aturan lintas tabel ini
-    // tidak bisa ditegakkan CHECK di database, jadi dijaga di backend saat
-    // insert survey.
+    // False untuk form non-warga (mis. kegiatan); dijaga backend karena lintas tabel.
     subjekWargaWajib: boolean().notNull().default(true),
-    deskripsi: text(), // deskripsi form
-    aktif: boolean().notNull().default(true), // tampilkan form atau tidak, agar user bisa menonaktifkan form sementara sebelum hapus total
+    deskripsi: text(),
+    aktif: boolean().notNull().default(true),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
@@ -222,8 +173,6 @@ export const formVersions = pgTable.withRLS(
       sql`((status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying, 'archived'::character varying])::text[]))`,
     ),
     check('form_versions_version_check', sql`(version >= 1)`),
-    // Versi published wajib punya publishedAt, kalau tidak rekap "ber kapan form ini
-    // tayang" jadi tidak bisa dijawab.
     check(
       'form_versions_published_at_check',
       sql`(((status)::text <> 'published'::text) OR ("publishedAt" IS NOT NULL))`,
@@ -231,37 +180,27 @@ export const formVersions = pgTable.withRLS(
   ],
 )
 
-// tabel hasil dan riwayat survey
 export const surveys = pgTable.withRLS(
   'surveys',
   {
     id: uuid().primaryKey().defaultRandom(),
     formVersionId: uuid()
       .notNull()
-      .references(() => formVersions.id), // penanda terhubung dengan form versi ke berapa
-    // NULLABLE, bukan NOT NULL: Form Kegiatan Pemberdayaan tidak punya warga
-    // tetap per-submission, jadi submission kegiatan menyimpan NULL di sini.
-    // Aturan "form ini wajib atau tidak terisi warga" datang dari
-    // `forms.subjekWargaWajib` dan dijaga di backend, karena butuh isi
-    // `form_versions` yang tidak ada di tabel ini.
-    wargaNik: varchar({ length: 16 }).references(() => dataWargaTable.nik), // penanda terhubung dengan data warga apa
+      .references(() => formVersions.id),
+    // Nullable untuk form non-warga; wajib/tidaknya dijaga backend lewat forms.subjekWargaWajib.
+    wargaNik: varchar({ length: 16 }).references(() => dataWargaTable.nik),
     petugasId: uuid()
       .notNull()
-      .references(() => users.id), // penanda terhubung dengan petugas atau surveyor
-    tanggal: date().notNull(), // tanggal pelaksanaan survey
+      .references(() => users.id),
+    tanggal: date().notNull(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    // Empat filter yang dipakai layar utama: "survey bulan ini", "riwayat warga ini",
-    // "survey petugas ini", dan lookup versi saat render. Tanpa index ini tiap filter
-    // scan seluruh tabel — dan tabel ini berisi data kesehatan warga.
     index('surveys_form_version_id_idx').on(t.formVersionId),
     index('surveys_warga_nik_idx').on(t.wargaNik),
     index('surveys_petugas_id_idx').on(t.petugasId),
     index('surveys_tanggal_idx').on(t.tanggal),
-    // Digabung untuk filter "survey petugas X bulan ini" supaya tidak pilih antara
-    // index tanggal atau index petugas.
     index('surveys_petugas_tanggal_idx').on(t.petugasId, t.tanggal),
   ],
 )
@@ -272,43 +211,35 @@ export const surveyEntries = pgTable.withRLS(
     id: uuid().primaryKey().defaultRandom(),
     surveyId: uuid()
       .notNull()
-      .references(() => surveys.id, { onDelete: 'cascade' }), // penanda terhubung dengan survey yang mana
-    // Field ditautkan lewat UUID stabil di form_versions.schema. JSONB tidak
-    // bisa menjadi target FK, jadi server memvalidasi ID terhadap versi survey.
-    fieldId: uuid().notNull(), // ID stabil dari field di `form_versions.schema`.
+      .references(() => surveys.id, { onDelete: 'cascade' }),
+    // Tanpa FK karena target field hidup di JSONB form_versions.schema; divalidasi backend.
+    fieldId: uuid().notNull(),
     value: jsonb(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('survey_entries_survey_id_field_id').on(t.surveyId, t.fieldId),
-    // Recap per field ("berapa warga dengan TD tinggi?") memfilter lewat fieldId.
     index('survey_entries_field_id_idx').on(t.fieldId),
   ],
 )
 
-// Jejak audit untuk data warga. Sengaja dipisah dari log aplikasi: log aplikasi bisa
-// dirotasi, tabel ini tidak, dan isinya dibutuhkan untuk investigasi kebocoran NIK.
 export const auditLogs = pgTable.withRLS(
   'audit_logs',
   {
     id: uuid().primaryKey().defaultRandom(),
-    // SET NULL: petugas dihapuspun jejaknya harus tetap ada, cuma tidak lagi tertaut akun.
     userId: uuid().references(() => users.id, { onDelete: 'set null' }),
     aksi: auditAction().notNull(),
-    entitas: varchar({ length: 40 }).notNull(), // nama tabel, mis. surveys | data_warga
-    entitasId: varchar({ length: 64 }), // id baris yang diubah, kalau ada
-    // NIK DISIMPAN SUDAH DISAMAR (4 depan + 4 belakang). NIK mentah tidak boleh masuk
-    // tabel ini: kolomnya dibaca siapa pun yang punya akses DB, termasuk saat backup.
+    entitas: varchar({ length: 40 }).notNull(),
+    entitasId: varchar({ length: 64 }),
+    // Simpan NIK tersamar (4 depan + 4 belakang); jangan tulis NIK mentah ke tabel audit.
     nikMasked: varchar({ length: 16 }),
-    sebelum: jsonb(), // nilai lama
-    sesudah: jsonb(), // nilai baru
+    sebelum: jsonb(),
+    sesudah: jsonb(),
     ip: varchar({ length: 64 }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    // "Apa saja yang diubah petugas ini?" dan "siapa yang lihat data warga ini?" —
-    // dua pertanyaan yang paling sering ditanya saat investigasi.
     index('audit_logs_user_created_idx').on(t.userId, t.createdAt),
     index('audit_logs_entitas_idx').on(t.entitas, t.entitasId),
     index('audit_logs_created_idx').on(t.createdAt),
@@ -321,19 +252,7 @@ export const validSession = pgTable.withRLS('valid_session', {
   expiresAt: timestamp({ withTimezone: true }).notNull(),
 })
 
-/**
- * Penghitung kegagalan login per alamat IP.
- *
- * Satu-satunya gerbang aplikasi adalah satu PIN global (lihat `isValidPin`),
- * jadi ini yang menjaga PIN itu tidak bisa ditebak. Tanpa tabel ini, rate limit
- * hanya bisa hidup di memory proses — di Vercel tiap instance punya memory
- * sendiri dan restart saat cold start, jadi penghitungnya bisa direset dengan
- * mengirim request ke instance berbeda. Disimpan di DB karena satu-satunya
- * tempat yang benar-benar shared antar-instance.
- *
- * `ip` adalah kunci: tidak ada tabel user karena tidak ada user per-akun.
- * Baris dihapus setelah tidak ada lock (lihat `bersihkanKedaluwarsa`).
- */
+// Rate limit PIN disimpan di DB karena instance serverless Vercel tidak berbagi memori.
 export const pinAttempts = pgTable.withRLS('pin_attempts', {
   ip: varchar({ length: 64 }).primaryKey(),
   gagalBerturut: integer('gagal_berturut').notNull().default(0),
@@ -357,22 +276,13 @@ export const pushSubscriptions = pgTable.withRLS(
   (t) => [unique('push_subscriptions_endpoint_unique').on(t.endpoint)],
 )
 
-/**
- * Penanda pengiriman cron notifikasi.
- *
- * Cron bisa dipanggil ulang: retry Vercel, uji manual, atau dua instance yang
- * tumpang tindih. Tanpa penanda, setiap panggilan mengirim push yang sama lagi.
- * Kuncinya (`YYYY-MM-DD:<sidik peringatan>`, lihat `lib/notifikasi/idempotensi.ts`)
- * membuat pengiriman untuk hari dan daftar peringatan yang sama hanya terjadi
- * sekali.
- *
- * Baris dipakai sebagai klaim sebelum kirim: `INSERT ... ON CONFLICT DO NOTHING`
- * yang berhasil berarti proses ini pemilik pengiriman. Kalau push gagal total,
- * baris dihapus supaya panggilan berikutnya boleh mencoba lagi.
- */
-export const cronNotifikasiTerkirim = pgTable('cron_notifikasi_terkirim', {
-  kunci: varchar({ length: 80 }).primaryKey(),
-  hari: date().notNull(),
-  terkirim: integer().notNull().default(0),
-  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-})
+// Klaim idempotensi cron (ON CONFLICT DO NOTHING; kunci dari idempotensi-cron.ts) agar retry/overlap tidak menggandakan push.
+export const cronNotifikasiTerkirim = pgTable.withRLS(
+  'cron_notifikasi_terkirim',
+  {
+    kunci: varchar({ length: 80 }).primaryKey(),
+    hari: date().notNull(),
+    terkirim: integer().notNull().default(0),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+)

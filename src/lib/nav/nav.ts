@@ -16,7 +16,6 @@ import type { SvgIconProps } from '@mui/material/SvgIcon'
 
 export interface NavItem {
   label: string
-  /** Label ringkas untuk nav bawah yang sempit. Falls back ke `label` kalau kosong. */
   shortLabel?: string
   to?: string
   Icon: React.ComponentType<SvgIconProps>
@@ -66,16 +65,11 @@ export const NAV_ITEMS: NavItem[] = [
   },
 ] as const
 
-/**
- * Semua pengguna melihat menu yang sama.
- */
 export function navItemsForUser(): NavItem[] {
   return NAV_ITEMS
 }
 
 export function bottomNavItemsForUser(): NavItem[] {
-  // Notifikasi sudah punya lonceng di header atas HP, jadi slot nav bawah
-  // dipakai untuk kedua form utama kader (Kunjungan Rumah & Kegiatan).
   return navItemsForUser()
     .filter((item) => item.to !== '/notifikasi' && item.label !== 'Kelola')
     .slice(0, 5)

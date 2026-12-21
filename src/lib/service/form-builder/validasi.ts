@@ -1,16 +1,3 @@
-/**
- * Validasi murni untuk Form Builder.
- *
- * Semua fungsi di file ini TIDAK menyentuh database, jadi bisa diuji tanpa DB.
- * Bagian yang butuh query database ada di `*.server.ts` dan memanggil fungsi ini
- * setelah data diambil.
- *
- * Kenapa validasi versi tidak dijamin database: composite FK untuk
- * `survey_entries.fieldId` butuh trigger supaya pesannya bisa dibaca petugas, dan
- * trigger itu sulit dirawat. Aturan "satu form satu versi published" juga dijaga
- * di `terbitkanVersiForm()`, di dalam transaksi publish.
- */
-
 import { isValidNik } from '@/lib/utils'
 import { MAX_FOTO, PATH_FOTO_FORM } from '@/lib/constants'
 import { cariSumber, SUMBER_CARI_WARGA, SUMBER_SUGGEST } from './sumber-opsi'
@@ -66,14 +53,7 @@ export type TipeField =
   | 'file'
   | 'group'
 
-/**
- * Tipe field yang boleh dipilih di editor, urut sesuai tampilannya di UI.
- *
- * Disalin dari enum `form_field_type` di database, bukan dibaca dari sana:
- * enum itu datang dari drizzle pg-core, dan mengimpornya ke komponen editor
- * menarik drizzle ke bundle klien. Konsekuensinya menambah tipe di database
- * berarti daftar ini harus ikut ditambah — sama seperti enum `audit_action`.
- */
+// Disalin dari enum form_field_type agar pg-core tidak masuk bundle klien; jaga tetap sinkron.
 export const SEMUA_TIPE_FIELD: readonly TipeField[] = [
   'text',
   'textarea',
@@ -88,25 +68,15 @@ export const SEMUA_TIPE_FIELD: readonly TipeField[] = [
   'group',
 ]
 
-/** Tipe yang jawabannya dipilih dari daftar, jadi butuh opsi. */
 export const TIPE_BUTUH_OPSI: readonly TipeField[] = [
   'select',
   'radio',
   'checkbox',
 ]
 
-/**
- * Batas atas jumlah baris untuk satu field `group`.
- *
- * Nilai ini hanya divalidasi di backend, bukan lewat CHECK di database, karena
- * array-nya disimpan di `survey_entries.value` (jsonb) yang tidak bisa punya
- * constraint per-isi. Dipasang supaya satu field yang tidak sengaja dikirim
- * dengan array sangat besar tidak bisa membebani tabel: array 100rb baris akan
- * lolos validasi bentuk lalu menggagalkan seluruh transaksi saat di-insert.
- */
+// Batas baris JSONB survey_entries.value tidak bisa lewat CHECK DB; dijaga di backend.
 export const MAX_BARIS_GROUP = 500
 
-/** Nilai yang boleh muncul di dalam satu sel group. */
 type NilaiGroup = string | number | boolean | null
 
 function selGroupValid(nilai: unknown): nilai is NilaiGroup {
@@ -118,17 +88,6 @@ function selGroupValid(nilai: unknown): nilai is NilaiGroup {
   )
 }
 
-/**
- * Field `group` menyimpan baris berulang (anggota keluarga, daftar peserta,
- * daftar masalah) sebagai array of object di dalam satu baris `survey_entries`.
- * Kolom `value` jsonb sudah bisa menampungnya, jadi tidak ada tabel anak.
- *
- * Yang dicek: harus array, tiap baris harus object biasa (bukan array atau
- * object bersarang), nilai di dalam sel harus primitif, dan jumlah baris tidak
- * melebihi batas. Bentuk object flattened (`{kolom1, kolom2, ...}`) yang
- * dipakai komponen editor; struktur kolom anak tidak disimpan di database,
- * jadi `jumlahKolom` tidak ikut divalidasi di sini.
- */
 export function validasiNilaiGroup(params: {
   value: unknown
   maxBaris?: number
@@ -205,24 +164,9 @@ export interface OpsiField {
   aktif?: boolean
 }
 
-/**
- * Field select/radio/checkbox tanpa opsi tidak bisa diisi, jadi petugas akan
- * melihat pertanyaan yang mustahil dijawab. Divalidasi saat simpan, bukan saat render.
- *
- * Pengecualian: field yang optsinya datang dari sumber dinamis (mis. daftar
- * petugas dari tabel `users`) memang tidak punya baris di `form_field_options`.
- * Untuk field itu aturan "wajib punya opsi" tidak berlaku, karena opsinya dibaca
- * dari database saat render dan saat penyimpanan. Yang tetap diperiksa adalah
- * value-nya: apakah nilai yang dikirim benar-benar salah satu opsi yang berlaku
- * saat itu (lihat `validasiNilaiOpsiTerpilih`).
- */
 export function validasiOpsiField(params: {
   tipe: TipeField
   opsi: Pick<OpsiField, 'value' | 'aktif'>[]
-  /**
-   * `optionSourceType` dari `form_fields`. Kalau terisi, opsi dianggap berasal
-   * dari sumber dinamis dan kewajiban punya opsi statis dilewati.
-   */
   sumberOpsiDinamis?: string | null
 }): HasilValidasi {
   const { tipe, opsi, sumberOpsiDinamis } = params
@@ -247,10 +191,6 @@ export function validasiOpsiField(params: {
   return lolos
 }
 
-/**
- * Bentuk field yang diperiksa `validasiFieldPenuh`. Hanya bagian yang perlu
- * validity; bagian lain (urutan, wajib, section) tidak punya aturan bentuk.
- */
 export interface FieldDefinisi {
   nama: string
   label?: string | null
@@ -260,35 +200,11 @@ export interface FieldDefinisi {
   jumlahKolom?: number | null
   groupColumns?: readonly GroupColumnDefinition[]
   opsi?: readonly Pick<OpsiField, 'value' | 'aktif'>[]
-  /** true = field dihapus, jadi tidak diperiksa. */
   hapus?: boolean
-  /**
-   * true = field bawaan form sistem, jadi bentuknya mengikuti aturan form asalnya
-   * dan bukan aturan editor.
-   *
-   * Field bawaan form kunjungan rumah tidak cocok dengan beberapa aturan umum:
-   * namanya mengandung huruf besar (`tglPengumpulan`, `namaKK`), checkbox-nya
-   * tidak punya baris opsi karena pilihannya diturunkan dari id field, dan field
-   * penyimpan datanya bertipe `group` tanpa jumlah kolom. Semuanya itu sudah
-   * tersimpan dan tidak bisa diubah admin, sehingga memaksakan aturan editor
-   * hanya membuat draft form itu tidak bisa disimpan sama sekali.
-   *
-   * Yang tetap dijaga untuk field bawaan: teks pertanyaan harus ada dan nama
-   * harus unik di sectionnya. Field yang baru ditambahkan admin bukan field
-   * bawaan dan tetap diperiksa penuh.
-   */
+  /** Field bawaan (nama camelCase KR, checkbox tanpa opsi, group tanpa kolom) hanya dicek label dan keunikan nama. */
   fieldBawaan?: boolean
 }
 
-/**
- * Sumber pilihan jawaban dari data yang sudah ada.
- *
- * Field boleh menunjuk sumber (mis. daftar agama) lewat
- * `optionSourceType` + `optionSourceKey`, atau menyimpan pilihannya sendiri di
- * `opsi` — bukan keduanya. `sumberOpsiDinamis` dan `opsi` yang keduanya terisi
- * berarti konfigurasi ambigu: saat render salah satunya yang dipakai, jadi yang
- * kelihatan benar sementara yang tersimpan berbeda.
- */
 export function validasiSumberOpsi(params: {
   tipe: TipeField
   opsi: readonly Pick<OpsiField, 'value'>[]
@@ -298,19 +214,6 @@ export function validasiSumberOpsi(params: {
   const { tipe, opsi, optionSourceType } = params
   if (!optionSourceType) return lolos
 
-  // Prefix `bucket=` dipakai Form Kunjungan Rumah untuk menyimpan tata letak
-  // panel (lihat parseBucket di src/lib/server/kunjungan-rumah.server.ts). Kolomnya sama dengan
-  // option_source_key, jadi builder tidak boleh pernah mengirim nilai itu.
-  if (
-    optionSourceType.startsWith('bucket=') ||
-    (params.optionSourceKey ?? '').startsWith('bucket=')
-  ) {
-    return gagal(
-      'SUMBER_OPSI_TIDAK_DIKENAL',
-      'Sumber pilihan "bucket" milik Form Kunjungan Rumah, bukan pilihan jawaban form.',
-    )
-  }
-
   const source = cariSumber(optionSourceType, params.optionSourceKey ?? null)
   if (!source) {
     return gagal(
@@ -319,8 +222,7 @@ export function validasiSumberOpsi(params: {
     )
   }
 
-  // `suggest` untuk field teks: daftar sarannya justru hidup di `opsi`, jadi
-  // opsi terisi itu wajib dan bukan konflik.
+  // suggest menyimpan daftar sarannya di opsi, sehingga opsi terisi bukan konflik.
   if (optionSourceType === SUMBER_SUGGEST) {
     if (!source.tipeField?.includes(tipe)) {
       return gagal(
@@ -331,10 +233,6 @@ export function validasiSumberOpsi(params: {
     return lolos
   }
 
-  // `cari_warga` juga khusus field teks: hasilnya dropdown yang diisi sambil
-  // mengetik, bukan daftar jawaban. Opsi statis yang terisi di sini akan
-  // ditolak dengan pesan "pilihan jawaban manual harus dikosongkan" di bawah,
-  // sama seperti sumber lain — jadi baris `opsi` tidak perlu diperiksa ulang.
   if (optionSourceType === SUMBER_CARI_WARGA) {
     if (!source.tipeField?.includes(tipe)) {
       return gagal(
@@ -368,17 +266,9 @@ export function validasiSumberOpsi(params: {
   return lolos
 }
 
-/** `form_fields.nama` varchar(100), dipanggil kode saat menyimpan jawaban. */
 const POLA_NAMA_FIELD = /^[a-z0-9_]{1,100}$/
-
-/** Panjang `form_fields.label` (varchar 255). */
 const PANJANG_LABEL_FIELD = 255
 
-/**
- * Teks pertanyaan field. Dipisah dari `validasiNamaField` supaya field yang
- * namanya tidak perlu diperiksa ulang (lihat `bolehLanggarPola`) tetap
- * wajib punya teks yang bisa dibaca petugas.
- */
 function validasiLabelField(label: string | null | undefined): HasilValidasi {
   const labelBersih = (label ?? '').trim()
   if (labelBersih === '') {
@@ -393,11 +283,6 @@ function validasiLabelField(label: string | null | undefined): HasilValidasi {
   return lolos
 }
 
-/**
- * Nama field = identifier teknis yang dipanggil kode, jadi bentuknya dikunci:
- * huruf kecil, angka, garis bawah. Tanpa ini nama seperti "Nama Lengkap" atau
- * "nama field" akan tersimpan lalu gagal saat kode menyimpan jawaban.
- */
 export function validasiNamaField(params: {
   nama: string
   label?: string | null
@@ -413,23 +298,6 @@ export function validasiNamaField(params: {
   return validasiLabelField(params.label)
 }
 
-/**
- * Periksa seluruh daftar field satu section sekaligus, sebelum ada query.
- *
- * Dua hal yang tidak bisa dijamin database dan dipegang di sini: nama unik di
- * dalam satu section (petugas bisa saja mengirim dua field dengan nama sama
- * sekaligus), dan `jumlahKolom` yang hanya sah untuk tipe `group` — kolomnya
- * INTEGER nullable, jadi database menerima `jumlahKolom` di field teks tanpa
- * protes.
- *
- * Field bertipe `hapus` dilewati: field itu memang tidak akan disimpan.
- *
- * `normalisasiNama` untuk form yang menyimpan nama field ber-namespace. Database
- * menyimpan `<section>::<id>` untuk form kunjungan rumah, dan `::` tidak lolos
- * pola nama di atas. Daripada melonggarkan pola itu untuk semua form, nama yang
- * divalidasi bisa diganti bentuknya lebih dulu — bentuk yang tersimpan di
- * database ditentukan pemanggil.
- */
 export function validasiFieldPenuh(params: {
   fields: readonly FieldDefinisi[]
   normalisasiNama?: (nama: string) => string
@@ -440,13 +308,10 @@ export function validasiFieldPenuh(params: {
     if (field.hapus === true) continue
 
     const posisi = `Field ke-${i + 1}`
-    // Bentuk yang divalidasi boleh berbeda dari yang akan disimpan.
     const namaDicek = params.normalisasiNama
       ? params.normalisasiNama(field.nama)
       : field.nama
     if (field.fieldBawaan) {
-      // Field bawaan: cukup teks pertanyaan dan nama unik. Bentuk lainnya
-      // mengikuti aturan form asal, bukan aturan editor.
       const label = validasiLabelField(field.label)
       if (!label.ok) {
         return gagal(label.kode, `${posisi}: ${label.pesan}`)
@@ -553,19 +418,8 @@ export function validasiFieldPenuh(params: {
   return lolos
 }
 
-/**
- * Pastikan nilai yang dikirim benar-benar salah satu opsi yang berlaku.
- *
- * Dipakai untuk select/radio/checkbox, termasuk yang sumbernya dinamis. Tanpa
- * cek ini, petugas bisa mengirim nilai apa saja lewat request yang dimanipulasi
- * dan nilai itu akan tersimpan di `survey_entries.value`.
- *
- * Opsi dinamis harus sudah di-resolve di server sebelum memanggil ini; fungsi ini
- * tidak menyentuh database supaya tetap murni dan bisa diuji.
- */
 export function validasiNilaiOpsiTerpilih(params: {
   tipe: TipeField
-  /** Nilai dari payload, boleh string atau array string (checkbox). */
   nilai: unknown
   opsi: Pick<OpsiField, 'value' | 'aktif'>[]
 }): HasilValidasi {
@@ -580,7 +434,6 @@ export function validasiNilaiOpsiTerpilih(params: {
   )
 
   const kirim = Array.isArray(nilai) ? nilai : [nilai]
-  // Checkbox yang tidak dicentang mengirim array kosong; itu sah, bukan error.
   if (kirim.length === 0) return lolos
 
   for (const v of kirim) {
@@ -594,7 +447,6 @@ export function validasiNilaiOpsiTerpilih(params: {
   return lolos
 }
 
-/** Versi yang sudah published atau archived tidak boleh diedit strukturnya. */
 export function validasiEdisiVersi(status: string | null): HasilValidasi {
   if (status === null) {
     return gagal('VERSI_TIDAK_ADA', 'Form versi tidak ditemukan.')
@@ -617,7 +469,6 @@ export function validasiEdisiVersi(status: string | null): HasilValidasi {
   return lolos
 }
 
-/** Hanya draft yang boleh diterbitkan, dan tidak boleh dua kali. */
 export function validasiTerbitkanVersi(status: string | null): HasilValidasi {
   if (status === null) {
     return gagal('VERSI_TIDAK_ADA', 'Form versi tidak ditemukan.')
@@ -652,18 +503,8 @@ function tanggalNyata(nilai: string): boolean {
   )
 }
 
-/**
- * Bentuk jawaban dicek per tipe supaya data sampah tidak masuk. Kolom `value`
- * bertipe jsonb, jadi tanpa ini database menerima apa saja dan rekap rusak diam-diam.
- *
- * Field `image` menerima array `{ name, path }` dari Storage privat. Field
- * `file` masih belum didukung, jadi nilainya tidak divalidasi di sini dan
- * ditolak saat menyimpan.
- *
- * `opsi` undefined berarti pemanggil tidak memuat daftar opsi, dan pengecekan
- * keanggotaan opsi dilewati. `opsi` yang ada tapi kosong atau seluruhnya nonaktif
- * tetap ditegakkan: field tanpa opsi aktif tidak boleh menerima jawaban apa pun.
- */
+// opsi: undefined melewati cek keanggotaan; opsi: [] tetap menolak semua jawaban.
+// Tipe 'file' belum didukung dan ditolak di lapisan simpan.
 export function validasiNilaiField(params: {
   tipe: TipeField
   value: unknown
@@ -793,10 +634,6 @@ export function validasiNilaiField(params: {
   }
 }
 
-/**
- * NIK 16 digit. Tidak ikut divalidasi ulang di DB karena NIK adalah primary key
- * varchar(16) — cek ini cuma menangkap salah ketik di form_isian.
- */
 export function validasiNik(nik: string): HasilValidasi {
   if (!isValidNik(nik)) {
     return gagal('NIK_TIDAK_VALID', 'NIK harus 16 digit angka.')
@@ -804,30 +641,12 @@ export function validasiNik(nik: string): HasilValidasi {
   return lolos
 }
 
-/**
- * Ringkasan isi satu versi draft atau arsip, dihitung sebelum dihapus.
- *
- * Dipakai dialog konfirmasi supaya admin melihat berapa banyak yang hilang,
- * bukan sekadar menekan tombol dengan angka yang tidak jelas.
- */
 export interface RingkasanHapusDraft {
-  /** Baris `surveys` yang menunjuk versi ini. */
   jumlahSubmit: number
-  /** Baris `form_fields` milik versi ini. */
   jumlahField: number
-  /** Baris `form_sections` milik versi ini. */
   jumlahSection: number
 }
 
-/**
- * Aturan menghapus satu versi draft atau arsip.
- *
- * Aturan penghapusan:
- * Versi `published` tidak boleh dihapus karena masih menjadi struktur aktif.
- * Draft dan arsip boleh dihapus dari form apa pun selama belum punya isian,
- * serta bukan versi terakhir form. Isian yang sudah tersimpan tetap terikat ke
- * versi asal agar riwayatnya tidak hilang.
- */
 export function validasiHapusDraftVersi(params: {
   status: string | null
   jumlahVersi: number
@@ -862,42 +681,14 @@ export function validasiHapusDraftVersi(params: {
   return lolos
 }
 
-/**
- * Ringkasan isi satu form, dihitung sebelum dihapus.
- *
- * Dipakai untuk dua hal: menentukan apakah form boleh dihapus tanpa
- * konfirmasi tambahan, dan memberi tahu admin persis berapa banyak data yang
- * akan hilang. Tanpa ini, `forms.nama` unique masih_memberi tahu bahwa ada
- * sesuatu yang tidak beres; angka di sini yang membuatnya bisa dibaca manusia.
- */
 export interface RingkasanHapusForm {
   jumlahVersi: number
-  /** Baris `surveys` milik seluruh versi form ini. */
   jumlahSubmit: number
-  /** Baris `survey_entries` dari submit-submit itu. */
   jumlahJawaban: number
-  /** NIK berbeda yang ikut tercatat pada submit-submit itu. */
   jumlahWarga: number
-  /** Tanggal isian terakhir, `YYYY-MM-DD`; null kalau belum pernah diisi. */
   tanggalTerakhir: string | null
 }
 
-/**
- * Aturan menghapus satu form.
- *
- * Tiga lapis, dari yang halus:
- *   1. Form bawaan sistem (`forms.kode` terisi) tidak pernah bisa dihapus.
- *   2. Form yang sudah punya isian tidak bisa dihapus dengan cara biasa —
- *     foreign key `surveys.formVersionId` tidak meng-cascade, jadi penghapusan
- *     akan ditolak Postgres dengan pesan yang tidak berguna. Petugas diminta
- *     memakai `hapusPermanent`, yang berarti isian ikut hilang.
- *   3. Penghapusan permanen harus dikonfirmasi dengan mengetik nama form persis,
- *      supaya tidak ada yang terhapus karena salah klik.
- *
- * Perbandingan nama sengaja memakai `trim()` tapi TIDAK case-insensitive: nama
- * form apa adanya harus diketik ulang, supaya konfirmasi terasa benar-benar
- * disengaja.
- */
 export function validasiHapusForm(params: {
   nama: string
   kode: string | null | undefined
@@ -919,9 +710,7 @@ export function validasiHapusForm(params: {
     )
   }
 
-  // Konfirmasi nama hanya diminta kalau benar-benar ada isian yang hilang.
-  // Pemanggil boleh selalu mengirim `hapusPermanent: true`, jadi tanpa syarat
-  // jumlahSubmit form kosong akan ikut tertolak.
+  // Syarat jumlahSubmit > 0 agar form kosong tidak tertolak saat pemanggil mengirim hapusPermanent: true.
   if (
     hapusPermanent &&
     ringkasan.jumlahSubmit > 0 &&

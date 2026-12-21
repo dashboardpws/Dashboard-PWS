@@ -10,7 +10,6 @@ import type {
 
 export const KUNJUNGAN_RUMAH_SCHEMA_VERSION = 17 as const
 
-// Record DB — satu baris di `kunjungan_records.payload` (jsonb).
 export interface KunjunganRumahRecord {
   id: string
   schemaVersion: typeof KUNJUNGAN_RUMAH_SCHEMA_VERSION
@@ -26,7 +25,6 @@ export interface KunjunganRumahRecord {
   jadwal: string
   ttd: string
   fotos: KunjunganRumahFoto[]
-  /** Isian section generik, kunci `${section}::${fieldId}`. */
   tambahan?: Record<string, string>
 }
 
@@ -61,7 +59,6 @@ function makeInfo(raw: unknown): KeluargaInfo {
     posyandu: '',
     namaKK: '',
     nik: '',
-    // [perbaikan] record lama tanpa petugas → "" — expect: diminta pilih petugas saat diedit ulang.
     petugasId: '',
     petugasNama: '',
   }
@@ -73,13 +70,7 @@ function makeInfo(raw: unknown): KeluargaInfo {
   return base
 }
 
-/**
- * Isian section generik: hanya string yang disimpan.
- *
- * Nilai checkbox tetap string `"true"`/`"false"` (bentuk yang dipakai
- * `FieldCell`). Record lama tanpa bagian ini mendapat objek kosong, jadi
- * membuka record lama tidak pernah menghapus isian baru yang sudah ada.
- */
+// Nilai checkbox section generik disimpan sebagai string "true"/"false" sesuai FieldCell.
 function makeTambahan(raw: unknown): Record<string, string> {
   const out: Record<string, string> = {}
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
@@ -119,11 +110,6 @@ function makeSanitasi(raw: unknown): Sanitasi {
   return out
 }
 
-/**
- * Sanitasi satu record dari JSON korup / versi lama.
- * Isi field yang hilang dengan default, buang entri yang tak bisa diselamatkan.
- * Return null bila record tidak layak (id/waktuSimpan/info/array wajib tidak ada).
- */
 export function sanitizeRecord(raw: unknown): KunjunganRumahRecord | null {
   if (!raw || typeof raw !== 'object') return null
   const o = raw as Record<string, unknown>
@@ -137,9 +123,7 @@ export function sanitizeRecord(raw: unknown): KunjunganRumahRecord | null {
       (p): p is Record<string, unknown> =>
         !!p && typeof p === 'object' && !Array.isArray(p),
     )
-    // Sasaran liar tidak boleh lolos sebagai cast: konsumen mengakses template
-    // berdasarkan kunci ini dan akan crash. Record tanpa sasaran tetap memakai
-    // default lama "dewasa" agar kompatibilitasnya tidak berubah.
+    // Buang sasaran tak dikenal agar lookup template tidak crash; tanpa sasaran default ke "dewasa".
     .filter(
       (p) =>
         typeof p.sasaran !== 'string' ||

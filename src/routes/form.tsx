@@ -92,7 +92,6 @@ function DaftarFormulir() {
                 </>
               )
 
-              // Dua form bawaan diarahkan ke layar khususnya supaya tidak membuka runner generik mentah.
               if (row.kode === KODE_FORM_BAWAAN.kunjunganRumah) {
                 return (
                   <li key={row.formVersionId}>

@@ -19,6 +19,5 @@ export const Route = createFileRoute('/kunjungan-rumah_/$id')({
 
 function KunjunganRumahEdit() {
   const { record } = Route.useLoaderData()
-  // Record tidak ditemukan: fallback ke halaman input baru.
   return <KunjunganRumahFormScene record={record} />
 }

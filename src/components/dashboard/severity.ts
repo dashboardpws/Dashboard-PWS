@@ -10,15 +10,6 @@ import type { PillVariant } from '@/lib/utils'
 import type { WarningSeverity, WarningType } from '@/lib/dashboard/warning'
 import type { MantineColor } from '@mantine/core'
 
-/**
- * Metadata tampilan untuk warning.
- *
- * Dipisah dari `warning.ts` supaya domain tetap bebas dari dependensi UI, tapi
- * tetap ada SATU salinan pemetaan warna: `PerluPerhatian` di dashboard,
- * lonceng di Topbar, dan halaman /notifikasi semuanya memakai file ini.
- */
-
-/** Warna severity dipinjam dari palet status yang sudah dipakai Pill/StatusBadge. */
 export const SEVERITY_META: Record<
   WarningSeverity,
   { label: string; variant: PillVariant; color: MantineColor }
@@ -29,7 +20,6 @@ export const SEVERITY_META: Record<
   info: { label: 'Info', variant: 'pending', color: 'blue' },
 }
 
-/** Urutan tampil di halaman notifikasi: paling serius dulu. */
 export const SEVERITY_URUTAN: WarningSeverity[] = [
   'critical',
   'attention',
@@ -37,7 +27,6 @@ export const SEVERITY_URUTAN: WarningSeverity[] = [
   'info',
 ]
 
-/** Label jenis warning, supaya lonceng bisa menampilkan kategori tanpa kode. */
 export const WARNING_TYPE_LABEL: Record<WarningType, string> = {
   sasaran_belum_dikunjungi: 'Cakupan kunjungan',
   jadwal_terlambat: 'Jadwal kunjungan',
@@ -46,7 +35,6 @@ export const WARNING_TYPE_LABEL: Record<WarningType, string> = {
   tindak_lanjut_belum_selesai: 'Tindak lanjut',
 }
 
-/** Ikon per jenis warning di lonceng, dari lucide yang sudah dipakai nav. */
 export const WARNING_TYPE_ICON: Record<WarningType, LucideIcon> = {
   sasaran_belum_dikunjungi: UserX,
   jadwal_terlambat: CalendarClock,

@@ -34,7 +34,6 @@ describe('pinBenar', () => {
   })
 
   it('menolak panjang berbeda tanpa melempar', () => {
-    // timingSafeEqual di server melempar jika panjang buffer berbeda.
     expect(() => pinBenar('123', '123456')).not.toThrow()
     expect(pinBenar('123', '123456')).toBe(false)
   })

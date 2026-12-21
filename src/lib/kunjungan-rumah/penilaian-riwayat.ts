@@ -20,7 +20,6 @@ function normal(v: string): string {
   return v.replace(/\s+/g, ' ').toLocaleLowerCase('id-ID')
 }
 
-/** Identitas stabil untuk menautkan isian lama ke anggota form yang baru. */
 export function getMemberKey(anggota: KunciAnggota): string | null {
   return getMemberKeys(anggota)[0] ?? null
 }
@@ -73,10 +72,6 @@ function daftar(value: unknown): PenilaianRiwayat[] {
   })
 }
 
-/**
- * Baca map penilaian baru atau bangun ulang dari bentuk payload lama.
- * Payload legacy menyimpan array penilaian yang menunjuk ID anggota lokal.
- */
 export function buildPenilaianMapFromSubmission(
   payload: unknown,
 ): Record<string, PenilaianRiwayat[]> {

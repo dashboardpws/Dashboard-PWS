@@ -105,7 +105,6 @@ const staff = (nama: string, kel: string, posy: string): Staff => ({
   kel,
   posy,
   hp: '',
-  username: nama.toLowerCase(),
   on: true,
 })
 

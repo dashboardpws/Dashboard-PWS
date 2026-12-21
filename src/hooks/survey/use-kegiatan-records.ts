@@ -3,20 +3,12 @@ import { useAsyncData } from '@/hooks/use-async-data'
 import { listKegiatan, saveKegiatan } from '@/lib/api/server-fns'
 import type { KegiatanRecord, Peserta } from './use-kegiatan'
 
-/**
- * Baris kegiatan yang tampil di UI.
- *
- * `petugas` berisi NAMA petugas, bukan `users.id`. Bentuk simpanannya
- * berbeda: kolom itu `users.id` supaya bisa dipakai sebagai
- * `surveys.petugasId`, dan begitu data dibaca balik namanya diambil dari tabel
- * `users` supaya tidak ada nama yang bisa basi di dua tempat.
- */
+/** Berbeda dari `KegiatanRecord.petugas` (`users.id`), di sini berisi nama petugas dari tabel `users`. */
 export interface KegiatanRow extends KegiatanRecord {
   id: string
   peserta?: Peserta[]
 }
 
-/** Daftar kegiatan langsung dari Postgres — pengganti localStorage `pws-kegiatan`. */
 export function useKegiatanRecords() {
   const {
     data: records,

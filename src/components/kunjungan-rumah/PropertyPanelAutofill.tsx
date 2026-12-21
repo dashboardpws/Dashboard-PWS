@@ -30,7 +30,6 @@ export function PropertyPanelAutofill({
   canAdd = true,
   catatan,
 }: Props) {
-  // Filter aturan yang hanya berlaku untuk triggerFieldId ini
   const activeRules = rules.filter((r) => r.triggerFieldId === triggerFieldId)
 
   const handleAddRule = () => {
@@ -92,7 +91,6 @@ export function PropertyPanelAutofill({
               </button>
             </div>
 
-            {/* Target Field */}
             <div>
               <label className="mb-1 block text-ink-2">
                 Target Field (Path / ID):
@@ -114,7 +112,6 @@ export function PropertyPanelAutofill({
               </select>
             </div>
 
-            {/* Sumber Data */}
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="mb-1 block text-ink-2">Sumber Data:</label>
@@ -134,7 +131,6 @@ export function PropertyPanelAutofill({
                 </select>
               </div>
 
-              {/* Kolom */}
               <div>
                 <label className="mb-1 block text-ink-2">Kolom Sumber:</label>
                 {rule.sumber === 'warga' ? (
@@ -167,7 +163,6 @@ export function PropertyPanelAutofill({
               </div>
             </div>
 
-            {/* Transform & Mode */}
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="mb-1 block text-ink-2">Transform:</label>

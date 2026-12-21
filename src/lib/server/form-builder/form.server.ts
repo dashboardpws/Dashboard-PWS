@@ -1,16 +1,5 @@
-/**
- * Operasi level form (bukan struktur isinya): buat form, ubah metadata, aktifkan.
- *
- * Form terbagi dua jenis dan bedanya ada di `forms.kode`: form bawaan punya kode
- * stabil (lihat KODE_FORM_BAWAAN di src/lib/constants.ts) supaya seeding
- * idempotent, form yang dibuat manual di editor selalu `kode is null`. Kode tidak
- * pernah ditulis dari sini — kolom itu milik seeder, bukan milik petugas.
- *
- * Service ini TIDAK memanggil `assertVersiBisaDiubah`: yang diedit di sini adalah
- * baris `forms`, bukan struktur form. Penjaga "published tidak bisa diedit" tetap
- * berlaku untuk section dan field (lihat build.server.ts).
- */
 import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import { db } from '@/lib/server/db.server'
 import { forms, formVersions, surveys } from '@/lib/schema/schema'
 import { KesalahanValidasi, buatDraftBerikutnya } from './form-version.server'
@@ -18,11 +7,6 @@ import { catatAudit } from './audit.server'
 import type { RingkasanHapusForm } from '@/lib/service/form-builder/validasi'
 import { validasiHapusForm } from '@/lib/service/form-builder/validasi'
 
-/**
- * Kode error PostgreSQL untuk unique violation. `forms.nama` punya unique
- * constraint, jadi nama form ganda harus dibalas sebagai pesan yang bisa dibaca
- * petugas, bukan error 500.
- */
 const UNIQUE_VIOLATION = '23505'
 
 function kodePostgres(err: unknown): string | null {
@@ -31,19 +15,6 @@ function kodePostgres(err: unknown): string | null {
   return typeof kode === 'string' ? kode : null
 }
 
-/**
- * Semua form, urut nama.
- *
- * Form bawaan sistem ikut ditampilkan, tidak cuma yang dibuat manual di editor.
- * Alasannya keduanya memang satu bentuk kerja: definisi form bawaan disimpan di
- * tabel yang sama dan disunting lewat draft/publish yang sama, jadi menyembunyikannya
- * hanya membuat admin mencari tempat lain yang tidak ada.
- *
- * Bedanya nanti ada di UI: `bawaan` menandai form yang tidak boleh dihapus dan
- * strukturnya terkunci (lihat `kode-bawaan.ts`). Penegakannya tetap di server —
- * `ringkasanHapusForm` menolak form berkode dan `buildFormVersion` menolak
- * perubahan struktur yang tidak diizinkan — jadi penanda ini untuk tampilan saja.
- */
 export async function listFormBaru() {
   return await db
     .select({
@@ -59,18 +30,7 @@ export async function listFormBaru() {
     .orderBy(asc(forms.nama))
 }
 
-/**
- * Daftar versi satu form, nomor versi terbesar di atas supaya draft terbaru
- * selalu baris pertama.
- *
- * `listFormBaru` hanya mengembalikan baris `forms`, jadi UI tidak bisa tahu
- * versi mana yang tayang dan mana yang masih draft tanpa kueri tambahan.
- * Read only: tidak menyentuh struktur form, jadi penjaga published tidak
- * relevan dan tidak ada jejak audit.
- */
 export async function daftarVersiForm(formId: number) {
-  // Nomor id datang dari server function, jadi harus dicek: `Number.isInteger`
-  // sekaligus menolak undefined, NaN, dan pecahan sebelum sampai query.
   if (!Number.isInteger(formId) || formId < 1) {
     throw new KesalahanValidasi({
       ok: false,
@@ -103,16 +63,6 @@ export interface HasilBuatFormBaru {
   formVersionId: string
 }
 
-/**
- * Buat form manual beserta versi draft pertamanya.
- *
- * Insert form dan pembuatan draft harus satu transaksi: form tanpa versi draft
- * tidak bisa diisi apa pun, dan petugas yang baru saja membuat form akan
- * menemukan editor kosong tanpa penjelasan kalau versi gagal dibuat.
- * Transaksi `tx` diteruskan eksplisit ke `buatDraftBerikutnya` — kalau fungsi
- * itu membuka `db.transaction` sendiri, ia dapat koneksi pool lain, tidak
- * melihat baris `forms` yang belum commit, dan insert versi gagal FK.
- */
 export async function buatFormBaru(
   input: BuatFormBaruInput,
 ): Promise<HasilBuatFormBaru> {
@@ -127,12 +77,7 @@ export async function buatFormBaru(
           nama: namaBersih,
           kode: null,
           deskripsi: deskripsi ?? null,
-          // FALSE, bukan true: form buatan Form Builder tidak selalu per-warga.
-          // Kalau true, setiap submit dipaksa meminta NIK warga, dan baris itu
-          // ikut terhitung sebagai "warga dikunjungi" di dashboard, /sasaran,
-          // dan laporan — padahal isiannya bisa tentang apa saja. Form yang
-          // memang per-warga dibuat lewat Form Kunjungan Rumah, yang
-          // `subjekWargaWajib`-nya sudah diatur terpisah di seeder.
+          // False agar form buatan Form Builder tidak memaksa NIK warga dan tidak ikut terhitung di cakupan kunjungan.
           subjekWargaWajib: false,
           aktif: true,
         })
@@ -175,14 +120,14 @@ export async function buatFormBaru(
   }
 }
 
-/**
- * Ringkasan isi satu form, dihitung sebelum dihapus.
- *
- * Dipakai untuk dua hal: memberi tahu apakah form masih aman dihapus tanpa
- * konfirmasi tambahan, dan memberi tahu admin berapa banyak data yang akan
- * hilang. Satu query dengan subquery teragregasi, bukan satu query per angka —
- * tabel `surveys` sudah berisi data warga yang tidak boleh dipindai berulang.
- */
+const ringkasanHapusRowSchema = z.object({
+  jumlahVersi: z.coerce.number().int().nonnegative(),
+  jumlahSubmit: z.coerce.number().int().nonnegative(),
+  jumlahJawaban: z.coerce.number().int().nonnegative(),
+  jumlahWarga: z.coerce.number().int().nonnegative(),
+  tanggalTerakhir: z.string().nullable(),
+})
+
 export async function ringkasanHapusForm(
   formId: number,
 ): Promise<RingkasanHapusForm> {
@@ -237,26 +182,11 @@ export async function ringkasanHapusForm(
       )                                                                                  AS "tanggalTerakhir"
   `)
 
-  // `db.execute` mengembalikan baris postgres apa adanya; semua angka sudah
-  // di-cast ke int di SQL, jadi di sini hanya dibaca sebagai number.
-  const angka = hasil as Record<string, unknown> as {
-    jumlahVersi?: number
-    jumlahSubmit?: number
-    jumlahJawaban?: number
-    jumlahWarga?: number
-    tanggalTerakhir?: string | null
-  }
+  const angka = ringkasanHapusRowSchema.parse(hasil)
 
-  return {
-    jumlahVersi: angka.jumlahVersi ?? 0,
-    jumlahSubmit: angka.jumlahSubmit ?? 0,
-    jumlahJawaban: angka.jumlahJawaban ?? 0,
-    jumlahWarga: angka.jumlahWarga ?? 0,
-    tanggalTerakhir: angka.tanggalTerakhir ?? null,
-  }
+  return angka
 }
 
-/** Hasil hapus, supaya UI bisa menyebut angka yang benar-benar hilang. */
 export interface HasilHapusForm {
   jumlahVersi: number
   jumlahSubmit: number
@@ -264,24 +194,7 @@ export interface HasilHapusForm {
   jumlahWarga: number
 }
 
-/**
- * Hapus form beserta semua versinya — termasuk isiannya kalau form sudah
- * pernah diisi.
- *
- * Dua tahap, karena `surveys.formVersionId` tidak meng-cascade: kalau isian
- * masih ada, `DELETE FROM forms` ditolak Postgres dengan pelanggaran FK yang
- * tidak berguna untuk petugas. Jadi isian dihapus lebih dulu secara eksplisit,
- * baru form-nya.
- *
- * Urutan penghapusan (semua dalam satu transaksi):
- *   1. `surveys` milik semua versi form ini. `survey_entries` ikut cascade dari
- *      `surveys` — sekaligus membongkar FK `survey_entries.fieldId` yang kalau
- *      tidak akan menahan penghapusan `form_fields`.
- *   2. `forms`; versi, section, field, dan pilihan jawaban ikut cascade dari situ.
- *
- * Aturan utamanya ada di `validasiHapusForm`): form bawaan tidak boleh dihapus,
- * form berisian hanya boleh dihapus dengan `hapusPermanent` + konfirmasi nama.
- */
+// Hapus surveys lebih dulu karena surveys.formVersionId tidak cascade saat forms dihapus.
 export async function hapusForm(input: {
   formId: number
   hapusPermanent?: boolean
@@ -331,9 +244,6 @@ export async function hapusForm(input: {
     await tx.delete(forms).where(eq(forms.id, formId))
   })
 
-  // Audit ditulis setelah transaksi selesai: kalau insert audit gagal, datanya
-  // sudah benar-benar terhapus dan menolak hapus demi audit hanya akan membuat
-  // admin bingung. `catatAudit` sendiri tidak pernah melempar.
   await catatAudit({
     userId: actorId ?? null,
     aksi: 'delete',

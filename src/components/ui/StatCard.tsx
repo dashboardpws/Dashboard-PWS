@@ -11,7 +11,6 @@ export interface StatCardProps {
   progress?: number
   barColor?: string
   className?: string
-  /** Dipakai ketika StatCard duduk di dalam strip terbagi (tanpa bingkai kartu sendiri). */
   flush?: boolean
 }
 

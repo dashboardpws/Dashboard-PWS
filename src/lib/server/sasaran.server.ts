@@ -1,8 +1,3 @@
-/**
- * Data warga sasaran: pencarian per NIK, daftar bertahap, detail per warga, dan riwayat
- * kunjungan per warga. Helper penyimpanan warga dari record kunjungan juga ada di sini.
- */
-
 import type {
   AnggotaKeluarga,
   KeluargaInfo,
@@ -14,7 +9,7 @@ import type {
   SasaranSuggestion,
 } from '@/lib/kunjungan-rumah/sasaran/warga-row'
 import type { JsonRecord } from './kunjungan-rumah.server'
-import type { SQL } from 'drizzle-orm'
+import type { SQL, SQLWrapper } from 'drizzle-orm'
 import {
   barisDataWargaDariForm,
   keAgama,
@@ -25,10 +20,10 @@ import {
   keStatusKawin,
 } from '@/lib/kunjungan-rumah/sasaran/warga-row'
 import { dataWargaTable } from '@/lib/schema/schema'
-import { dataWargaImport } from '@/lib/schema/data-import'
+import { dataWargaImport, riwayatKsImport } from '@/lib/schema/data-import'
 import { refSasaranValid } from '@/lib/sasaran/ref'
 import { db } from './db.server'
-import { count, sql } from 'drizzle-orm'
+import { asc, count, eq, getColumns, ilike, or, sql } from 'drizzle-orm'
 import { isValidNik } from '@/lib/utils'
 import {
   buildPenilaianMapFromSubmission,
@@ -38,73 +33,50 @@ import type { PenilaianRiwayat } from '@/lib/kunjungan-rumah/penilaian-riwayat'
 import { SASARAN_DEF_BY_KEY } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-form'
 import type { SasaranKey } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-form'
 
-// ---- pencarian warga sasaran di data_warga + data import ----
-//
-// `data_warga_import` adalah sumber awal data sasaran: user mengetik NIK atau
-// nama KK dan server mencarinya di situ. Begitu warga disimpan lewat Simpan
-// (atau sudah ada dari sumber lain), barisnya ada di `data_warga`.
-//
-// Hasil pencarian menggabungkan keduanya dengan satu aturan: warga yang sudah
-// tersimpan di `data_warga` TAMPIL, dan baris `data_warga_import` yang NIK-nya
-// sama dengannya TIDAK ikut tampil — supaya nama yang sama tidak muncul dua
-// kali. Baris import tanpa NIK 16 digit tidak bisa dicocokkan ke `data_warga`
-// (NIK di sana selalu valid), jadi tetap tampil.
-//
-// Pencocokan selalu `LIKE`, bukan persis: 8.277 dari 20.454 baris import punya
-// NIK kosong atau bukan 16 digit, jadi user yang hanya tahu nama KK tetap bisa
-// menemukan warga sasarannya.
+const KOLOM_SASARAN_IMPORT = {
+  rawId: dataWargaImport.rawId,
+  jumlahArt: dataWargaImport.jumlahArt,
+  nik: dataWargaImport.nik,
+  namaArt: dataWargaImport.namaArt,
+  namaKk: dataWargaImport.namaKk,
+  hubunganKeluarga: dataWargaImport.hubunganKeluarga,
+  tglLahir: dataWargaImport.tglLahir,
+  jenisKelamin: dataWargaImport.jenisKelamin,
+  statusKawin: dataWargaImport.statusKawin,
+  agama: dataWargaImport.agama,
+  pendidikan: dataWargaImport.pendidikan,
+  pekerjaan: dataWargaImport.pekerjaan,
+  alamat: dataWargaImport.alamat,
+  rt: dataWargaImport.rt,
+  rw: dataWargaImport.rw,
+  kecamatan: dataWargaImport.kecamatan,
+  kelurahan: dataWargaImport.kelurahan,
+  kabKota: dataWargaImport.kabKota,
+  provinsi: dataWargaImport.provinsi,
+}
 
-/** Kolom yang dibaca dari `data_warga_import`, dengan nama kolom aslinya. */
-const SELECT_SASARAN = sql`
-    raw_id                       AS "rawId",
-    jumlah_art                   AS "jumlahArt",
-    nik                          AS "nik",
-    nama_art                     AS "namaArt",
-    nama_kk                      AS "namaKk",
-    hubungan_keluarga            AS "hubunganKeluarga",
-    to_char(tgl_lahir, 'YYYY-MM-DD') AS "tglLahir",
-    jenis_kelamin                AS "jenisKelamin",
-    status_kawin                 AS "statusKawin",
-    agama                        AS "agama",
-    pendidikan                   AS "pendidikan",
-    pekerjaan                    AS "pekerjaan",
-    alamat                       AS "alamat",
-    rt::text                     AS "rt",
-    rw::text                     AS "rw",
-    kecamatan                    AS "kecamatan",
-    kelurahan                    AS "kelurahan",
-    kab_kota                     AS "kabKota",
-    provinsi                     AS "provinsi"
-`
-
-/** Kolom yang dibaca dari `data_warga` (sudah tersimpan), proyeksi sama dengan
- *  `SELECT_SASARAN` supaya pemanggil tidak perlu tahu asal barisnya. `data_warga`
- *  tidak punya `raw_id`/`provinsi`, jadi NIK dipakai sebagai `rawId` (unik — dia
- *  primary key) dan `provinsi` diisi NULL. */
-const SELECT_SASARAN_WARGA = sql`
-    nik                          AS "rawId",
-    nik                          AS "nik",
-    nama_art                     AS "namaArt",
-    nama_kk                      AS "namaKk",
-    hubungan_keluarga            AS "hubunganKeluarga",
-    to_char(tgl_lahir, 'YYYY-MM-DD') AS "tglLahir",
-    jenis_kelamin                AS "jenisKelamin",
-    status_kawin                 AS "statusKawin",
-    agama                        AS "agama",
-    pendidikan                   AS "pendidikan",
-    pekerjaan                    AS "pekerjaan",
-    alamat                       AS "alamat",
-    rt                           AS "rt",
-    rw                           AS "rw",
-    kecamatan                    AS "kecamatan",
-    kelurahan                    AS "kelurahan",
-    kota                         AS "kabKota",
-    NULL                         AS "provinsi"
-`
+const KOLOM_SASARAN_WARGA = {
+  rawId: dataWargaTable.nik,
+  nik: dataWargaTable.nik,
+  namaArt: dataWargaTable.nama_art,
+  namaKk: dataWargaTable.nama_kk,
+  hubunganKeluarga: dataWargaTable.hubungan_keluarga,
+  tglLahir: dataWargaTable.tgl_lahir,
+  jenisKelamin: dataWargaTable.jenis_kelamin,
+  statusKawin: dataWargaTable.status_kawin,
+  agama: dataWargaTable.agama,
+  pendidikan: dataWargaTable.pendidikan,
+  pekerjaan: dataWargaTable.pekerjaan,
+  alamat: dataWargaTable.alamat,
+  rt: dataWargaTable.rt,
+  rw: dataWargaTable.rw,
+  kecamatan: dataWargaTable.kecamatan,
+  kelurahan: dataWargaTable.kelurahan,
+  kabKota: dataWargaTable.kota,
+}
 
 type BarisImportSasaran = {
   rawId?: unknown
-  /** Hanya ada di `data_warga_import`; dipakai sebagai batas jumlah anggota. */
   jumlahArt?: unknown
   nik?: unknown
   namaArt?: unknown
@@ -125,15 +97,18 @@ type BarisImportSasaran = {
   provinsi?: unknown
 }
 
-/** Terjemahkan baris import ke label enum `data_warga`; yang tak cocok jadi `null`. */
 function normalkanSasaran(row: BarisImportSasaran): SasaranSuggestion {
+  // rt/rw di data_warga_import bertipe smallint (number), bukan string.
   const s = (v: unknown) =>
-    typeof v === 'string' && v.trim() ? v.trim() : null
+    typeof v === 'number' && Number.isFinite(v)
+      ? String(v)
+      : typeof v === 'string' && v.trim()
+        ? v.trim()
+        : null
   const jumlahArt =
     typeof row.jumlahArt === 'number' && Number.isFinite(row.jumlahArt)
       ? row.jumlahArt
-      : // Driver PostgreSQL kadang mengirim smallint sebagai teks, jadi dua bentuk
-        // ini harus diterima.
+      : // Driver PostgreSQL bisa mengirim smallint sebagai string.
         typeof row.jumlahArt === 'string' && row.jumlahArt.trim()
         ? Number(row.jumlahArt)
         : null
@@ -163,49 +138,48 @@ function normalkanSasaran(row: BarisImportSasaran): SasaranSuggestion {
   }
 }
 
-// `SELECT_SASARAN` menyatukan bentuk data dari tabel warga dan tabel import.
-// Nama kolom enum import sudah dipetakan eksplisit di schema agar sesuai dengan
-// kolom database snake_case; query tetap ditulis manual karena kedua sumber
-// memakai tipe dan kolom yang berbeda, termasuk `rt`/`rw` yang perlu jadi teks.
-
-/**
- * Cari warga sasaran di `data_warga` dan `data_warga_import` yang mirip `q`.
- *
- * Warga yang sudah tersimpan di `data_warga` selalu tampil; baris import dengan
- * NIK yang sama dibuang supaya tidak duplikat. `q` dicocokkan ke NIK,
- * nama.artikel, dan nama KK. Urutan: NIK yang persis dulu, lalu sisanya.
- */
 export async function querySasaranWarga(
   q: string,
 ): Promise<SasaranSuggestion[]> {
   const cari = q.trim()
   if (cari.length < 3) return []
   const pola = `%${cari}%`
-  const where = sql`WHERE nik ILIKE ${pola} OR nama_art ILIKE ${pola} OR nama_kk ILIKE ${pola}`
   const [barisWarga, barisImport] = await Promise.all([
-    db.execute(
-      sql`SELECT ${SELECT_SASARAN_WARGA} FROM data_warga ${where} ORDER BY nik LIMIT 30`,
-    ),
-    db.execute(
-      sql`SELECT ${SELECT_SASARAN} FROM data_warga_import ${where} ORDER BY raw_id LIMIT 30`,
-    ),
+    db
+      .select(KOLOM_SASARAN_WARGA)
+      .from(dataWargaTable)
+      .where(
+        or(
+          ilike(dataWargaTable.nik, pola),
+          ilike(dataWargaTable.nama_art, pola),
+          ilike(dataWargaTable.nama_kk, pola),
+        ),
+      )
+      .orderBy(asc(dataWargaTable.nik))
+      .limit(30),
+    db
+      .select(KOLOM_SASARAN_IMPORT)
+      .from(dataWargaImport)
+      .where(
+        or(
+          ilike(dataWargaImport.nik, pola),
+          ilike(dataWargaImport.namaArt, pola),
+          ilike(dataWargaImport.namaKk, pola),
+        ),
+      )
+      .orderBy(asc(dataWargaImport.rawId))
+      .limit(30),
   ])
-  const warga = (barisWarga as unknown as BarisImportSasaran[]).map(
-    normalkanSasaran,
-  )
+  const warga = barisWarga.map(normalkanSasaran)
 
-  // Buang baris import yang NIK-nya sudah tersimpan di `data_warga`. Baris
-  // import tanpa NIK tetap dipertahankan: tidak bisa dicocokkan, dan user
-  // tetap bisa mengambil nama/alamatnya.
   const nikWarga = new Set(
     warga.map((r) => r.nik).filter((n) => n.length === 16),
   )
-  const importSisa = (barisImport as unknown as BarisImportSasaran[])
+  const importSisa = barisImport
     .map(normalkanSasaran)
     .filter((r) => !r.nik || r.nik.length !== 16 || !nikWarga.has(r.nik))
 
   const hasil = [...warga, ...importSisa].slice(0, 30)
-  // NIK persis naik ke atas supaya suggestion yang paling mungkin benar lebih dulu.
   return hasil.sort((a, b) => {
     const aTepat = a.nik === cari ? 0 : 1
     const bTepat = b.nik === cari ? 0 : 1
@@ -213,66 +187,44 @@ export async function querySasaranWarga(
   })
 }
 
-/**
- * Semua warga dalam satu keluarga, untuk mengisi tabel anggota otomatis.
- *
- * `nama_kk` adalah satu-satunya pengenal keluarga yang tersedia. Alamat dan
- * jumlah art per baris tidak dipakai untuk memecah atau memotong hasil karena
- * keduanya bisa berbeda antaranggota atau tidak mencakup seluruh household.
- * Baris diurutkan dengan kepala keluarga dulu, lalu nama warga.
- * Baris import dengan NIK yang sudah tersimpan di `data_warga` dibuang supaya
- * tidak dobel, sama seperti di {@link querySasaranWarga}.
- *
- * `alamat` sengaja tidak dipakai sebagai kunci: kolom itu teks bebas dan pasti
- * beda ejaan antar baris ("gg. III" vs "Gg III"), sehingga menyamakannya akan
- * memotong anggota yang sebenarnya satu keluarga.
- */
+// Cocokkan lewat nama_kk saja karena alamat tidak konsisten dan jumlah_art bisa tak lengkap.
 export async function queryAnggotaKeluarga(kunci: {
   namaKk: string
   nik: string
-  /** Dipertahankan untuk pemanggil lama; alamat bukan identitas keluarga. */
   kelurahan?: string | null
   kecamatan?: string | null
   rt?: string | null
   rw?: string | null
-  /** Dipertahankan untuk pemanggil lama; bukan batas anggota keluarga. */
-  jumlahArt?: number | null
 }): Promise<SasaranSuggestion[]> {
   const namaKk = kunci.namaKk.trim()
   const nik = kunci.nik.trim()
   if (!namaKk && !nik) return []
 
-  const syaratNama = sql`btrim(nama_kk) ILIKE ${namaKk}`
-  const syaratKeluarga = namaKk
-    ? syaratNama
-    : nik
-      ? sql`btrim(nik) = ${nik}`
-      : sql`false`
-  const syaratFinal = syaratKeluarga
+  // `btrim` karena data import sering menyimpan spasi di ujung nama/NIK.
+  const syarat = (kolomNamaKk: SQLWrapper, kolomNik: SQLWrapper) =>
+    namaKk
+      ? ilike(sql`btrim(${kolomNamaKk})`, namaKk)
+      : eq(sql`btrim(${kolomNik})`, nik)
 
-  // Nama KK menjadi satu-satunya kunci keluarga; variasi alamat antarbaris
-  // tidak boleh memecah anggota dari household yang sama.
   const [barisWarga, barisImport] = await Promise.all([
-    db.execute(
-      sql`SELECT ${SELECT_SASARAN_WARGA} FROM data_warga WHERE ${syaratFinal}`,
-    ),
-    db.execute(
-      sql`SELECT ${SELECT_SASARAN} FROM data_warga_import WHERE ${syaratFinal}`,
-    ),
+    db
+      .select(KOLOM_SASARAN_WARGA)
+      .from(dataWargaTable)
+      .where(syarat(dataWargaTable.nama_kk, dataWargaTable.nik)),
+    db
+      .select(KOLOM_SASARAN_IMPORT)
+      .from(dataWargaImport)
+      .where(syarat(dataWargaImport.namaKk, dataWargaImport.nik)),
   ])
-  const warga = (barisWarga as unknown as BarisImportSasaran[]).map(
-    normalkanSasaran,
-  )
+  const warga = barisWarga.map(normalkanSasaran)
   const nikWarga = new Set(
     warga.map((r) => r.nik).filter((n) => n.length === 16),
   )
-  const importSisa = (barisImport as unknown as BarisImportSasaran[])
+  const importSisa = barisImport
     .map(normalkanSasaran)
     .filter((r) => !r.nik || r.nik.length !== 16 || !nikWarga.has(r.nik))
 
   const semua = [...warga, ...importSisa]
-  // Baris tanpa NIK masih bisa sama persis (nama dan KK sama), jadi dedupe
-  // memakai nama kalau NIK tidak bisa jadi kunci.
   const terlihat = new Set<string>()
   const unik = semua.filter((r) => {
     const kunciBaris = r.nik || `${r.namaArt}|${r.namaKk}`
@@ -295,30 +247,26 @@ export async function queryAnggotaKeluarga(kunci: {
   })
 }
 
-/** Baris import untuk satu NIK; dipakai server saat menyimpan agar kolom yang
- *  tidak ada di form (`rt`, `rw`, `agama`) tetap terisi tanpa kirim round-trip. */
 async function importUntukNik(nik: string): Promise<SasaranSuggestion | null> {
-  const rows = await db.execute(sql`
-        SELECT ${SELECT_SASARAN}
-        FROM data_warga_import
-        WHERE nik = ${nik}
-        LIMIT 1
-    `)
-  const [row] = rows as unknown as BarisImportSasaran[]
+  const [row] = await db
+    .select(KOLOM_SASARAN_IMPORT)
+    .from(dataWargaImport)
+    .where(eq(dataWargaImport.nik, nik))
+    .limit(1)
   return row ? normalkanSasaran(row) : null
 }
 
-/** Gabungkan master tersimpan dan import sebagai fallback sebelum memakai form. */
 async function saranDasarUntukNik(
   nik: string,
 ): Promise<SasaranSuggestion | null> {
-  const [tersimpan, imported] = await Promise.all([
-    db.execute(
-      sql`SELECT ${SELECT_SASARAN_WARGA} FROM data_warga WHERE nik = ${nik} LIMIT 1`,
-    ),
+  const [[row], imported] = await Promise.all([
+    db
+      .select(KOLOM_SASARAN_WARGA)
+      .from(dataWargaTable)
+      .where(eq(dataWargaTable.nik, nik))
+      .limit(1),
     importUntukNik(nik),
   ])
-  const row = (tersimpan as unknown as BarisImportSasaran[])[0]
   const utama = row ? normalkanSasaran(row) : null
   if (!utama) return imported
   if (!imported) return utama
@@ -331,7 +279,6 @@ async function saranDasarUntukNik(
   return hasil
 }
 
-/** Payload KR terbaru yang menyebut warga ini sebagai sasaran. */
 async function payloadSubmissionTerbaru(kunci: {
   nik?: string
   namaKk?: string
@@ -416,15 +363,12 @@ export async function queryRiwayatKRTerbaru(
   if (!hasil) return kosong
   return {
     penilaian: buildPenilaianMapFromSubmission(hasil.payload),
-    // Record KR terbaru menyimpan sanitasi lengkap; ini satu-satunya sumber
-    // untuk `ventilasi`/`dm` yang tidak punya kolom di `riwayat_ks_import`.
     sanitasi: sanitizeRecord(hasil.payload)?.sanitasi ?? null,
     tanggal: hasil.tanggal,
     petugas: hasil.petugas,
   }
 }
 
-/** Anggota dari submission KR terbaru yang menyebut warga ini sebagai sasaran. */
 async function anggotaSubmissionTerbaru(
   kunci: Parameters<typeof payloadSubmissionTerbaru>[0],
 ): Promise<SasaranSuggestion[]> {
@@ -498,7 +442,6 @@ function gabungkanDenganSubmissionTerbaru(
   return [...hasil.values()]
 }
 
-/** Pesan error berbahasa petugas untuk kolom `data_warga` yang belum terisi. */
 const LABEL_KOLOM_WARGA: Record<string, string> = {
   nama_art: 'nama warga sasaran',
   nama_kk: 'nama kepala keluarga',
@@ -518,13 +461,7 @@ const LABEL_KOLOM_WARGA: Record<string, string> = {
   pekerjaan: 'pekerjaan warga sasaran',
 }
 
-export /**
- * Perbarui data master seluruh anggota yang lengkap berdasarkan isian KR.
- *
- * Disimpan dalam transaksi yang sama dengan submission supaya pencarian dan
- * autofill berikutnya memakai koreksi terbaru dari kader.
- */
-async function simpanWargaSasaran(
+export async function simpanWargaSasaran(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   baris: BarisWarga[],
 ): Promise<void> {
@@ -557,9 +494,9 @@ async function simpanWargaSasaran(
   }
 }
 
-export /** Susun baris `data_warga` dari payload form, atau lempar error yang menyebut
- *  kolom yang kurang. Semua sumber sudah dinormalkan di `warga-row.ts`. */
-async function barisWargaDariPayload(rec: JsonRecord): Promise<BarisWarga> {
+export async function barisWargaDariPayload(
+  rec: JsonRecord,
+): Promise<BarisWarga> {
   const info = (rec.info ?? {}) as JsonRecord
   const anggota = Array.isArray(rec.anggota)
     ? (rec.anggota as AnggotaKeluarga[])
@@ -583,7 +520,6 @@ async function barisWargaDariPayload(rec: JsonRecord): Promise<BarisWarga> {
   )
 }
 
-/** Siapkan pembaruan data master untuk setiap anggota yang datanya lengkap. */
 export async function barisWargaKeluargaDariPayload(
   rec: JsonRecord,
 ): Promise<BarisWarga[]> {
@@ -602,9 +538,7 @@ export async function barisWargaKeluargaDariPayload(
       info: { ...info, nik } as unknown as KeluargaInfo,
       anggota: [warga],
       suggestion,
-      // ART baru sering tidak punya data import untuk wilayah atau enum. Nilai
-      // keluarga yang sama dengan kepala keluarga melengkapi kolom wajib agar
-      // anggota tetap masuk ke data_warga; isian ART sendiri tetap menang.
+      // Pakai data keluarga (utama) sebagai fallback agar ART baru tanpa data import tetap memenuhi kolom wajib data_warga.
       fallback: utama,
     })
     if (nilai) baris.set(nik, nilai)
@@ -613,7 +547,6 @@ export async function barisWargaKeluargaDariPayload(
   return [...baris.values()]
 }
 
-// ---- read model DB (sumber tunggal UI; tanpa data dummy) ----
 export async function queryWargaList() {
   return await db.query.dataWargaTable.findMany({
     columns: {
@@ -630,11 +563,10 @@ export async function queryWargaList() {
       tgl_lahir: true,
       jenis_kelamin: true,
     },
-    orderBy: (t, { asc }) => [asc(t.nama_art)],
+    orderBy: (t) => [asc(t.nama_art)],
   })
 }
 
-/** Daftar NIK dan kelurahan dari sumber sasaran awal untuk menghitung cakupan. */
 export async function queryWargaImportUntukCakupan() {
   return await db
     .select({
@@ -644,32 +576,11 @@ export async function queryWargaImportUntukCakupan() {
     .from(dataWargaImport)
 }
 
-/** Jumlah warga yang benar-benar sudah tersimpan dari submit KR. */
 export async function queryJumlahWargaTerdata(): Promise<number> {
   const [hasil] = await db.select({ total: count() }).from(dataWargaTable)
   return hasil?.total ?? 0
 }
 
-// ---- sumber data awal UI sasaran (gabungan import) ----
-/**
- * Baris sasaran gabungan (`data_warga` + `data_warga_import`) yang ditampilkan
- * di halaman /sasaran.
- *
- * - `ref`      — `public_id` UUID untuk URL detail. NIK sengaja tidak dipakai
- *   sebagai path karena bocor ke history, access log, dan Referer.
- * - `rawId`    — identitas asal baris: NIK untuk `data_warga`, `raw_id`
- *   (`WRG-000001`) untuk import. Dipakai untuk kebutuhan internal/riwayat,
- *   bukan untuk URL.
- * - `nik`      — NIK asli 16 digit kalau valid; kalau tidak ada/tersimpan salah
- *   (bukan 16 digit), diganti "NIK sementara" hasil derive nomor `raw_id`
- *   (`WRG-000123` → `0000000000000123`) sebagai penanda data perlu diperbarui.
- * - `nikValid` / `needsUpdate` — turunan dari status NIK; UI memakai `needsUpdate`
- *   untuk badge peringatan dan menolak menyimpan NIK sementara sebagai NIK asli.
- *
- * NIK yang sama di kedua tabel diutamakan baris `data_warga` — isinya sudah
- * diverifikasi petugas, jadi import tidak menimpanya. Kolom tanpa padanan
- * (`provinsi`, `iks_besar`) tidak diproyeksikan, dan tidak ada yang ditebak.
- */
 export type BarisWargaGabungan = {
   ref: string
   rawId: string
@@ -690,9 +601,7 @@ export type BarisWargaGabungan = {
   jenis_kelamin: string
 }
 
-/** Proyeksi `data_warga` untuk sumber gabungan. Keberadaan baris ini menjadi
- *  penanda pemeriksaan selesai karena submit KR menyimpan warga lengkap di sini
- *  dalam transaksi yang sama. `updatedAt` mencatat submit KR terakhir. */
+// Keberadaan baris data_warga menandai pemeriksaan selesai; updatedAt mencatat submit KR terakhir.
 const SELECT_GABUNGAN_WARGA = sql`
     1                                 AS "prioritas",
     true                              AS "sudah_diperiksa",
@@ -715,12 +624,6 @@ const SELECT_GABUNGAN_WARGA = sql`
     jenis_kelamin::text              AS "jenis_kelamin"
 `
 
-/** Proyeksi `data_warga_import` ke nama field yang sama. `raw_id` dipakai sebagai
- *  `rawId`; NIK yang bukan 16 digit tidak bisa dipakai sebagai pengunci, jadi
- *  diganti "NIK sementara" hasil derive dari nomor `raw_id` (`WRG-000123` →
- *  `0000000000000123`). NIK sementara sama uniknya dengan `raw_id`, jadi aman
- *  untuk key React dan pencarian, dan `needs_update` menandai data perlu
- *  diperbarui. Kolom tanpa padanan dikosongkan, bukan ditebak. */
 const SELECT_GABUNGAN_IMPORT = sql`
     2                                 AS "prioritas",
     false                             AS "sudah_diperiksa",
@@ -745,14 +648,8 @@ const SELECT_GABUNGAN_IMPORT = sql`
     COALESCE(jenis_kelamin::text, '')             AS "jenis_kelamin"
 `
 
-/** Kolom `riwayat_ks_import` (nama camelCase) yang ditambahkan opsional ke baris
- *  warga di halaman detail sasaran. Tidak ada padanannya di `data_warga`, jadi
- *  nilainya dibiarkan apa adanya dari DB — `null` kalau baris riwayatnya tidak
- *  ada. Daftar kolomnya sudah ada di `SELECT_RIWAYAT_KS`. */
 export type RiwayatSasaran = Record<string, boolean | number | string | null>
 
-/** Parameter pencarian daftar sasaran. Semua opsional; `all` mengabaikan
- *  `page`/`pageSize` (dipakai ekspor seluruh data). */
 export interface QuerySasaranParams {
   q: string
   status: 'all' | 'Sudah' | 'Belum'
@@ -762,14 +659,6 @@ export interface QuerySasaranParams {
   all: boolean
 }
 
-/** Daftar warga sasaran satu halaman, lengkap dengan total (semua filter) dan
- *  jumlah per status. Sumber = `data_warga` digabung `data_warga_import`,
- *  di-dedupe per NIK (atau NIK sementara untuk import), `data_warga` menang.
- *
- * Filter dan halaman diproses di server supaya transfer antar jaringan kecil —
- *  hanya baris satu halaman (maks 10) yang dikirim, bukan 20 ribu baris import.
- *  `COUNT(*) OVER ()` sekaligus menghitung total setelah filter tanpa query kedua.
- */
 export async function querySasaranListPaged(
   p: QuerySasaranParams,
 ): Promise<{ rows: BarisWargaGabungan[]; total: number }> {
@@ -796,9 +685,7 @@ export async function querySasaranListPaged(
     : sql``
   const limit = p.all ? null : p.pageSize
   const offset = p.all ? null : (p.page - 1) * p.pageSize
-  // LIMIT/OFFSET sebagai bind parameter, bukan `sql.raw`. `sql.raw` menerima
-  // teks SQL mentah, jadi nilainya jadi bagian dari query — aman hanya
-  // selama tipe `number` yang menahan, dan tipe itu tidak ditegakkan runtime.
+  // Gunakan parameter bind (bukan sql.raw) karena tipe number tidak ditegakkan saat runtime.
   const batas = limit !== null ? sql`LIMIT ${limit} OFFSET ${offset}` : sql``
 
   const rows = await db.execute(sql`
@@ -852,15 +739,11 @@ export async function querySasaranListPaged(
   return { rows: rowsOut, total }
 }
 
-/** Ambil satu baris sasaran gabungan berdasarkan ref publik (`public_id`).
- *  Baris `data_warga` diutamakan kalau ref-nya ada di dua sumber — sama seperti
- *  daftar. Dipakai halaman detail, bukan scan daftar penuh. */
 export async function querySasaranByRef(
   ref: string,
 ): Promise<BarisWargaGabungan | null> {
   const cari = ref.trim()
-  // Cegah cast `::uuid` gagal untuk path sembarang; hasilnya sama seperti
-  // "tidak ditemukan", bukan error 500.
+  // Cegah cast ::uuid gagal pada path sembarang agar kembali null, bukan 500.
   if (!refSasaranValid(cari)) return null
   const rows = await db.execute(sql`
         SELECT ${SELECT_GABUNGAN_WARGA}
@@ -926,55 +809,10 @@ export function ringkasPemeriksaanSasaran(items: PenilaianRiwayat[]): Array<{
   })
 }
 
-const SELECT_RIWAYAT_KS = sql`
-    kepesertaan_jkn                     AS "kepesertaanJkn",
-   merokok                                AS "merokok",
-    tersedia_sarana_air_bersih          AS "tersediaSaranaAirBersih",
-    jenis_sumber_air_terlindung         AS "jenisSumberAirTerlindung",
-    tersedia_jamban_keluarga            AS "tersediaJambanKeluarga",
-    jenis_jamban_saniter                AS "jenisJambanSaniter",
-    diagnosis_odgj                      AS "diagnosisOdgj",
-    minum_obat_odgj_teratur             AS "minumObatOdgjTeratur",
-    ada_art_dipasung                    AS "adaArtDipasung",
-    perilaku_bab_dijamban               AS "perilakuBabDijamban",
-    perilaku_penggunaan_air_bersih      AS "perilakuPenggunaanAirBersih",
-    diagnosis_tb_paru                   AS "diagnosisTbParu",
-    minum_obat_tb_teratur               AS "minumObatTbTeratur",
-    batuk_berdahak_lebih_dari_2_minggu AS "batukBerdahakLebihDari2Minggu",
-    diagnosis_hipertensi                AS "diagnosisHipertensi",
-    pengkuran_tekanan_darah             AS "pengkuranTekananDarah",
-    minum_obat_hipertensi_teratur       AS "minumObatHipertensiTeratur",
-    sistolik                            AS "sistolik",
-    diastolik                           AS "diastolik",
-    pakai_kb                            AS "pakaiKb",
-    ket_kb                              AS "ketKb",
-    persalinan_di_faskes                AS "persalinanDiFaskes",
-    asi_eksklusif                       AS "asiEksklusif",
-    imunisasi_lengkap                   AS "imunisasiLengkap"
-`
+const { rawId: _rawIdRiwayat, ...KOLOM_RIWAYAT_KS } =
+  getColumns(riwayatKsImport)
 
-/**
- * Riwayat kesehatan keluarga dari `riwayat_ks_import` untuk satu NIK, diambil
- * lewat `raw_id` baris import yang NIK-nya sama.
- *
- * Kalau baris import tidak ada, hasilnya objek kosong; kalau baris import ada
- * tapi tidak punya baris riwayat, kolomnya `null` karena `LEFT JOIN`. Tidak
- * ditebak dari kolom lain.
- */
-/**
- * Riwayat kesehatan keluarga untuk satu warga, dicari lewat `raw_id`.
- *
- * Berbeda dari {@link queryRiwayatKsUntukNik} yang memakai NIK, versi ini memakai
- * kunci yang sebenarnya: `raw_id` di `riwayat_ks_import` adalah foreign key ke
- * `data_warga_import.raw_id` (`src/lib/schema/data-import.ts:66-71`), relasinya
- * 1:1. NIK hanya dipakai sebagai cadangan ketika warga tidak punya `raw_id`
- * (warga hasil kunjungan sebelumnya tidak pernah menyimpan kunci itu).
- *
- * `ada` membedakan "tidak punya baris riwayat" dari "punya baris tapi semua
- * kolomnya `null"`. Tanpa itu, pemanggil tidak bisa tahu apakah kosong berarti
- * tidak ada data atau memang tidak diperiksa, dan dua kasus itu butuh perlakuan
- * berbeda.
- */
+// Prioritaskan raw_id (FK 1:1 riwayat_ks_import); NIK hanya cadangan karena data_warga tak menyimpan raw_id.
 export async function queryRiwayatKsUntukWarga(kunci: {
   rawId: string
   nik: string
@@ -984,36 +822,35 @@ export async function queryRiwayatKsUntukWarga(kunci: {
   if (!rawId && !nik) return { ada: false, nilai: {} }
 
   const syarat = rawId
-    ? sql`riwayat_ks_import.raw_id = ${rawId}`
-    : sql`data_warga_import.nik = ${nik} OR data_warga_import.raw_id = ${nik}`
+    ? eq(riwayatKsImport.rawId, rawId)
+    : or(eq(dataWargaImport.nik, nik), eq(dataWargaImport.rawId, nik))
 
-  const rows = await db.execute(sql`
-        SELECT true AS "ada", ${SELECT_RIWAYAT_KS}
-        FROM riwayat_ks_import
-        LEFT JOIN data_warga_import ON data_warga_import.raw_id = riwayat_ks_import.raw_id
-        WHERE ${syarat}
-        LIMIT 1
-    `)
-  const [row] = rows as unknown as Array<{ ada: boolean } & RiwayatSasaran>
-  if (!row) return { ada: false, nilai: {} }
-  const { ada, ...nilai } = row
-  return { ada: true, nilai }
+  const [nilai] = await db
+    .select(KOLOM_RIWAYAT_KS)
+    .from(riwayatKsImport)
+    .leftJoin(dataWargaImport, eq(dataWargaImport.rawId, riwayatKsImport.rawId))
+    .where(syarat)
+    .limit(1)
+  return nilai ? { ada: true, nilai } : { ada: false, nilai: {} }
 }
 
 export async function queryRiwayatKsUntukNik(
   nik: string,
 ): Promise<RiwayatSasaran> {
-  const rows = await db.execute(sql`
-        SELECT ${SELECT_RIWAYAT_KS}
-        FROM data_warga_import
-        LEFT JOIN riwayat_ks_import ON riwayat_ks_import.raw_id = data_warga_import.raw_id
-        WHERE data_warga_import.nik = ${nik}
-           OR data_warga_import.raw_id = ${nik}
-           OR lpad(regexp_replace(data_warga_import.raw_id, '[^0-9]', '', 'g'), 16, '0') = ${nik}
-        ORDER BY data_warga_import.raw_id
-        LIMIT 1
-    `)
-  const [row] = rows as unknown as RiwayatSasaran[]
+  const [row] = await db
+    .select(KOLOM_RIWAYAT_KS)
+    .from(dataWargaImport)
+    .leftJoin(riwayatKsImport, eq(riwayatKsImport.rawId, dataWargaImport.rawId))
+    .where(
+      or(
+        eq(dataWargaImport.nik, nik),
+        eq(dataWargaImport.rawId, nik),
+        // Cocok dengan NIK sementara yang dibentuk `SELECT_GABUNGAN_IMPORT`.
+        sql`lpad(regexp_replace(${dataWargaImport.rawId}, '[^0-9]', '', 'g'), 16, '0') = ${nik}`,
+      ),
+    )
+    .orderBy(asc(dataWargaImport.rawId))
+    .limit(1)
   return row ?? {}
 }
 
@@ -1051,9 +888,6 @@ export async function querySurveyStatsByNik(
             AND anggota->>'nik' ~ '^[0-9]{16}$'
             ${filterNik}`
     : sql``
-  // Kolom NIK di `surveys` bernama `wargaNik` (dulu `nik`, sudah di-rename saat
-  // tabel dibuat ulang ke schema v2). Nama lama di sini bikin query gagal runtime
-  // dengan "column nik does not exist", bukan error TypeScript.
   const rows = await db.execute(sql`
         WITH kunjungan AS (
           SELECT s."wargaNik" AS nik, s."tanggal"

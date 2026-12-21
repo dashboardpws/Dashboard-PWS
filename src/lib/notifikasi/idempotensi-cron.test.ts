@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { kunciIdempotensi, tanggalWib } from './idempotensi'
+import { kunciIdempotensi, tanggalWib } from './idempotensi-cron'
 
 describe('tanggalWib', () => {
   it('memakai tanggal Jakarta, bukan UTC', () => {
-    // 2026-11-07T18:30:00Z = 2026-11-08 01:30 WIB.
     expect(tanggalWib(new Date('2026-11-07T18:30:00Z'))).toBe('2026-11-08')
   })
 

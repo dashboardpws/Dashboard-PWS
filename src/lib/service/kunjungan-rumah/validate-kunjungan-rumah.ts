@@ -24,7 +24,6 @@ export interface ValidateInput {
   ttd: string
   fotos: KunjunganRumahFoto[]
   templates: KunjunganRumahTemplates
-  /** Isian section generik; opsional supaya pemanggil lama tetap valid. */
   tambahan?: Record<string, string>
 }
 
@@ -66,8 +65,6 @@ export function validateKunjunganRumah(input: ValidateInput): {
       ok = false
     }
   }
-  // [perbaikan] petugas wajib dipilih — expect: simpan baru selalu gagal tanpa petugas;
-  //   record lama (tanpa petugasId) diminta pilih sekali saat diedit ulang.
   if (!info.petugasId.trim()) {
     nextInvalid.petugasId = true
     ok = false
@@ -108,14 +105,7 @@ export function validateKunjunganRumah(input: ValidateInput): {
         ok = false
       }
     }
-    if (m.nik) {
-      if (!seen.has(m.nik)) seen.add(m.nik)
-      else {
-        /* duplikat sudah ditandai di atas */
-      }
-    } else {
-      // tetap lacak agar \u201ckosong\u201d tidak dianggap duplikat palsu
-    }
+    if (m.nik) seen.add(m.nik)
     if (!m.nama.trim()) {
       const hasNamaReq = templates.anggota.some(
         (f) => f.id === 'nama' && f.required && f.active,
@@ -180,8 +170,6 @@ export function validateKunjunganRumah(input: ValidateInput): {
     }
   }
 
-  // Section generik dari Form Builder. Field wajib di section nonaktif tidak
-  // ditagih, dan record lama tanpa `tambahan` tidak pernah dianggap invalid.
   for (const section of templates.sections) {
     if (!section.active || section.kind !== 'form_generik') continue
     for (const f of section.fields.filter((x) => x.active && x.required)) {
@@ -225,19 +213,13 @@ export function validateKunjunganRumah(input: ValidateInput): {
     ok = false
   }
 
-  // [perbaikan] warga sasaran harus punya baris anggota dengan NIK yang sama —
-  //   expect: kolom `pekerjaan` (dan `tgl_lahir`, `jenis_kelamin`, `status_kawin`,
-  //   `pendidikan`) di `data_warga` hanya ada di baris anggota, bukan di
-  //   `KeluargaInfo`. Tanpa baris itu, insert warga ditolak server dengan pesan
-  //   yang tidak terbaca dari form.
+  // Kolom data_warga (pekerjaan, tgl_lahir, dll.) diambil dari baris anggota ber-NIK sama.
   const kepala = anggotaKepalaKeluarga(anggota, nikSasaran)
   if (nikSasaran && !kepala) {
     nextInvalid.anggotaNik = true
     ok = false
   } else if (kepala && !kePekerjaan(kepala.pekerjaan)) {
-    // Nilai `pekerjaan` dari form memakai label pendek ("Swasta", "Tidak
-    // bekerja"); `kePekerjaan` mengenali label enum `data_warga`. Nilai yang
-    // tidak dikenal ditolak di sini, bukan dibiarkan gagal di Postgres.
+    // Validasi label pendek pekerjaan ke enum data_warga di sini sebelum gagal di Postgres.
     nextInvalid[`pekerjaan:${kepala.id}`] = true
     ok = false
   }

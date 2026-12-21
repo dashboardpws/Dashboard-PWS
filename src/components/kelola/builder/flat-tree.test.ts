@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flattenDatar, getOrphanFieldIds } from './tree'
+import { flattenDatar, getOrphanFieldIds } from './flat-tree'
 import type { DraftField, DraftSection } from './types'
 
 function section(clientId: string): DraftSection {
@@ -55,7 +55,6 @@ describe('flattenDatar', () => {
   })
 
   it('tidak membuang field yatim yang clientId-nya sama dengan field sah', () => {
-    // Identitas objek dipakai agar draft korup dengan clientId ganda tetap terlihat semua.
     const flat = flattenDatar(
       [section('s1')],
       [field('f1', 's1'), field('f1', 's-hilang')],

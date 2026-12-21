@@ -9,14 +9,12 @@ import type {
 } from '@/lib/form-builder/engine/types'
 import { evaluasiVisibilitas } from '@/lib/form-builder/engine/visibilitas'
 
-/** Field runtime yang nilainya bisa dipetakan satu-ke-satu ke state KR. */
 export interface KrFieldBinding {
   fieldId: string
   path: string
   sectionId?: string
 }
 
-/** State KR lama tetap menjadi bentuk record yang disimpan. */
 export type LegacyKRState = KunjunganRumahState
 
 function bacaPath(root: unknown, path: string): unknown {
@@ -54,11 +52,7 @@ function tulisPath<T>(root: T, path: string, value: unknown): T {
   return result as T
 }
 
-/**
- * Buat binding untuk field tunggal KR. Field anggota dan sasaran berulang
- * sengaja tidak dipetakan di sini: satu UUID mewakili banyak baris dan engine
- * belum menerima konteks instance untuk memilih baris yang harus diubah.
- */
+// Field anggota/sasaran berulang tidak dipetakan: satu UUID mewakili banyak baris tanpa konteks instance.
 export function buatKrFieldBindings(
   templates: KunjunganRumahTemplates,
 ): KrFieldBinding[] {
@@ -82,7 +76,6 @@ export function buatKrFieldBindings(
   )
 }
 
-/** Evaluasi aturan yang seluruh trigger dan target-nya punya binding KR. */
 export function evaluasiVisibilitasKR(params: {
   state: LegacyKRState
   bindings: readonly KrFieldBinding[]
@@ -111,7 +104,6 @@ export function evaluasiVisibilitasKR(params: {
   })
 }
 
-/** Bersihkan nilai state KR ketika field/section yang terikat disembunyikan. */
 export function bersihkanFieldTersembunyiKR(params: {
   state: LegacyKRState
   bindings: readonly KrFieldBinding[]
@@ -147,7 +139,6 @@ export function bersihkanFieldTersembunyiKR(params: {
   }
 }
 
-/** Terapkan hasil visibilitas ke template tanpa mengubah data definisi aslinya. */
 export function templateTerlihatKR(
   templates: KunjunganRumahTemplates,
   visibilitas: HasilEvaluasiVisibilitas,
@@ -190,7 +181,6 @@ export function templateTerlihatKR(
   }
 }
 
-/** Ratakan state KR ke jawaban UUID, sekaligus pertahankan snapshot legacy. */
 export function krStateToAnswers(
   krState: Partial<LegacyKRState>,
   bindings: readonly KrFieldBinding[] = [],
@@ -214,7 +204,6 @@ export function krStateToAnswers(
   return answers
 }
 
-/** Terapkan jawaban hasil engine ke state KR tanpa mengganti properti tetangga. */
 export function answersToKrState(
   answers: Record<string, unknown>,
   previousState: LegacyKRState,
@@ -254,7 +243,6 @@ export function answersToKrState(
   return next
 }
 
-/** Jalankan hanya rule yang target UUID-nya punya binding ke state KR. */
 export function terapkanAutofillKeStateKR(params: {
   state: LegacyKRState
   bindings: readonly KrFieldBinding[]
@@ -271,8 +259,7 @@ export function terapkanAutofillKeStateKR(params: {
     answers: krStateToAnswers(state, bindings),
     rules: rules
       .filter((rule) => targetIds.has(rule.targetFieldId))
-      // Nama KK juga dipakai untuk mencari saran. Jangan sampai pilihan warga
-      // mengganti teks yang sedang diketik kader melalui rule mode `timpa`.
+      // info.namaKK merangkap input pencarian, jadi cegah mode timpa menimpa ketikan kader.
       .map((rule) =>
         pathPerField.get(rule.targetFieldId) === 'info.namaKK'
           ? { ...rule, mode: 'isi_kosong' }

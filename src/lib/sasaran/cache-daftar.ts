@@ -62,12 +62,9 @@ export async function simpanCacheDaftarSasaran(
       transaction.onabort = () => reject(transaction.error)
     })
     db.close()
-  } catch {
-    // Cache hanya mempercepat tampilan; kegagalannya tidak boleh mengganggu data.
-  }
+  } catch {}
 }
 
-/** Hapus cache lama agar daftar berikutnya dibaca ulang dari server. */
 export async function hapusCacheDaftarSasaran(): Promise<void> {
   if (typeof indexedDB === 'undefined') return
   try {
@@ -83,7 +80,5 @@ export async function hapusCacheDaftarSasaran(): Promise<void> {
     } finally {
       db.close()
     }
-  } catch {
-    // Penyegaran tetap diteruskan meski browser gagal menghapus cache.
-  }
+  } catch {}
 }

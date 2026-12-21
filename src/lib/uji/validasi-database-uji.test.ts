@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { pastikanDatabaseUji } from './database-uji'
+import { pastikanDatabaseUji } from './validasi-database-uji'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -11,7 +11,6 @@ describe('pastikanDatabaseUji', () => {
     vi.stubEnv('DATABASE_URL', '')
     expect(() => pastikanDatabaseUji()).toThrow('DATABASE_URL belum diisi.')
 
-    // URL rusak tetap ditolak secara fail-closed meski memuat kata "uji".
     vi.stubEnv('DATABASE_URL', 'bukan-url-tetapi-ada-katanya-uji')
     expect(() => pastikanDatabaseUji()).toThrow(/tidak valid/)
   })
@@ -29,6 +28,8 @@ describe('pastikanDatabaseUji', () => {
     'postgresql://user:test@db.production.internal/dashboard_pws',
     'postgresql://user:pass@db.dev.production.internal/dashboard_pws',
     'postgresql://user:pass@db.production.internal/dashboard_pws?schema=staging',
+    'postgresql://user:pass@db.production.internal/prod_localhost',
+    'postgresql://user:pass@db.production.internal/prod_127.0.0.1',
   ])('menolak penanda uji di luar nama database: %s', (url) => {
     vi.stubEnv('DATABASE_URL', url)
     expect(() => pastikanDatabaseUji()).toThrow(/bukan database uji/)

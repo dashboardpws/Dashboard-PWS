@@ -1,60 +1,10 @@
-/**
- * Seeder data referensi: wilayah kerja, fasilitas kesehatan, dan pengguna awal.
- *
- * INI BUKAN SEEDER FORM. File ini tidak menyentuh `forms` sama sekali; lihat
- * `scripts/seed-form-defaults.ts` untuk form bawaan. Pemisahan ini penting
- * karena aturan mainannya berbeda: form bawaan tidak boleh ditimpa, sedangkan
- * data referensi boleh diperbarui selama tidak merusak relasi.
- *
- * MENGAPA DATA INI ADA DI SEEDER
- * ------------------------------
- * `users.fasKesId` NOT NULL, jadi tidak ada akun petugas yang bisa dibuat
- * sebelum `fasilitas_kesehatan` terisi. Keduanya kosong setelah database di-reset,
- * dan tanpa isinya dropdown petugas di Form Kunjungan Rumah / Form Kegiatan,
- * form Staff di /kelola, dan daftar kader di Rekap semuanya kosong.
- *
- * SEMUA ANGKA DI BAWAH DARI DATA NYATA, BUKAN TEBAKAN
- * ---------------------------------------------------
- * Nilai `kecamatan` dan pasangan `fasilitas -> kelurahan` diambil dari
- * `data_warga_import` yang masih ada di database (20.454 baris):
- *
- *     PANGGUNGREJO | TRAJENG        7.265
- *     PANGGUNGREJO | NGEMPLAKREJO   6.357
- *     PANGGUNGREJO | TAMBA'AN       3.796
- *     PANGGUNGREJO | MAYANGAN       3.036
- *
- * Pasangan nama Posyandu -> kelurahan diambil dari 6 baris `admin_staff` di
- * backup pra-reset `drizzle/backup/pre_optionB_20260928_151643.dump`:
- *
- *     Melati 1  | Trajeng         (Siti Aminah, Kader)
- *     Mawar 2   | Tambaan         (Budi Santoso, Kader)
- *     Kenanga   | Ngemplakrejo    (Siti Nurhaliza, Bidan)
- *     Flamboyan | Mayangan        (Dewi Lestari, Perawat; Agus Wijaya, Kader)
- *
- * CATATAN EJAAN: `data_warga_import` menulis kelurahan sebagai "TAMBA'AN" (dengan
- * tanda kutip), sedangkan `KELS` di `src/lib/constants.ts` dan data `admin_staff`
- * lama menulis "Tambaan" (tanpa). Yang dipakai di sini adalah "Tambaan" supaya
- * konsisten dengan `KELS`, karena seluruh dropdown dan filter rekap memakai
- * `KELS`, bukan kolom isi `data_warga_import`. Kalau nanti `data_warga_import`
- * dimPORT ke `data_warga`, kedua ejaan itu harus dinormalkan bersama.
- *
- * ATURAN IDEMPOTEN
- * ----------------
- * Semua langkah pakai ON CONFLICT DO NOTHING lalu SELECT balik, jadi menjalankan
- * `pnpm db:seed` berulang kali aman dan tidak pernah menimpa editan admin.
- */
 import { and, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/server/db.server'
 import { fasilitasKesehatan, users, wilayahKerja } from '@/lib/schema/schema'
 
-/** `kecamatan` tunggal, dari `data_warga_import`. */
 const KECAMATAN = 'PANGGUNGREJO'
 
-/**
- * Fasilitas yang di-seed. Nama diambil dari `POSY` di `src/lib/constants.ts`
- * dan disimpan ke `fasilitas_kesehatan.nama`. Pasangan kelurahan dari data
- * `admin_staff` pra-reset.
- */
+/** Nama harus cocok dengan `POSY` di `src/lib/constants.ts` agar konsisten dengan filter dan dropdown. */
 const FASILITAS_AWAL: ReadonlyArray<{ nama: string; kelurahan: string }> = [
   { nama: 'Melati 1', kelurahan: 'Trajeng' },
   { nama: 'Mawar 2', kelurahan: 'Tambaan' },
@@ -62,19 +12,7 @@ const FASILITAS_AWAL: ReadonlyArray<{ nama: string; kelurahan: string }> = [
   { nama: 'Flamboyan', kelurahan: 'Mayangan' },
 ]
 
-/**
- * Kader yang dibuat ulang dari baris `admin_staff` pra-reset.
- *
- * `username` lama DIBUANG: tidak ada kolomnya di `users`, dan login memakai PIN
- * global, jadi username tidak pernah dipakai untuk masuk. `peran` lama juga
- * dibuang: kolom `users.role` sudah dihapus dari skema karena tidak pernah
- * membatasi apa pun, dan tabel `users` sekarang murni daftar kader. Baris yang
- * dulu berperan admin (dr. Ayu Rahmawati) ikut dibuang — dia mengelola aplikasi,
- * bukan mencatat kunjungan, jadi tidak punya tempat di registry kader.
- *
- * `aktif` mengikuti kolom "on" lama. Agus Wijaya sengaja `aktif: false` karena
- * sudah nonaktif sebelum reset, jadi rekap lama juga tidak menghitungnya.
- */
+/** Agus Wijaya sengaja `aktif: false` untuk mempertahankan status nonaktif data awal agar tidak ikut terhitung di rekap. */
 const PENGGUNA_AWAL: ReadonlyArray<{
   nama: string
   phone: string | null
@@ -120,7 +58,6 @@ export interface LaporanReference {
   dilewati: string[]
 }
 
-/** `wilayah_kerja` punya unique (kecamatan, kelurahan), aman dipakai ON CONFLICT. */
 async function seedWilayahKerja(): Promise<{
   dibuat: string[]
   dilewati: string[]
@@ -154,13 +91,7 @@ async function seedWilayahKerja(): Promise<{
   return { dibuat, dilewati }
 }
 
-/**
- * `fasilitas_kesehatan` tidak punya unique constraint yang bisa di-ON CONFLICT-kan
- * (hanya index non-unique di `wilayahKerjaId`), jadi di-pakai memakai SELECT
- * `(nama, fasKesType)` di dalam transaksi. Race antar-seeder tetap mungkin
- * membuat duplikat, tapi seeder ini satu-satunya penulisnya dan selalu dijalankan
- * manual, jadi risikonya kecil.
- */
+/** `fasilitas_kesehatan` tidak punya unique constraint, jadi idempotensi dicek manual lewat SELECT `(nama, fasKesType, wilayahKerjaId)`. */
 async function seedFasilitas(
   wilayahId: Map<string, number>,
 ): Promise<{ dibuat: string[]; dilewati: string[] }> {
@@ -191,9 +122,6 @@ async function seedFasilitas(
       nama: f.nama,
       fasKesType: 'Posyandu',
       wilayahKerjaId,
-      // `alamat` NOT NULL tapi data lama `admin_staff` tidak menyimpannya. Kosongkan
-      // supaya jelas "belum diisi" daripada mengarang alamat. Form Staff yang
-      // menampilkan alamat bisafilled-in nanti.
       alamat: '',
     })
     dibuat.push(f.nama)
@@ -235,7 +163,6 @@ async function seedPengguna(
 }
 
 export async function seedReferenceData(): Promise<LaporanReference> {
-  // foreign key butuh urut: wilayah -> fasilitas -> pengguna.
   const wilayah = await seedWilayahKerja()
 
   const barisWilayah = await db
@@ -253,8 +180,6 @@ export async function seedReferenceData(): Promise<LaporanReference> {
 
   const pengguna = await seedPengguna(fasilitasId)
 
-  // Sanity check: registry pengguna harus punya minimal satu petugas aktif,
-  // kalau tidak semua dropdown petugas akan kosong tanpa error yang jelas.
   const [petugas] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(users)

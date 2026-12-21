@@ -59,7 +59,6 @@ export function cachedKunjunganRumahDashboardPage(
   return request
 }
 
-/** Hasil drawer harus dibaca ulang setelah ada record yang berubah. */
 export function invalidateKunjunganRumahDashboardCache() {
   cacheVersion += 1
   cache.clear()

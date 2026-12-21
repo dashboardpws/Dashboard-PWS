@@ -1,13 +1,3 @@
-/**
- * Normalisasi daftar ART dari payload `record_legacy` untuk collapse
- * "Pratinjau Data" di halaman laporan.
- *
- * Record kunjungan rumah menyimpan anggota sebagai `anggota`; payload lama
- * memakai `anggotaKeluarga`. Keduanya dibaca supaya submit lama tetap bisa
- * dibuka. Hanya identitas yang diambil — laporan butuh daftar ART, bukan
- * seluruh isian kunjungan.
- */
-
 export interface AnggotaRingkas {
   nama: string
   nik: string
@@ -28,11 +18,7 @@ function daftarAnggota(payload: unknown): unknown[] {
   return []
 }
 
-/**
- * Baris yang seluruh identitasnya kosong dibuang. Baris seperti itu bisa
- * tersimpan saat kader menekan "+ Tambah anggota" lalu langsung menyimpan;
- * deretan tanda hubung di laporan hanya menambah noise.
- */
+// Buang baris kosong yang tersimpan saat kader menekan "+ Tambah anggota" tanpa mengisinya.
 export function ringkasAnggota(payload: unknown): AnggotaRingkas[] {
   return daftarAnggota(payload).flatMap((baris) => {
     if (!baris || typeof baris !== 'object') return []

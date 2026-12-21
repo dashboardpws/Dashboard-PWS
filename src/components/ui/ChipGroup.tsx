@@ -15,7 +15,6 @@ export interface ChipGroupProps {
   dark?: boolean
   className?: string
   chipProps?: Partial<ChipProps>
-  /** Opsi jika ingin Chip di-scroll horizontal pada mobile agar tidak banyak baris */
   scrollableOnMobile?: boolean
 }
 
@@ -36,7 +35,6 @@ export function ChipGroup({
   return (
     <div
       className={cn(
-        // Gap dirapatkan dari gap-2 (8px) menjadi gap-1.5 (6px)
         'flex gap-1.5',
         scrollableOnMobile
           ? 'overflow-x-auto pb-1 no-scrollbar -mx-1 px-1'

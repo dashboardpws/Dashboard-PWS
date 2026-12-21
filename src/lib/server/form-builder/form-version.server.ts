@@ -14,10 +14,6 @@ import type {
 } from '@/lib/service/form-builder/validasi'
 import { catatAudit } from './audit.server'
 
-/**
- * Error validasi Form Builder. Dibedakan dari error lain supaya route bisa
- * membalas 400 dengan pesan yang bisa ditampilkan ke petugas, bukan 500.
- */
 export class KesalahanValidasi extends Error {
   readonly kode: KodeValidasi
   readonly status = 400
@@ -45,16 +41,7 @@ function hitungStruktur(schemaValue: unknown) {
 }
 
 type Db = typeof db
-/**
- * Handle transaksi dari `db.transaction(...)`. Diturunkan dari tipe `db` sendiri
- * supaya tidak perlu paket atau file lain hanya untuk satu alias.
- */
 type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0]
-/**
- * Kueri boleh jalan di koneksi biasa (`db`) atau di transaksi yang sedang
- * berjalan. Dipakai pemanggil yang menerima transaksi dari luar supaya seluruh
- * pekerjaannya ikut commit/rollback bersama pemanggil.
- */
 type Executor = Db | DbTx
 
 async function ambilStatusVersi(
@@ -69,11 +56,6 @@ async function ambilStatusVersi(
   return baris[0]?.status ?? null
 }
 
-/**
- * Dipanggil sebelum setiap perubahan struktur (section, field, pilihan jawaban).
- * Ini penjaga utama "versi published tidak diedit langsung": begitu published,
- * struktur form membeku dan perubahan harus lewat versi baru.
- */
 export async function assertVersiBisaDiubah(
   formVersionId: string,
   executor: Pick<Db, 'select'> = db,
@@ -81,25 +63,6 @@ export async function assertVersiBisaDiubah(
   pastikan(validasiEdisiVersi(await ambilStatusVersi(executor, formVersionId)))
 }
 
-/**
- * Terbitkan satu versi form.
- *
- * Satu form hanya boleh punya satu versi `published`. Aturan itu dijaga di sini:
- * versi published lama DIARSIPKAN lebih dulu, lalu versi baru ditulis, dan
- * keduanya dalam satu transaksi. Kalau archiving tidak dilakukan, form punya
- * dua versi published dan pemanggil seperti `daftarFormulirTerisi()` akan
- * menampilkan form yang sama dua kali.
- *
- * Transaksi dipakai karena archiving lalu publishing harus atomik: kalau tidak,
- * ada celah di mana form tidak punya versi published sama sekali dan petugas
- * yang sedang mengisi survei tidak bisa memuat definisi form.
- *
- * Kunci baris `for update` di bawah mencegah dua publish paralel mengarsipkan
- * versi published yang sama. Kalau nanti aturan ini perlu ditegakkan database
- * juga, partial unique index-nya satu baris: `create unique index
- * form_versions_one_published_per_form on form_versions (formId) where status =
- * 'published';`
- */
 export async function terbitkanVersiForm(
   formVersionId: string,
   opts: { actorId?: string | null; now?: Date } = {},
@@ -107,9 +70,7 @@ export async function terbitkanVersiForm(
   const now = opts.now ?? new Date()
 
   const hasil = await db.transaction(async (tx) => {
-    // Kunci baris versi dulu supaya dua publish paralel tidak sama-sama membaca
-    // status lama lalu sama-sama memutuskan untuk mengarsipkan versi yang sama.
-    // Satu-satunya tempat publish dilindungi dari konkurensi.
+    // Kunci baris agar dua publish paralel tidak sama-sama membaca status lama.
     await tx.execute(
       sql`select 1 from form_versions where id = ${formVersionId} for update`,
     )
@@ -134,8 +95,7 @@ export async function terbitkanVersiForm(
     }
     pastikan(validasiTerbitkanVersi(versi.status))
 
-    // publishedAt ikut dikosongkan saat diarsipkan. Ini aman karena check
-    // constraint hanya mewajibkan publishedAt pada baris berstatus 'published'.
+    // publishedAt dikosongkan; check constraint hanya mewajibkannya untuk status 'published'.
     await tx
       .update(formVersions)
       .set({ status: 'archived', publishedAt: null, updatedAt: now })
@@ -154,8 +114,7 @@ export async function terbitkanVersiForm(
     return { formId: versi.formId, version: versi.version, publishedAt: now }
   })
 
-  // Audit ditulis DI LUAR transaksi. Kalau publish dibatalkan, tidak boleh ada
-  // jejak audit yang menyatakan versi tayang padahal sebenarnya tidak tayang.
+  // Audit ditulis di luar transaksi agar rollback tidak meninggalkan jejak publish palsu.
   await catatAudit({
     userId: opts.actorId ?? null,
     aksi: 'publish',
@@ -171,15 +130,6 @@ export async function terbitkanVersiForm(
   return hasil
 }
 
-/**
- * Versi asal yang strukturnya akan disalin ke draft baru.
- *
- * Kalau `dariVersiId` diberikan, versinya divalidasi dulu: sumber dari form lain
- * harus ditolak, bukan diam-diam menghasilkan draft kosong. Tanpa sumber
- * eksplisit, dipakai versi published terbaru supaya perubahan tayang tidak
- * hilang. Form yang belum pernah tayang memang tidak punya sumber, dan itu
- * bukan error: draft-nya tetap dibuat kosong.
- */
 async function cariVersiAsal(
   executor: Executor,
   formId: number,
@@ -217,14 +167,6 @@ async function cariVersiAsal(
   return terbaru[0]?.id ?? null
 }
 
-/**
- * Salin struktur (section, field, pilihan jawaban) dari satu versi ke versi baru.
- *
- * Semuanya bulk insert: form nyata punya ratusan field, jadi insert per baris
- * akan jadi ratusan round-trip ke database. Id baru dipetakan ke id lama
- * karena `form_fields.sectionId` menunjuk baris versi asal, sedangkan versi baru
- * harus hanya menunjuk baris versi baru.
- */
 async function salinStruktur(
   executor: Executor,
   formVersionIdBaru: string,
@@ -248,20 +190,8 @@ async function salinStruktur(
     .where(eq(formVersions.id, formVersionIdBaru))
 }
 
-/**
- * Buat draft berikutnya dari versi yang ada.
- *
- * Dipakai saat admin mau mengubah form yang sudah tayang: versi published lama
- * dibekukan (lihat assertVersiBisaDiubah), jadi perubahan harus punya tempat
- * baru. Nomor versi dihitung dari yang terbesar, bukan dari jumlah baris, supaya
- * aman dari versi archived bernomor lebih besar. Dengan begitu penomoran selalu
- * naik dan tidak bentrok dengan unique index (formId, version).
- *
- * `opts.tx` dipakai pemanggil yang sudah punya transaksi sendiri. Tanpa itu
- * fungsi ini membuka `db.transaction` baru, yang mengambil koneksi pool lain
- * dan tidak melihat baris yang belum commit pemanggil — termasuk baris `forms`
- * baru, sehingga insert versi gagal FK.
- */
+// Nomor versi memakai max()+1 (bukan count) agar aman dari versi archived bernomor lebih tinggi.
+// Teruskan opts.tx bila pemanggil sedang dalam transaksi agar insert versi melihat baris forms yang belum commit.
 export async function buatDraftBerikutnya(
   formId: number,
   opts: { dariVersiId?: string; tx?: DbTx } = {},
@@ -294,8 +224,6 @@ export async function buatDraftBerikutnya(
       })
     }
 
-    // Struktur ikut disalin supaya petugas mengubah form yang sudah ada dari
-    // isian yang sudah ada, bukan dari layar kosong.
     if (versiAsalId) {
       await salinStruktur(executor, baru.id, versiAsalId, version)
     }
@@ -303,26 +231,15 @@ export async function buatDraftBerikutnya(
     return baru.id
   }
 
-  // Transaksi dibuka tepat satu kali: kalau pemanggil sudah memberi `tx`,
-  // membuka `db.transaction` kedua akan memecah atomisitasnya.
   return opts.tx ? await buat(opts.tx) : await db.transaction(buat)
 }
 
-/** Hasil hapus draft, supaya UI bisa menyebut angka yang benar-benar hilang. */
 export interface HasilHapusDraftVersi {
   jumlahSection: number
   jumlahField: number
   jumlahVersiSisa: number
 }
 
-/**
- * Isi satu versi draft atau arsip, dipakai dialog konfirmasi sebelum dihapus.
- *
- * Dipisah dari `hapusDraftVersiForm` supaya admin bisa melihat angka yang akan
- * hilang tanpa harus menekan tombol dulu. Server tetap yang menghitungnya —
- * angka dari klien bisa saja kedaluwarsa di antara dialog dibuka dan tombol
- * ditekan, jadi `hapusDraftVersiForm` menghitung ulang sendiri.
- */
 export async function ringkasanHapusDraftVersiForm(
   formVersionId: string,
 ): Promise<RingkasanHapusDraft> {
@@ -349,28 +266,12 @@ export async function ringkasanHapusDraftVersiForm(
   return { jumlahSubmit: baris.jumlahSubmit, ...hitungStruktur(baris.schema) }
 }
 
-/**
- * Hapus satu versi draft atau arsip beserta strukturnya di database.
- *
- * Yang ikut terhapus: section, field, dan pilihan jawaban. Ketiganya cascade
- * dari `form_versions`, jadi tidak perlu dihapus manual — cascade inilah yang
- * membuat `form_field_options` ikut hilang lewat `form_fields`, bukan langsung
- * dari versi.
- *
- * Kelayakan hapus ditegakkan ulang di dalam transaksi. Isian yang sudah ada
- * menghalangi penghapusan supaya histori submission tidak ikut hilang.
- *
- * Audit ditulis setelah transaksi selesai, mengikuti `terbitanVersiForm`: kalau
- * insert audit gagal, versinya sudah benar-benar terhapus, dan menolak penghapusan
- * demi audit hanya akan membuat admin bingung.
- */
 export async function hapusDraftVersiForm(
   formVersionId: string,
   opts: { actorId?: string | null } = {},
 ): Promise<HasilHapusDraftVersi> {
   const hasil = await db.transaction(async (tx) => {
-    // Kunci baris versi supaya dua hapus paralel tidak sama-sama lolos
-    // pemeriksaan "versi ini masih ada" lalu sama-sama DELETE.
+    // Kunci baris agar dua hapus paralel tidak lolos validasi bersamaan.
     await tx.execute(
       sql`select 1 from form_versions where id = ${formVersionId} for update`,
     )
@@ -400,9 +301,6 @@ export async function hapusDraftVersiForm(
       .where(eq(formVersions.formId, versi.formId))
     const jumlahVersi = hitungVersi?.total ?? 0
 
-    // Hitung di dalam transaksi yang sama supaya angka `jumlahVersi` benar
-    // pada saat barisnya dikunci. Count di luar transaksi bisa melihat versi
-    // yang baru saja dihapus oleh sesi lain.
     const [ringkasan] = await tx
       .select({
         jumlahSubmit: sql<number>`(
@@ -415,10 +313,6 @@ export async function hapusDraftVersiForm(
       .where(eq(formVersions.id, formVersionId))
       .limit(1)
 
-    // Baris versi sudah terkunci `for update` di atas, jadi select ini pasti
-    // menemukan tepat satu baris. Tidak ada fallback: kalau barisnya hilang,
-    // itu kondisi yang tidak mungkin dan menutupinya dengan angka nol membuat
-    // pesan penolakan salah menyalahkan isian yang sebenarnya nol.
     if (!ringkasan) {
       throw new KesalahanValidasi({
         ok: false,

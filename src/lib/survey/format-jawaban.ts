@@ -1,21 +1,3 @@
-/**
- * Ubah jawaban `survey_entries.value` (jsonb) jadi teks yang bisa dibaca.
- *
- * Dipakai panel detail riwayat submit. Bentuk jsonb-nya sudah dijaga
- * `validasiNilaiField` di `src/lib/service/form-builder/validasi.ts`, jadi
- * pemetaan di sini mengikuti bentuk itu per tipe — bukan menebak dari isi:
- *   - `text`/`textarea` → string, `number` → number, `date`/`time` → string
- *   - `select`/`radio` → `string` yang dipetakan ke label opsi
- *   - `checkbox` → `string[]`, masing-masing dipetakan ke label opsi
- *   - `group` → array object datar `{ kolom1, kolom2, ... }`
- *   - `image` → array `{ name, path, url? }`, ditampilkan sebagai jumlah foto
- *   - `file` → belum didukung, jadi "—"
- *
- * Nilai yang tidak sesuai bentuk yang diharapkan TIDAK dilempar error: record
- * yang tidak bisa dibaca tetap lebih baik ditampilkan apa adanya daripada
- * membuat satu submit gagal dibuka.
- */
-
 import { daftarFotoJawaban } from './foto-jawaban'
 
 export interface OpsiJawaban {
@@ -23,7 +5,6 @@ export interface OpsiJawaban {
   label: string | null
 }
 
-/** Satu baris group setelah dinormalisasi ke kolom yang terisi. */
 export interface BarisGroup {
   kolom: number
   nilai: string
@@ -31,27 +12,19 @@ export interface BarisGroup {
 
 export const TANPA_NILAI = '—'
 
-/** Teks apa adanya; bukan string (termasuk null) jadi kosong. */
 export function teksNilai(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-/** Label opsi untuk `value`, jatuh ke value-nya sendiri kalau label kosong. */
 function labelOpsi(value: string, opsi: readonly OpsiJawaban[]): string {
   return opsi.find((o) => o.value === value)?.label || value
 }
 
-/** Array teks; apa pun yang bukan teks diabaikan. */
 export function daftarTeks(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   return value.filter((v): v is string => typeof v === 'string')
 }
 
-/**
- * Baris group dengan nomor kolomnya, supaya UI bisa menulis "Kolom 2" tanpa
- * tebak dari kunci objek. Kolom diurutkan angka, jadi `kolom10` tidak mendahului
- * `kolom2`.
- */
 export function barisGroup(value: unknown): BarisGroup[] {
   if (!Array.isArray(value)) return []
 
@@ -82,10 +55,6 @@ export function barisGroup(value: unknown): BarisGroup[] {
   return keluar
 }
 
-/**
- * Teks satu jawaban. `Kosong` = nilai tidak ada (null, "", atau array kosong),
- * dipakai pemanggil untuk membedakan "belum diisi" dari "berisi string kosong".
- */
 export function formatNilaiJawaban(params: {
   tipe: string
   value: unknown
@@ -139,7 +108,6 @@ export function formatNilaiJawaban(params: {
       return { teks: TANPA_NILAI, kosong: true }
 
     default: {
-      // text, textarea, date, time — dan tipe tak dikenal, ditampilkan apa adanya.
       if (value === null || value === undefined)
         return { teks: TANPA_NILAI, kosong: true }
       if (typeof value === 'string')

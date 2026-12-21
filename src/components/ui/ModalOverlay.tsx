@@ -1,32 +1,14 @@
-/**
- * Cangkang modal tengah layar: backdrop, panel, judul, dan slot footer.
- *
- * Empat modal Kelola (Admin, Confirm, HapusDraft, HapusForm) sebelumnya
- * menyalin markup backdrop/panel/label yang sama — yang kritisnya tanpa Esc
- * dan tanpa scroll-lock, dua perilaku yang sudah ada di overlay builder.
- * Semuanya kini memakai komponen ini (via useOverlayClose), jadi menambah
- * behavior aksesibilitas cukup di satu tempat. Latar yang bisa diklik untuk
- * menutup tetap bagian dari cangkang, seperti semula.
- *
- * Ukuran lebar panel diisi tiap pemanggil (max-w-120, max-w-[480px], dst)
- * karena dipilih per konten, bukan per komponen.
- */
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { useOverlayClose } from '@/hooks/use-overlay-close'
 
 export interface ModalOverlayProps {
-  /** Judul tampil di kepala panel. */
   title: ReactNode
-  /** Label aksesibilitas; beda dari judul hanya untuk dialog hapus. */
   ariaLabel?: string
   onClose: () => void
-  /** Kelas lebar panel, mis. `max-w-[480px]`. Bawaan lebar modal terbesar. */
   width?: string
-  /** Kelas pembungkus isi (spacing, grid) milik pemanggil. */
   bodyClassName?: string
   children: ReactNode
-  /** Tombol-tombol aksi; dibungkus baris flex justify-end. */
   footer?: ReactNode
 }
 
@@ -65,11 +47,6 @@ export function ModalOverlay({
   )
 }
 
-/**
- * Kartu angka kecil untuk ringkasan sebelum aksi destruktif ("Isian: 12").
- * Dulu komponen lokal dengan kelas sama ada di dua dialog hapus; dipindah ke
- * sini karena hanya modal yang memakainya.
- */
 export function Angka({
   label,
   value,

@@ -1,7 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { FormDesigner } from '../components/FormDesigner' // Sesuaikan path folder Anda
+import { requireAuth } from '@/lib/auth/auth'
+import { FormDesigner } from '../components/FormDesigner'
 
 export const Route = createFileRoute('/form-designer')({
+  beforeLoad: requireAuth,
   component: RouteComponent,
 })
 

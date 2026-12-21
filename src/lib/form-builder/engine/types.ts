@@ -1,8 +1,3 @@
-/**
- * Tipe untuk engine autofill dan visibilitas.
- * Pure types - tidak ada dependensi React/DOM.
- */
-
 export type SumberAutofill = 'warga' | 'anggota' | 'riwayat'
 export type TransformAutofill = 'teks' | 'nik' | 'tanggal' | 'opsi' | 'angka'
 export type ModeAutofill = 'isi_kosong' | 'timpa'
@@ -29,7 +24,7 @@ export type NilaiJSON =
 export interface RuleVisibilitas {
   id: string
   targetType: TargetVisibilitas
-  targetId: string // fieldId atau sectionId
+  targetId: string
   triggerFieldId: string
   operator: OperatorVisibilitas
   nilaiAcuan: NilaiJSON
@@ -37,14 +32,12 @@ export interface RuleVisibilitas {
   urutan: number
 }
 
-// Konteks data yang tersedia untuk engine
 export interface KonteksAutofill {
-  // Hasil pilih warga dari cari_warga
   wargaTerpilih?: {
     nik: string
     namaArt?: string | null
     namaKk?: string | null
-    tglLahir?: string | null // YYYY-MM-DD
+    tglLahir?: string | null
     alamat?: string | null
     rt?: string | null
     rw?: string | null
@@ -57,16 +50,13 @@ export interface KonteksAutofill {
     pekerjaan?: string | null
     [k: string]: unknown
   } | null
-  // Anggota keluarga (dari field bertipe group)
   anggotaKeluarga?: Array<Record<string, unknown>>
-  // Riwayat kunjungan/survey untuk warga ini
   riwayat?: Array<Record<string, unknown>>
 }
 
 export interface HasilEvaluasiVisibilitas {
   fieldAktif: Set<string>
   sectionAktif: Set<string>
-  // field/section yang harus dibersihkan karena jadi tidak aktif
   toClearField: Set<string>
   toClearSection: Set<string>
 }

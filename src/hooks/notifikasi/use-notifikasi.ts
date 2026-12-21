@@ -21,19 +21,6 @@ const TANPA_FILTER: FilterNotifikasi = {
   region: 'all',
 }
 
-/**
- * Data notifikasi untuk lonceng Topbar dan halaman /notifikasi.
- *
- * `warnings` dihitung DI KLIEN lewat `buildWarnings()`, bukan dikirim dari
- * server. Alasannya: `buildWarnings` fungsi murni, dan filter wilayah di lonceng
- * harus berubah seketika tanpa query kedua. Builder yang sama juga dipakai
- * dashboard, jadi angka di lonceng tidak mungkin melenceng dari kartu
- * "Perlu Perhatian".
- *
- * Pengambilan data lewat cache modul (`lib/notifikasi-cache.ts`), jadi lonceng di
- * Topbar dan daftar di /notifikasi membaca hasil yang sama dan tidak menarik
- * query berulang tiap navigasi.
- */
 export function useNotifikasi(filter: FilterNotifikasi = TANPA_FILTER) {
   const [data, setData] = useState<NotifikasiData>(KOSONG)
   const [loading, setLoading] = useState(true)
@@ -61,8 +48,6 @@ export function useNotifikasi(filter: FilterNotifikasi = TANPA_FILTER) {
 
   useEffect(() => {
     const cleanup = muat()
-    // Record kunjungan yang baru disimpan memanggil invalidateNotifikasi(), yang
-    // memancing muat ulang di SEMUA pemanggil sekalian — lonceng dan halaman.
     const unsubscribe = onNotifikasiChange(muat)
     return () => {
       cleanup()
@@ -72,7 +57,6 @@ export function useNotifikasi(filter: FilterNotifikasi = TANPA_FILTER) {
 
   const { severity, type, region } = filter
 
-  // `region: undefined` berarti semua wilayah; builder memperlakukannya sebagai "all".
   const semua = useMemo(
     () =>
       buildWarnings(
@@ -93,10 +77,8 @@ export function useNotifikasi(filter: FilterNotifikasi = TANPA_FILTER) {
 
   const ringkasan = useMemo(() => ringkasanNotifikasi(semua), [semua])
 
-  /** Daftar wilayah untuk dropdown; sumbernya cakupan, bukan daftar hardcoded. */
   const regions = useMemo(() => data.regions.map((r) => r.name), [data.regions])
 
-  /** Muat ulang paksa, melewati TTL cache. */
   const reload = useCallback(async () => {
     invalidateNotifikasi()
     muat()

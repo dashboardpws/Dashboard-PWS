@@ -1,33 +1,3 @@
-/**
- * Seeder Form Builder v2.
- *
- * Dua form bawaan dibuat lewat `forms.kode`, bukan `forms.nama`, supaya seeder
- * bisa menemukan form yang sama pada penjalanan berikutnya meskipun admin
- * sudah mengganti nama formnya.
- *
- * ATURAN PENTING: seeder ini tidak pernah menimpa definisi form yang sudah
- * ada. Kalau `forms.kode` sudah ada, seeder berhenti untuk form itu dan
- * mencetak laporan. Admin yang mengedit field lewat Form Builder tidak boleh
- * kehilangan-editannya hanya karena `pnpm db:seed` dijalankan ulang.
- *
- * SATU-SATUNYA PENGECUALIAN: FORM KOSONG TOTAL
- * --------------------------------------------
- * Form yang tidak punya satu pun section atau field di versi mana pun justru
- * DIISI definisi bawaannya. Keadaan itu bukan hasil edit admin — tidak ada yang
- * bisa diedit di form tanpa field — melainkan sisa database yang tabel
- * definisinya dibangun ulang dalam keadaan kosong oleh migrasi manual (lihat
- * drizzle/manual/20261008_lengkapi-form-builder.sql). Tanpa pengecualian ini,
- * pesan "Jalankan `pnpm db:seed`" yang dikirim aplikasi ketika definisi hilang
- * justru tidak bisa dipenuhi seeder-nya sendiri: `forms` masih ada, seeder
- * berhenti, dan Laporan/Kegiatan/Form Builder tetap rusak.
- *
- * Definisi field Form Kunjungan Rumah tidak diketik tangan di sini. Ia
- * diturunkan dari `createDefaultKunjunganRumahTemplates()`, konstanta lokal
- * yang sama dengan fallback dipakai `useKunjunganRumahTemplateDb`. Sebalik
- * `templateFromRows()` membangunkannya lagi dari baris database. Menyalin
- * daftar field ke sini secara manual pasti akan menyimpang dari template
- * lokal setelah salah satu sisipan berubah.
- */
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/server/db.server'
 import {
@@ -49,18 +19,8 @@ import {
 } from '../src/lib/kunjungan-rumah/template/template-from-rows.ts'
 import { JENIS_KEGIATAN, KODE_FORM_BAWAAN } from '@/lib/constants'
 
-/**
- * Di-re-export dari `src/lib/constants.ts` supaya seeder dan kode runtime memakai
- * satu sumber. Kalau kodenya hanya hidup di `scripts/`, reader di `src/` akan
- *reachable lewat import yang arahnya terbalik.
- */
 export const KODE_FORM = KODE_FORM_BAWAAN
 
-/**
- * Nama bawaan form kunjungan rumah diambil dari satu konstanta di `src/` supaya
- * tidak ada dua tempat yang bisa menyimpang. Nama ini hanya nilai awal —
- * pembacaan runtime memakai `forms.kode`, bukan `forms.nama`.
- */
 const NAMA_FORM = {
   kegiatan: 'Form Kegiatan Pemberdayaan',
   kunjunganRumah: FORM_KUNJUNGAN_RUMAH,
@@ -79,19 +39,13 @@ type JenisFieldDb =
   | 'file'
   | 'group'
 
-/** Bucket layout panel sasaran disimpan sebagai prefix pada `option_source_key`. */
-function kunciBucket(bucket: string | null): string | null {
-  return bucket === null ? null : `bucket=${bucket}`
-}
-
-/** `section` UI sudah persis nama section di database, jadi tidak perlu dipetakan. */
 interface BarisField {
   nama: string
   label: string
   tipe: JenisFieldDb
   wajib: boolean
   urutan: number
-  /** Tipe sumber opsi dinamis (mis. "users"). null = opsi statis dari `options`. */
+  bucket?: string | null
   optionSourceType: string | null
   optionSourceKey: string | null
   options: string[]
@@ -104,27 +58,13 @@ interface BarisSection {
   nama: string
   label?: string
   urutan: number
-  /** Peran section bagi renderer; null = disimpulkan dari nama saat dibaca. */
   sectionKind?: string | null
   layoutGroups?: { key: string; label: string; order: number }[]
   fields: BarisField[]
 }
 
-/** Field yang menyimpan seluruh payload legacy untuk Form Kunjungan Rumah. */
 export const FIELD_RECORD_LEGACY = 'record_legacy'
 
-/**
- * Bangun section + field Form Kunjungan Rumah dari template lokal.
- *
- * Urutan section mengikuti `t.sections`, lalu section sasaran disisipkan pada
- * `sasaranOrder` supaya kartu Form Sasaran tetap berada di tengah. Section
- * bawaan membawa `sectionKind` eksplisit: renderer boleh menyimpulkannya dari
- * nama, tapi metadata ini yang membuat section generik baru tidak perlu
- * ditafsirkan ulang dari namanya.
- *
- * Bucket diambil dari `field.section` (`sasaran:identitas` → `identitas`),
- * karena `templateFromRows()` memetakannya kembali dengan BUCKET_TO_SECTION.
- */
 function sectionsKunjunganRumah(): BarisSection[] {
   const t = createDefaultKunjunganRumahTemplates()
   const sections: BarisSection[] = []
@@ -141,8 +81,9 @@ function sectionsKunjunganRumah(): BarisSection[] {
       tipe: f.kind,
       wajib: f.required,
       urutan: f.order,
+      bucket,
       optionSourceType: null,
-      optionSourceKey: kunciBucket(bucket),
+      optionSourceKey: null,
       options: f.options ?? [],
       jumlahKolom: f.columns ?? null,
       placeholder: f.placeholder ?? null,
@@ -200,9 +141,7 @@ function sectionsKunjunganRumah(): BarisSection[] {
     if (section.order >= t.sasaranOrder) pushSection(section)
   }
 
-  // Field `record_legacy` tidak ada di template lokal: ia adalah tempat
-  // penyimpanan payload, bukan pertanyaan yang dilihat petugas. Ditambahkan di
-  // section terakhir supaya tidak menggeser urutan field yang lain.
+  // Field penyimpanan payload bukan pertanyaan UI; ditaruh terakhir agar tidak menggeser urutan field lain.
   sections.push({
     nama: 'penyimpanan',
     label: 'Penyimpanan',
@@ -227,16 +166,7 @@ function sectionsKunjunganRumah(): BarisSection[] {
   return sections
 }
 
-/**
- * Form Kegiatan Pemberdayaan.
- *
- * Dipisah dari Form Kunjungan Rumah karena submission kegiatan tidak menunjuk
- * warga (`forms.subjekWargaWajib = false`). Field `peserta` berupa `group`
- * karena daftar peserta berulang dan tidak muat di satu select.
- */
 function sectionsKegiatan(): BarisSection[] {
-  // Nama field di sini tetap dibungkus `namaFieldUnik` supaya kedua form
-  // memakai aturan nama yang sama persis, walau id kegiatan memang unik.
   const field = (
     sectionNama: string,
     nama: string,
@@ -271,15 +201,6 @@ function sectionsKegiatan(): BarisSection[] {
         field('identitas', 'jam', 'Jam', 'time', 3),
         field('identitas', 'lokasi', 'Lokasi', 'text', 4, { wajib: true }),
         field('identitas', 'kel', 'Kelurahan', 'text', 5, { wajib: true }),
-        // Petugas dipilih manual dari registry `users`, bukan diambil dari sesi
-        // login. Alasannya login masih pakai satu PIN global dengan role
-        // hard-coded, jadi tidak ada `users.id` yang bisa dipercaya sebagai
-        // "siapa yang sedang login".
-        //
-        // Opsi field ini TIDAK ditulis ke `form_field_options`. Oksinya diambil
-        // saat render dan saat validasi dari tabel `users` lewat
-        // `optionSourceType`/`optionSourceKey`, jadi menambah petugas di
-        // /kelola langsung mengubah pilihan di form tanpa seeding ulang.
         field('identitas', 'petugas', 'Petugas', 'select', 6, {
           wajib: true,
           optionSourceType: 'users',
@@ -311,26 +232,10 @@ function sectionsKegiatan(): BarisSection[] {
 
 export interface LaporanSeed {
   kode: string
-  /**
-   * `diperbaiki` berarti formnya sudah ada dan yang hilang hanya definisinya,
-   * jadi baris `forms` (nama, deskripsi) tidak disentuh. Dipisah dari `dibuat`
-   * supaya laporan `pnpm db:seed` tidak menimbulkan kesan editan admin ikut
-   * tertimpa.
-   */
   status: 'dibuat' | 'diperbaiki' | 'dilewati'
-  /** Nomor versi yang diisi definisinya; `null` kalau tidak ada yang ditulis. */
   versi: number | null
 }
 
-/**
- * Apakah form ini sudah punya definisi (section atau field) di salah satu
- * versinya?
- *
- * Ini pemisah antara "belum pernah di-seed" dan "sudah ada isinya". Selama ada
- * satu pun section atau field, definisi dianggap milik admin dan seeder tidak
- * boleh menyentuhnya — walau isinya tidak lengkap sekalipun, mungkin memang
- * sedang disunting di Form Builder.
- */
 async function adaDefinisiForm(formId: number): Promise<boolean> {
   const versions = await db
     .select({ schema: formVersions.schema })
@@ -343,21 +248,11 @@ async function adaDefinisiForm(formId: number): Promise<boolean> {
   )
 }
 
-/**
- * Buat satu form beserta versi published pertama, atau isi ulang definisi yang
- * hilang.
- *
- * Kalau `forms.kode` sudah ada DAN formnya sudah punya definisi, fungsi ini
- * mengembalikan `status: 'dilewati'` tanpa menyentuh satu baris pun. Itu yang
- * menjaga editan admin tetap utuh. Form yang sudah ada tapi kosong total justru
- * diperbaiki; lihat catatan "SATU-SATUNYA PENGECUALIAN" di atas file ini.
- */
 async function seedForm(params: {
   kode: string
   nama: string
   deskripsi: string
   subjekWargaWajib: boolean
-  /** Angka di kolom `form_versions.version`; lihat catatan di dalam fungsi. */
   nomorVersi: number
   sections: BarisSection[]
 }): Promise<LaporanSeed> {
@@ -370,17 +265,10 @@ async function seedForm(params: {
     return { kode: params.kode, status: 'dilewati', versi: null }
   }
 
-  // Semua penulisan satu form ditulis dalam satu transaksi. Insert per baris di luar
-  // transaksi berarti satu round trip ke server Postgres per field, dan Form
-  // Kunjungan Rumah punya ~360 field — dari mesin lokal lewat pooler Supabase
-  // itu berjam-jam. Dengan satu transaksi, ratusan baris selesai dalam
-  // hitungan detik. Kalau ada field yang gagal, tidak ada form setengah jadi.
   return db.transaction(async (tx) => {
     const now = new Date()
     let formId: number
     if (existing) {
-      // Jalur perbaikan: baris `forms` sudah ada dan dipakai ulang apa adanya,
-      // jadi `nama`/`deskripsi` yang mungkin sudah diedit admin tidak tertimpa.
       formId = existing.id
     } else {
       const [form] = await tx
@@ -396,16 +284,6 @@ async function seedForm(params: {
       formId = form.id
     }
 
-    // Nomor versi BUKAN selalu 1. `form_versions.version` dibaca
-    // `templateFromRows()` sebagai penanda "definisi di DB milik template yang
-    // sedang berjalan", dan nilainya harus sama dengan
-    // KUNJUNGAN_RUMAH_TEMPLATE_VERSION. Kalau di-seed dengan angka 1, seluruh
-    // form kunjungan rumah gagal dibuka dengan error versi tidak cocok.
-    //
-    // Yang diisi definisinya adalah versi yang dibaca runtime, yaitu yang
-    // berstatus `published`. Saat memperbaiki, versi itu biasanya sudah ada dan
-    // tinggal diisi; membuat versi kedua yang tayang justru membuat runtime
-    // menebak-nebak.
     let [versi] = await tx
       .select({
         id: formVersions.id,
@@ -423,9 +301,7 @@ async function seedForm(params: {
       .limit(1)
 
     if (!versi) {
-      // Tidak ada versi yang tayang. Pakai dulu versi bernomor `nomorVersi`
-      // kalau sudah ada — nomor itu yang dipakai seeder pertama kali, jadi
-      // memakainya lagi tidak menabrak unique (formId, version) — baru terbitkan.
+      // Pakai ulang baris bernomor `nomorVersi` bila sudah ada agar tidak menabrak unique (formId, version).
       const [terpakai] = await tx
         .select({
           id: formVersions.id,
@@ -486,6 +362,7 @@ async function seedForm(params: {
           placeholder: field.placeholder ?? null,
           columns: field.jumlahKolom,
           layoutGroup: field.layoutGroup ?? null,
+          bucket: field.bucket ?? null,
           optionSourceType: field.optionSourceType,
           optionSourceKey: field.optionSourceKey,
           options: field.options.map((value, order) => ({
@@ -502,8 +379,6 @@ async function seedForm(params: {
     }
 
     if (versi) {
-      // Status diangkat ke `published` hanya bila tidak ada satupun yang tayang,
-      // jadi tidak mungkin terjadi dua versi published sekaligus.
       if (versi.status !== 'published') {
         await tx
           .update(formVersions)
@@ -515,9 +390,6 @@ async function seedForm(params: {
         .set({ schema, updatedAt: now })
         .where(eq(formVersions.id, versi.id))
     } else {
-      // Status tetap langsung `published`, bukan `draft`: form bawaan harus bisa
-      // dipakai petugas tanpa langkah publish manual. `publishedAt` wajib terisi
-      // karena check `form_versions_published_at_check` menagihnya.
       const [baru] = await tx
         .insert(formVersions)
         .values({
@@ -542,8 +414,7 @@ async function seedForm(params: {
 }
 
 export async function seedFormDefaults(): Promise<LaporanSeed[]> {
-  // Berurutan, bukan paralel: masing-masing adalah satu transaksi ratusan
-  // baris yang memakai pool koneksi yang sama.
+  // Berurutan agar tidak membuka dua transaksi bersamaan pada pool koneksi yang sama.
   return [
     await seedForm({
       kode: KODE_FORM.kegiatan,
