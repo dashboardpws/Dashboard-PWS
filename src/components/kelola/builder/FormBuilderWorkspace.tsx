@@ -219,7 +219,7 @@ export function FormBuilderWorkspace({
           )}
         </DragOverlay>
 
-        <div className="flex h-[calc(100vh-200px)] min-h-125 flex-col max-md:h-[68dvh] max-md:min-h-48">
+        <div className="flex h-[calc(100dvh-72px)] min-h-[680px] flex-col max-md:h-[78dvh] max-md:min-h-96">
           <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
             {bisaUbah ? (
               <>
