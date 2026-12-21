@@ -17,14 +17,14 @@ export const TIPE_FIELD_LABELS: Record<TipeFieldEditor, string> = {
   text: 'Teks pendek',
   textarea: 'Teks panjang',
   number: 'Angka',
-  select: 'Pilihan (select)',
-  radio: 'Pilihan (radio)',
-  checkbox: 'Checkbox',
+  select: 'Daftar pilihan',
+  radio: 'Opsi (Pilih 1)',
+  checkbox: 'Kotak centang',
   date: 'Tanggal',
   time: 'Waktu',
   image: 'Gambar',
-  file: 'File',
-  group: 'Grup ulang',
+  file: 'Berkas',
+  group: 'Kelompok',
 }
 
 export interface FlatNode {

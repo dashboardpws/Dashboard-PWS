@@ -1,6 +1,7 @@
 import { useCallback, useState, useMemo } from 'react'
 import { buildFormBuilder } from '@/lib/api/server-fns'
 import type { DefinisiVersi } from './use-form-builder'
+import { TIPE_FIELD_LABELS } from '@/components/kelola/builder/types'
 import type {
   DraftFormDocument,
   DraftSection,
@@ -179,7 +180,7 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
     () =>
       SEMUA_TIPE_FIELD.map((t) => ({
         tipe: t,
-        label: t.charAt(0).toUpperCase() + t.slice(1).replace('_', ' '),
+        label: TIPE_FIELD_LABELS[t],
         icon: t,
       })),
     [],
