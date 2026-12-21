@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { BarisPrioritas } from '@/lib/prioritas/prioritas'
-import { hitungPrioritasKelurahan } from './prioritas-kelurahan'
+import {
+  gabungPrioritasKelurahan,
+  hitungPrioritasKelurahan,
+} from './prioritas-kelurahan'
 import type { KunjunganPrioritas, WargaKelurahan } from './prioritas-kelurahan'
 
 const NIK = (n: number) => String(n).padStart(16, '1')
@@ -135,13 +138,54 @@ describe('hitungPrioritasKelurahan', () => {
       daftar,
     )
 
-    const kode = hasil[0]!.prioritas.map((r) => r.kode)
-    expect(kode).toContain('TB')
-    expect(kode).not.toContain('LamaKosong')
-    expect(kode).toContain('LamaAda')
-    expect(
-      hasil[0]!.prioritas.find((r) => r.kode === 'Hipertensi'),
-    ).toMatchObject({ nama: 'Hipertensi', jumlah: 1 })
+    const daftarHasil = hasil[0]!.prioritas
+    // Warga dengan prioritas nonaktif tidak boleh digeser ke tanpaPrioritas.
+    expect(hasil[0]).toMatchObject({
+      denganPrioritas: 2,
+      tanpaPrioritas: 0,
+    })
+    expect(daftarHasil.find((r) => r.kode === 'TB')).toMatchObject({
+      aktif: true,
+      terdaftar: true,
+      jumlah: 0,
+    })
+    expect(daftarHasil.find((r) => r.kode === 'LamaKosong')).toMatchObject({
+      nama: 'Lama Kosong',
+      aktif: false,
+      terdaftar: true,
+      jumlah: 0,
+    })
+    expect(daftarHasil.find((r) => r.kode === 'LamaAda')).toMatchObject({
+      nama: 'Lama Ada',
+      aktif: false,
+      terdaftar: true,
+      jumlah: 1,
+    })
+    expect(daftarHasil.find((r) => r.kode === 'Hipertensi')).toMatchObject({
+      nama: 'Hipertensi',
+      aktif: false,
+      terdaftar: false,
+      jumlah: 1,
+    })
+  })
+
+  it('mempertahankan urutan prioritas master saat status aktif/nonaktif berubah', () => {
+    const a = NIK(1)
+    const aktifSemua: BarisPrioritas[] = [
+      ...master,
+      { id: 4, kode: 'Hipertensi', nama: 'Hipertensi', urutan: 4, aktif: true },
+      { id: 5, kode: 'Stunting', nama: 'Stunting', urutan: 5, aktif: true },
+    ]
+    const hipertensiNonaktif = aktifSemua.map((p) =>
+      p.kode === 'Hipertensi' ? { ...p, aktif: false } : p,
+    )
+
+    const sebelum = hitung([warga(a, 'A')], [], [], aktifSemua)[0]!.prioritas
+    const sesudah = hitung([warga(a, 'A')], [], [], hipertensiNonaktif)[0]!
+      .prioritas
+
+    expect(sesudah.map((r) => r.kode)).toEqual(sebelum.map((r) => r.kode))
+    expect(sesudah.find((r) => r.kode === 'Hipertensi')?.aktif).toBe(false)
   })
 
   it('membatasi contoh warga dan menghitung wargaLainnya', () => {
@@ -208,5 +252,108 @@ describe('hitungPrioritasKelurahan', () => {
     expect(
       tanpaAnggota[0]!.prioritas.find((r) => r.kode === 'TB')?.jumlah,
     ).toBe(1)
+  })
+
+  it('menyertakan kelurahan pada setiap warga dan mendukung daftar penuh tanpa batas', () => {
+    const daftarWarga = Array.from({ length: 7 }, (_, i) =>
+      warga(NIK(i + 1), `Warga ${i + 1}`, 'Trajeng'),
+    )
+    const hasil = hitungPrioritasKelurahan({
+      warga: daftarWarga,
+      dikunjungi: daftarWarga.map((w) => w.nik),
+      kunjungan: daftarWarga.map((w) => kunjungan(w.nik, '2026-02-01', ['TB'])),
+      daftarPrioritas: master,
+      batasWarga: Number.POSITIVE_INFINITY,
+    })
+
+    const tb = hasil[0]!.prioritas.find((r) => r.kode === 'TB')
+    expect(tb?.jumlah).toBe(7)
+    expect(tb?.warga).toHaveLength(7)
+    expect(tb?.wargaLainnya).toBe(0)
+    expect(tb?.warga[0]?.kelurahan).toBe('Trajeng')
+  })
+})
+
+describe('gabungPrioritasKelurahan', () => {
+  it('menggabungkan semua kelurahan, menghitung ulang persen, dan mengurutkan warga terbaru dulu', () => {
+    const [a, b, c, d] = [NIK(1), NIK(2), NIK(3), NIK(4)]
+    const perKel = hitungPrioritasKelurahan({
+      warga: [
+        warga(a, 'Budi', 'Mayangan'),
+        warga(b, 'Ani', 'Mayangan'),
+        warga(c, 'Citra', 'Trajeng'),
+        warga(d, 'Dedi', 'Trajeng'),
+      ],
+      dikunjungi: [a, b, c],
+      kunjungan: [
+        kunjungan(a, '2026-01-10', ['TB']),
+        kunjungan(b, '2026-02-05', []),
+        kunjungan(c, '2026-03-01', ['TB', 'Bumil Risti']),
+      ],
+      daftarPrioritas: master,
+      batasWarga: Number.POSITIVE_INFINITY,
+    })
+
+    const semua = gabungPrioritasKelurahan(perKel, 'all')
+    expect(semua).toMatchObject({
+      kelurahan: 'Semua kelurahan',
+      total: 4,
+      dikunjungi: 3,
+      belumDikunjungi: 1,
+      denganPrioritas: 2,
+      tanpaPrioritas: 1,
+    })
+
+    const tb = semua.prioritas.find((r) => r.kode === 'TB')
+    expect(tb).toMatchObject({
+      jumlah: 2,
+      pct: 50,
+      wargaLainnya: 0,
+    })
+    expect(tb?.warga.map((w) => `${w.nama}:${w.kelurahan}`)).toEqual([
+      'Citra:Trajeng',
+      'Budi:Mayangan',
+    ])
+
+    const bumil = semua.prioritas.find((r) => r.kode === 'Bumil Risti')
+    expect(bumil).toMatchObject({ jumlah: 1, pct: 25 })
+  })
+
+  it('memfilter satu kelurahan secara case-insensitive dan menangani kelurahan tanpa data', () => {
+    const [a, b] = [NIK(1), NIK(2)]
+    const perKel = hitungPrioritasKelurahan({
+      warga: [warga(a, 'Ani', 'Mayangan'), warga(b, 'Budi', 'Trajeng')],
+      dikunjungi: [a, b],
+      kunjungan: [
+        kunjungan(a, '2026-02-01', ['TB']),
+        kunjungan(b, '2026-02-02', ['Bumil Risti']),
+      ],
+      daftarPrioritas: master,
+      batasWarga: Number.POSITIVE_INFINITY,
+    })
+
+    const mayangan = gabungPrioritasKelurahan(perKel, 'mayangan')
+    expect(mayangan.kelurahan).toBe('Mayangan')
+    expect(mayangan.total).toBe(1)
+    expect(mayangan.prioritas.find((r) => r.kode === 'TB')?.jumlah).toBe(1)
+    expect(
+      mayangan.prioritas.find((r) => r.kode === 'Bumil Risti')?.jumlah,
+    ).toBe(0)
+
+    const kosong = gabungPrioritasKelurahan(perKel, 'Tambaan')
+    expect(kosong).toMatchObject({
+      kelurahan: 'Tambaan',
+      total: 0,
+      dikunjungi: 0,
+      belumDikunjungi: 0,
+      denganPrioritas: 0,
+      tanpaPrioritas: 0,
+    })
+    expect(kosong.prioritas.map((r) => r.kode)).toEqual([
+      'TB',
+      'Bumil Risti',
+      'Balita Risti',
+    ])
+    expect(kosong.prioritas.every((r) => r.jumlah === 0)).toBe(true)
   })
 })

@@ -168,8 +168,9 @@ function Dashboard() {
         onSelect={(name) => setKelurahanDipilih(name)}
       />
 
-      {prioritasTerpilih ? (
+      {kelurahanDipilih ? (
         <PrioritasKelurahanDrawer
+          kelurahan={kelurahanDipilih}
           data={prioritasTerpilih}
           onClose={() => setKelurahanDipilih(null)}
         />

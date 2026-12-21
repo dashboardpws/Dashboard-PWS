@@ -339,6 +339,38 @@ export const getLaporanKunjunganRumah = createServerFn({ method: 'GET' })
     return await querySurveysWithWarga(500)
   })
 
+/**
+ * Rekap prioritas lengkap per kelurahan untuk tab Prioritas di /laporan.
+ *
+ * Berbeda dengan dashboard yang memotong preview di 5 warga, halaman laporan
+ * memuat daftar warga lengkap (`batasWarga: Infinity`) agar kader bisa
+ * menelusuri seluruh warga per prioritas lintas maupun per kelurahan.
+ */
+export const getLaporanPrioritas = createServerFn({ method: 'GET' })
+  .middleware([authSessionToken])
+  .handler(async (): Promise<PrioritasKelurahan[]> => {
+    const [warga, stats, prioritasKunjungan, daftarPrioritas] =
+      await Promise.all([
+        queryWargaList(),
+        querySurveyStatsByNik(),
+        queryKunjunganPrioritas().catch(() => []),
+        queryPrioritas().catch(() => []),
+      ])
+    const visited = new Set(stats.map((s) => s.nik))
+    return hitungPrioritasKelurahan({
+      warga: warga.map((w) => ({
+        nik: w.nik,
+        nama: w.nama_art,
+        kelurahan: w.kelurahan,
+        ref: w.publicId,
+      })),
+      dikunjungi: visited,
+      kunjungan: prioritasKunjungan,
+      daftarPrioritas,
+      batasWarga: Number.POSITIVE_INFINITY,
+    })
+  })
+
 export const getJumlahWargaTerdata = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
   .handler(async (): Promise<number> => await queryJumlahWargaTerdata())
