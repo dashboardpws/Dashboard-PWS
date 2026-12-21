@@ -60,8 +60,15 @@ describe('tipeBolehPakaiSumber', () => {
   it.each([
     { tipe: 'select' as const, type: 'enum', key: 'agama', boleh: true },
     { tipe: 'radio' as const, type: 'enum', key: 'agama', boleh: true },
-    { tipe: 'checkbox' as const, type: 'enum', key: 'agama', boleh: true },
+    { tipe: 'checkbox' as const, type: 'enum', key: 'agama', boleh: false },
+    {
+      tipe: 'checkbox' as const,
+      type: 'enum',
+      key: 'jenis_kelamin',
+      boleh: false,
+    },
     { tipe: 'radio' as const, type: 'faskes', key: 'jenis', boleh: true },
+    { tipe: 'checkbox' as const, type: 'faskes', key: 'jenis', boleh: false },
     { tipe: 'select' as const, type: 'users', key: 'petugas', boleh: true },
     {
       tipe: 'select' as const,

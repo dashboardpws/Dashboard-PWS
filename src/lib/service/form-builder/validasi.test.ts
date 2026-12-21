@@ -327,6 +327,15 @@ describe('validasiSumberOpsi', () => {
       },
       'SUMBER_OPSI_TIPE_SALAH',
     ],
+    [
+      'enum pilih-satu di checkbox',
+      {
+        tipe: 'checkbox' as const,
+        optionSourceType: 'enum',
+        optionSourceKey: 'agama',
+      },
+      'SUMBER_OPSI_TIPE_SALAH',
+    ],
   ])('menolak %s', (_, ubah, expected) => {
     expect(
       kode(validasiSumberOpsi({ tipe: 'select', opsi: kosong, ...ubah })),

@@ -40,7 +40,8 @@ export type WarnaKey = (typeof WARGA_KEYS)[number]
 
 export const BATAS_NILAI_DISTINCT = 300
 
-const TIPE_ENUM_OPSI: readonly string[] = ['select', 'radio', 'checkbox']
+// Enum profil warga dan jenis fasilitas bersifat pilih-satu, sehingga tidak cocok untuk checkbox multi-pilihan.
+const TIPE_ENUM_OPSI: readonly string[] = ['select', 'radio']
 const TIPE_DINAMIS_OPSI: readonly string[] = ['select']
 
 export const SUMBER_OPSI: readonly SumberOpsi[] = [
