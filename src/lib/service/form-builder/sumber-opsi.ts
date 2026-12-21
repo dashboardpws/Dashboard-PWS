@@ -11,7 +11,7 @@ import { TIPE_BUTUH_OPSI } from './validasi'
 import type { TipeField } from './validasi'
 
 export type KelompokSumber =
-  'Kategori warga' | 'Petugas & fasilitas' | 'Data warga' | 'Saran'
+  'Kategori warga' | 'Petugas & fasilitas' | 'Data warga'
 
 export interface SumberOpsi {
   type: string
@@ -40,6 +40,10 @@ export type WarnaKey = (typeof WARGA_KEYS)[number]
 
 export const BATAS_NILAI_DISTINCT = 300
 
+// Enum profil warga dan jenis fasilitas bersifat pilih-satu, sehingga tidak cocok untuk checkbox multi-pilihan.
+const TIPE_ENUM_OPSI: readonly string[] = ['select', 'radio']
+const TIPE_DINAMIS_OPSI: readonly string[] = ['select']
+
 export const SUMBER_OPSI: readonly SumberOpsi[] = [
   {
     type: 'enum',
@@ -47,6 +51,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Agama',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'enum',
@@ -54,6 +59,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Jenis kelamin',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'enum',
@@ -61,6 +67,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Pendidikan',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'enum',
@@ -68,6 +75,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Pekerjaan',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'enum',
@@ -75,6 +83,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Status kawin',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'enum',
@@ -82,6 +91,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Hubungan dalam keluarga',
     kelompok: 'Kategori warga',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
 
   {
@@ -90,6 +100,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Nama petugas (akun aktif)',
     kelompok: 'Petugas & fasilitas',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'faskes',
@@ -97,6 +108,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Fasilitas kesehatan',
     kelompok: 'Petugas & fasilitas',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'faskes',
@@ -104,6 +116,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Jenis fasilitas (Posyandu / Pustu)',
     kelompok: 'Petugas & fasilitas',
     perluServer: false,
+    tipeField: TIPE_ENUM_OPSI,
   },
   {
     type: 'wilayah',
@@ -111,6 +124,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Kelurahan (wilayah kerja)',
     kelompok: 'Petugas & fasilitas',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'wilayah',
@@ -118,6 +132,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Kecamatan (wilayah kerja)',
     kelompok: 'Petugas & fasilitas',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
 
   {
@@ -154,6 +169,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Kelurahan yang ada di data warga',
     kelompok: 'Data warga',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'warga',
@@ -161,6 +177,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Kecamatan yang ada di data warga',
     kelompok: 'Data warga',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'warga',
@@ -168,6 +185,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: `Nama warga (maks ${BATAS_NILAI_DISTINCT} nilai)`,
     kelompok: 'Data warga',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'warga',
@@ -175,6 +193,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: `Alamat warga (maks ${BATAS_NILAI_DISTINCT} nilai)`,
     kelompok: 'Data warga',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'warga',
@@ -182,6 +201,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Jenis jamban saniter (data riwayat)',
     kelompok: 'Data warga',
     perluServer: true,
+    tipeField: TIPE_DINAMIS_OPSI,
   },
   {
     type: 'warga',
@@ -189,15 +209,7 @@ export const SUMBER_OPSI: readonly SumberOpsi[] = [
     label: 'Jenis sumber air terlindung (data riwayat)',
     kelompok: 'Data warga',
     perluServer: true,
-  },
-
-  {
-    type: 'suggest',
-    key: 'text',
-    label: 'Daftar saran dari admin (petugas bebas isi)',
-    kelompok: 'Saran',
-    perluServer: false,
-    tipeField: ['text'],
+    tipeField: TIPE_DINAMIS_OPSI,
   },
 ]
 
@@ -205,7 +217,6 @@ const KELOMPOK_URUT: readonly KelompokSumber[] = [
   'Kategori warga',
   'Petugas & fasilitas',
   'Data warga',
-  'Saran',
 ]
 
 export function sumberOpsiPerKelompok(): Array<{
@@ -223,7 +234,6 @@ export function cariSumber(
   key: string | null | undefined,
 ): SumberOpsi | null {
   if (!type) return null
-  if (type === SUMBER_SUGGEST) return typeSumber(SUMBER_SUGGEST)
 
   // Data lama seperti optionSourceType: 'users' bisa tanpa key.
   if (!key) return typeSumber(type)
@@ -256,7 +266,31 @@ export function nilaiEnum(key: string): readonly string[] | null {
   }
 }
 
-export const SUMBER_SUGGEST = 'suggest'
+// Label tampilan ramah baca tanpa mengubah nilai enum Postgres yang tersimpan di database.
+const LABEL_ENUM_KHUSUS: Record<string, string> = {
+  'belum kawin': 'Belum Kawin',
+  kawin: 'Kawin',
+  'cerai mati': 'Cerai Mati',
+  'cerai hidup': 'Cerai Hidup',
+  'laki-laki': 'Laki-Laki',
+  perempuan: 'Perempuan',
+  'Famili lain': 'Famili Lain',
+  SWASTA: 'Swasta',
+  'Akademi/Diploma III/ Sarjana Muda': 'Akademi/Diploma III/Sarjana Muda',
+  'Strata-II': 'Strata II',
+}
+
+export function labelEnum(value: string): string {
+  return LABEL_ENUM_KHUSUS[value] ?? value
+}
+
+export function opsiEnum(
+  key: string,
+): Array<{ value: string; label: string }> | null {
+  const nilai = nilaiEnum(key)
+  if (!nilai) return null
+  return nilai.map((v) => ({ value: v, label: labelEnum(v) }))
+}
 
 export function tipeBolehPakaiSumber(params: {
   tipe: TipeField
@@ -266,16 +300,9 @@ export function tipeBolehPakaiSumber(params: {
   const { tipe, type, key } = params
   if (!type) return true
 
-  if (type === SUMBER_SUGGEST)
-    return (typeSumber(SUMBER_SUGGEST)?.tipeField ?? []).includes(tipe)
+  const source = cariSumber(type, key)
+  if (!source) return false
 
-  // cari_warga wajib cocok di katalog karena key menentukan kolom target saat baris dipilih.
-  if (type === SUMBER_CARI_WARGA) {
-    const source = cariSumber(type, key)
-    if (!source) return false
-    return (source.tipeField ?? []).includes(tipe)
-  }
-
-  if (!TIPE_BUTUH_OPSI.includes(tipe)) return false
-  return cariSumber(type, key) !== null
+  if (source.tipeField) return source.tipeField.includes(tipe)
+  return TIPE_BUTUH_OPSI.includes(tipe)
 }

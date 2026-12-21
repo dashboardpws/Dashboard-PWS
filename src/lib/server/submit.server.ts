@@ -5,6 +5,7 @@ import { parseFormDefinition } from '@/lib/form-builder/form-schema'
 import { daftarFotoJawaban } from '@/lib/survey/foto-jawaban'
 import { signedUrls } from '@/lib/server/storage.server'
 import { ringkasAnggota } from '@/lib/laporan/anggota-submit'
+import { opsiEnum } from '@/lib/service/form-builder/sumber-opsi'
 import type { AnggotaRingkas } from '@/lib/laporan/anggota-submit'
 
 // data_warga tidak menyimpan NIK KK; turunkan dari anggota record_legacy (butuh alias s = surveys).
@@ -197,6 +198,17 @@ export async function queryJawabanSubmit(
   const hasil: BarisJawabanSubmit[] = jawaban.flatMap((j) => {
     const field = metadata.get(j.fieldId)
     if (!field) return []
+    const opsiStatis = field.options.map(({ value, label }) => ({
+      value,
+      label,
+    }))
+    const opsiFallback =
+      opsiStatis.length === 0 &&
+      (field.optionSourceType === 'enum' ||
+        (field.optionSourceType === 'faskes' &&
+          field.optionSourceKey === 'jenis'))
+        ? (opsiEnum(field.optionSourceKey ?? '') ?? [])
+        : opsiStatis
     return [
       {
         fieldId: field.id,
@@ -205,7 +217,7 @@ export async function queryJawabanSubmit(
         tipe: field.type,
         urutan: field.order,
         value: j.value as JsonNilai,
-        opsi: field.options.map(({ value, label }) => ({ value, label })),
+        opsi: opsiFallback,
       },
     ]
   })
