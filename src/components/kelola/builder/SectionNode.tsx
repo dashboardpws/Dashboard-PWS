@@ -3,6 +3,7 @@ import { Plus, Trash2, GripVertical } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import type { DraftSection, FlatNode, DraftField } from './types'
+import type { GroupColumnSpan } from '@/lib/form-builder/group-columns'
 import { SECTION_GROUP } from './flat-tree'
 import { FieldNode } from './FieldNode'
 
@@ -17,12 +18,20 @@ interface Props {
   onSelectField: (clientId: string) => void
   onDeselectField: () => void
   selectedFieldClientId: string | null
+  selectedGroupColumn?: { fieldClientId: string; columnKey: string } | null
   previewValues: Record<string, unknown>
   onPreviewChange: (fieldClientId: string, value: unknown) => void
   onAddField: (sectionClientId: string) => void
   onUpdateSection: (clientId: string, patch: Partial<DraftSection>) => void
   onDeleteSection?: (clientId: string) => void
   onDeleteField?: (clientId: string) => void
+  onSelectGroupColumn?: (fieldClientId: string, columnKey: string) => void
+  onDeleteGroupColumn?: (fieldClientId: string, columnKey: string) => void
+  onApplyGroupRowPreset?: (
+    fieldClientId: string,
+    rowIndex: number,
+    spans: readonly GroupColumnSpan[],
+  ) => void
 }
 
 export function SectionNode({
@@ -36,14 +45,18 @@ export function SectionNode({
   onSelectField,
   onDeselectField,
   selectedFieldClientId,
+  selectedGroupColumn = null,
   previewValues,
   onPreviewChange,
   onAddField,
   onUpdateSection,
   onDeleteSection,
   onDeleteField,
+  onSelectGroupColumn,
+  onDeleteGroupColumn,
+  onApplyGroupRowPreset,
 }: Props) {
-  const { ref, isDropTarget, isDragging } = useSortable({
+  const { ref, handleRef, isDropTarget, isDragging } = useSortable({
     id: section.clientId,
     index,
     group: SECTION_GROUP,
@@ -76,7 +89,13 @@ export function SectionNode({
         onClick={() => onSelect(section.clientId)}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted opacity-50 transition-opacity group-hover:opacity-100" />
+          {/* Pisahkan pegangan drag section ke grip agar drag resize/input di dalam isi section tidak direbut. */}
+          <span
+            ref={handleRef}
+            className="inline-flex shrink-0 cursor-grab items-center"
+          >
+            <GripVertical className="h-4 w-4 text-muted opacity-50 transition-opacity group-hover:opacity-100" />
+          </span>
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-light text-xs font-bold text-accent">
             {index + 1}
           </span>
@@ -135,9 +154,18 @@ export function SectionNode({
               disabled={disabled}
               field={field}
               isSelected={selectedFieldClientId === f.clientId}
+              selectedGroupColumnKey={
+                selectedGroupColumn?.fieldClientId === f.clientId
+                  ? selectedGroupColumn.columnKey
+                  : null
+              }
+              fieldsByClientId={fieldsByClientId}
               onSelect={onSelectField}
               onDeselect={onDeselectField}
               onDeleteField={onDeleteField}
+              onSelectGroupColumn={onSelectGroupColumn}
+              onDeleteGroupColumn={onDeleteGroupColumn}
+              onApplyGroupRowPreset={onApplyGroupRowPreset}
               previewValue={previewValues[f.clientId]}
               onPreviewChange={(value) => onPreviewChange(f.clientId, value)}
             />
