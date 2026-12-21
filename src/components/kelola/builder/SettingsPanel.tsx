@@ -24,7 +24,6 @@ import {
   TIPE_FIELD_TERSEDIA,
   TIPE_BUTUH_OPSI,
 } from './types'
-import { keCamelCase } from '@/lib/service/form-builder/validasi'
 import {
   SUMBER_SUGGEST,
   cariSumber,
@@ -44,6 +43,9 @@ import type {
 } from '@/lib/form-builder/engine/types'
 import { PropertyPanelAutofill } from '@/components/kunjungan-rumah/PropertyPanelAutofill'
 import { PropertyPanelVisibilitas } from '@/components/kunjungan-rumah/PropertyPanelVisibilitas'
+
+const PANEL_CLASS =
+  'h-full min-h-0 w-95 shrink-0 overflow-y-auto border-l border-line bg-surface-2 p-3 max-md:w-full max-md:border-l-0'
 
 interface Props {
   selectedItem: SelectedItem
@@ -113,7 +115,7 @@ export function SettingsPanel({
   const catatanDukunganRule = kunci.catatanAturan
   if (!selectedItem) {
     return (
-      <div className="h-full min-h-0 w-[320px] shrink-0 overflow-y-auto border-l border-line bg-surface-2 p-3 max-md:w-full max-md:border-l-0">
+      <div className={PANEL_CLASS}>
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold text-ink">Pengaturan</h3>
           <Button size="sm" variant="ghost" onClick={onClose}>
@@ -215,7 +217,7 @@ function SectionSettings({
   if (!section) return null
 
   return (
-    <div className="h-full min-h-0 w-[320px] shrink-0 overflow-y-auto border-l border-line bg-surface-2 p-3 max-md:w-full max-md:border-l-0">
+    <div className={PANEL_CLASS}>
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-semibold text-ink flex items-center gap-1">
           <FolderOpen className="w-4 h-4" /> Section
@@ -351,9 +353,7 @@ function FieldSettings({
   if (!field) return null
 
   const needsOptions = TIPE_BUTUH_OPSI.includes(field.tipe)
-  const hasOptions = field.opsi.some(
-    (o) => (o.value.trim() || keCamelCase(o.label)) && o.aktif,
-  )
+  const hasOptions = field.opsi.some((o) => o.value.trim() && o.aktif)
   const isSuggest = field.optionSourceType === SUMBER_SUGGEST
   const source = cariSumber(field.optionSourceType, field.optionSourceKey)
   const sumberAktif = isSuggest || source !== null
@@ -413,10 +413,11 @@ function FieldSettings({
     [field.tipe, kunci.optionSource],
   )
   return (
-    <div className="w-95 shrink-0 border-l border-line bg-surface-2 p-3 overflow-y-auto h-full min-h-0">
+    <div className={PANEL_CLASS}>
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1 text-sm font-semibold text-ink">
-          <Settings className="h-4 w-4" /> Field
+        <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-ink">
+          <Settings className="h-4 w-4 shrink-0" />
+          <span className="truncate">{TIPE_FIELD_LABELS[field.tipe]}</span>
         </h3>
         <div className="flex items-center gap-2">
           <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-ink-2">
@@ -481,7 +482,7 @@ function FieldSettings({
                 nama: e.target.value.replace(/[^a-zA-Z0-9_]/g, ''),
               })
             }
-            placeholder={keCamelCase(field.label) || 'tekananDarah'}
+            placeholder="tekanan_darah"
             disabled={!!field.id}
           />
           {field.id && (
@@ -757,7 +758,7 @@ function FieldSettings({
                               <input
                                 type="text"
                                 value={o.value}
-                                placeholder={keCamelCase(o.label) || 'otomatis'}
+                                placeholder="kode_opsi"
                                 onChange={(e) =>
                                   updateOpsi(fieldClientId, o.clientId, {
                                     value: e.target.value,
@@ -834,7 +835,7 @@ function FieldSettings({
                               <input
                                 type="text"
                                 value={o.value}
-                                placeholder={keCamelCase(o.label) || 'otomatis'}
+                                placeholder="kode_opsi"
                                 onChange={(e) =>
                                   updateOpsi(fieldClientId, o.clientId, {
                                     value: e.target.value,

@@ -14,7 +14,6 @@ import {
   cariSumber,
   SUMBER_SUGGEST,
 } from '@/lib/service/form-builder/sumber-opsi'
-import { keCamelCase } from '@/lib/service/form-builder/validasi'
 import { DynamicField } from '@/components/survey/DynamicField'
 import { fieldKeRuntime } from '@/components/kelola/builder/preview/draft-ke-runtime'
 
@@ -55,7 +54,7 @@ export function FieldNode({
 
   const needsOptions = TIPE_BUTUH_OPSI.includes(field.tipe)
   const jumlahOpsiAktif = field.opsi.filter(
-    (o) => o.aktif && (o.value.trim() || keCamelCase(o.label)),
+    (o) => o.aktif && o.value.trim(),
   ).length
   const hasOptions = jumlahOpsiAktif > 0
   const source = cariSumber(field.optionSourceType, field.optionSourceKey)
