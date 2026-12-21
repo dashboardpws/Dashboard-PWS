@@ -5,7 +5,9 @@ import {
   SUMBER_SUGGEST,
   WARGA_KEYS,
   cariSumber,
+  labelEnum,
   nilaiEnum,
+  opsiEnum,
   tipeBolehPakaiSumber,
 } from './sumber-opsi'
 
@@ -33,6 +35,24 @@ describe('cariSumber', () => {
     expect(cariSumber('users', null)?.type).toBe('users')
     expect(cariSumber('users', '')?.type).toBe('users')
     expect(cariSumber(SUMBER_SUGGEST, null)?.type).toBe(SUMBER_SUGGEST)
+  })
+})
+
+describe('labelEnum & opsiEnum', () => {
+  it('memformat label tampilan proper-case tanpa mengubah nilai enum tersimpan', () => {
+    expect(opsiEnum('status_kawin')).toEqual([
+      { value: 'belum kawin', label: 'Belum Kawin' },
+      { value: 'kawin', label: 'Kawin' },
+      { value: 'cerai mati', label: 'Cerai Mati' },
+      { value: 'cerai hidup', label: 'Cerai Hidup' },
+    ])
+    expect(opsiEnum('jenis_kelamin')).toEqual([
+      { value: 'laki-laki', label: 'Laki-Laki' },
+      { value: 'perempuan', label: 'Perempuan' },
+    ])
+    expect(labelEnum('SWASTA')).toBe('Swasta')
+    expect(labelEnum('Famili lain')).toBe('Famili Lain')
+    expect(labelEnum('PNS')).toBe('PNS')
   })
 })
 

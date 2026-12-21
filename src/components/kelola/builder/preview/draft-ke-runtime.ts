@@ -14,7 +14,7 @@ import {
   SUMBER_CARI_WARGA,
   SUMBER_SUGGEST,
   cariSumber,
-  nilaiEnum,
+  opsiEnum,
 } from '@/lib/service/form-builder/sumber-opsi'
 import { keCamelCase } from '@/lib/service/form-builder/validasi'
 
@@ -49,10 +49,10 @@ function opsiLokal(field: DraftField): OpsiDinamisRuntime[] | null {
   const source = cariSumber(field.optionSourceType, field.optionSourceKey)
   if (!source || source.perluServer) return null
 
-  const nilai = nilaiEnum(source.key)
-  if (!nilai) return null
+  const opsi = opsiEnum(source.key)
+  if (!opsi) return null
 
-  return nilai.map((v, i) => ({ value: v, label: v, urutan: i }))
+  return opsi.map((o, i) => ({ value: o.value, label: o.label, urutan: i }))
 }
 
 export function fieldKeRuntime(

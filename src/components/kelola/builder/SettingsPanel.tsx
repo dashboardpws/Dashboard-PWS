@@ -27,6 +27,7 @@ import {
 import {
   SUMBER_SUGGEST,
   cariSumber,
+  labelEnum,
   nilaiEnum,
   sumberOpsiPerKelompok,
   tipeBolehPakaiSumber,
@@ -649,7 +650,7 @@ function FieldSettings({
         {(needsOptions || field.tipe === 'text') && (
           <fieldset className="rounded-lg border border-line p-3">
             <legend className="px-1 text-xs font-semibold text-ink-2 flex items-center gap-1">
-              Pilihan jawaban{' '}
+              {needsOptions ? 'Pilihan jawaban' : 'Sumber data / saran'}{' '}
               {needsOptions &&
                 (hasOptions || sumberAktif ? (
                   <StatusBadge variant="done">Siap</StatusBadge>
@@ -679,7 +680,9 @@ function FieldSettings({
                     setSumberOpsi(fieldClientId, type, sisa.join('::') || null)
                   }}
                 >
-                  <option value="">Manual (ketik sendiri)</option>
+                  <option value="">
+                    {needsOptions ? 'Manual (ketik sendiri)' : 'Isian bebas'}
+                  </option>
                   {sumberTersedia.map((g) => (
                     <optgroup key={g.kelompok} label={g.kelompok}>
                       {g.daftar.map((s) => (
@@ -699,8 +702,10 @@ function FieldSettings({
                     : source
                       ? source.perluServer
                         ? `Daftar jawaban diambil dari database (${source.label}) saat form diisi, jadi ikut berubah sendiri mengikuti datanya.`
-                        : `Daftar jawaban diambil dari data warga yang sudah ada (${source.label}).`
-                      : 'Pilih sumber supaya pilihan jawabannya diambil dari data yang sudah ada, tanpa mengetik ulang.'}
+                        : `Daftar jawaban diambil dari daftar tetap (${source.label}).`
+                      : needsOptions
+                        ? 'Pilih sumber supaya pilihan jawabannya diambil dari data yang sudah ada, tanpa mengetik ulang.'
+                        : 'Biarkan isian bebas, atau pilih sumber untuk pencarian data warga / daftar saran.'}
                 </p>
                 {source && !source.perluServer ? (
                   <div className="rounded-lg border border-line bg-surface px-2.5 py-2">
@@ -713,7 +718,7 @@ function FieldSettings({
                           key={v}
                           className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-ink-2"
                         >
-                          {v}
+                          {labelEnum(v)}
                         </span>
                       ))}
                     </div>
@@ -722,7 +727,7 @@ function FieldSettings({
               </div>
             ) : null}
 
-            {!sumberAktif ? (
+            {needsOptions && !sumberAktif ? (
               <>
                 {field.opsi.length === 0 ? (
                   <p className="mt-2 py-2 text-center text-sm text-muted">
@@ -872,13 +877,13 @@ function FieldSettings({
                   + Tambah saran
                 </Button>
               </>
-            ) : (
+            ) : needsOptions ? (
               <p className="mt-2 flex items-start gap-1.5 text-[11px] font-normal text-muted">
                 <Database className="mt-0.5 w-3.5 h-3.5 shrink-0" />
                 Opsi manual disembunyikan karena jawaban diambil dari sumber di
                 atas. Pilih "Manual" untuk mengetik sendiri.
               </p>
-            )}
+            ) : null}
           </fieldset>
         )}
 
