@@ -1,6 +1,6 @@
 import { isValidNik } from '@/lib/utils'
 import { MAX_FOTO, PATH_FOTO_FORM } from '@/lib/constants'
-import { cariSumber, SUMBER_CARI_WARGA } from './sumber-opsi'
+import { cariSumber, opsiEnum, SUMBER_CARI_WARGA } from './sumber-opsi'
 import type { GroupColumnDefinition } from '@/lib/form-builder/group-columns'
 
 export type KodeValidasi =
@@ -88,6 +88,30 @@ function selGroupValid(nilai: unknown): nilai is NilaiGroup {
   )
 }
 
+function nilaiOpsiKolomGroup(
+  column: GroupColumnDefinition,
+): Set<string> | null {
+  if (column.optionSourceType) {
+    if (column.optionSourceType === 'enum' && column.optionSourceKey) {
+      const daftar = opsiEnum(column.optionSourceKey) ?? []
+      return new Set(daftar.flatMap((o) => [o.value, o.label]))
+    }
+    // Sumber server (table/ref/suggest) divalidasi fleksibel seperti field mandiri tanpa daftar tetap.
+    return null
+  }
+  const nilai = new Set<string>()
+  for (const item of column.optionItems ?? []) {
+    if (item.aktif !== false && item.value.trim()) {
+      nilai.add(item.value.trim())
+      if (item.label.trim()) nilai.add(item.label.trim())
+    }
+  }
+  for (const opt of column.options) {
+    if (opt.trim()) nilai.add(opt.trim())
+  }
+  return nilai
+}
+
 export function validasiNilaiGroup(params: {
   value: unknown
   maxBaris?: number
@@ -105,6 +129,10 @@ export function validasiNilaiGroup(params: {
     )
   }
 
+  const kolomCheckboxByKey = new Set(
+    (columns ?? []).filter((c) => c.type === 'checkbox').map((c) => c.key),
+  )
+
   for (const [i, baris] of value.entries()) {
     if (typeof baris !== 'object' || baris === null || Array.isArray(baris)) {
       return gagal(
@@ -115,7 +143,11 @@ export function validasiNilaiGroup(params: {
     for (const [kolom, isi] of Object.entries(
       baris as Record<string, unknown>,
     )) {
-      if (!selGroupValid(isi)) {
+      const bolehArrayCheckbox =
+        kolomCheckboxByKey.has(kolom) &&
+        Array.isArray(isi) &&
+        isi.every((v) => typeof v === 'string')
+      if (!selGroupValid(isi) && !bolehArrayCheckbox) {
         return gagal(
           'GROUP_NILAI_SISIP',
           `Nilai kolom "${kolom}" pada baris ${i + 1} harus teks, angka, atau boolean.`,
@@ -138,13 +170,28 @@ export function validasiNilaiGroup(params: {
           case 'number':
             valid = typeof cell === 'number' && Number.isFinite(cell)
             break
-          case 'checkbox':
-            valid = typeof cell === 'boolean'
+          case 'checkbox': {
+            if (typeof cell === 'boolean') {
+              valid = true
+              break
+            }
+            if (
+              Array.isArray(cell) &&
+              cell.every((v) => typeof v === 'string')
+            ) {
+              const boleh = nilaiOpsiKolomGroup(column)
+              valid = boleh === null || cell.every((v) => boleh.has(v))
+            }
             break
+          }
           case 'select':
-          case 'radio':
-            valid = typeof cell === 'string' && column.options.includes(cell)
+          case 'radio': {
+            if (typeof cell === 'string') {
+              const boleh = nilaiOpsiKolomGroup(column)
+              valid = boleh === null || boleh.has(cell)
+            }
             break
+          }
         }
         if (!valid) {
           return gagal(
@@ -383,8 +430,15 @@ export function validasiFieldPenuh(params: {
           )
         }
         kunciKolom.add(item.key)
-        if (item.type === 'select' || item.type === 'radio') {
-          const options = item.options.map((option) => option.trim())
+        if (
+          (item.type === 'select' || item.type === 'radio') &&
+          !item.optionSourceType
+        ) {
+          const options = item.optionItems
+            ? item.optionItems
+                .filter((o) => o.aktif !== false)
+                .map((o) => o.value.trim())
+            : item.options.map((option) => option.trim())
           if (options.length === 0 || options.some((option) => !option)) {
             return gagal(
               'OPSI_KOSONG',
@@ -397,6 +451,18 @@ export function validasiFieldPenuh(params: {
               `${posisi}, kolom "${item.label}": opsi jawaban tidak boleh duplikat.`,
             )
           }
+        }
+        if (item.optionSourceType) {
+          const opsiSumber = item.optionItems
+            ? item.optionItems.map((o) => ({ value: o.value }))
+            : item.options.map((value) => ({ value }))
+          const sumberKolom = validasiSumberOpsi({
+            tipe: item.type,
+            opsi: opsiSumber,
+            optionSourceType: item.optionSourceType,
+            optionSourceKey: item.optionSourceKey ?? null,
+          })
+          if (!sumberKolom.ok) return sumberKolom
         }
       }
     } else if (field.jumlahKolom !== null && field.jumlahKolom !== undefined) {

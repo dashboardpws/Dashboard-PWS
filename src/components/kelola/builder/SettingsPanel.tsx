@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input, Textarea, Select, Checkbox } from '@/components/ui'
 import { StatusBadge } from '@/components/ui/StatusBadge'
@@ -10,6 +10,8 @@ import {
   Database,
   Eye,
   EyeOff,
+  ArrowLeft,
+  LayoutGrid,
 } from 'lucide-react'
 import type {
   DraftField,
@@ -34,8 +36,16 @@ import {
 } from '@/lib/service/form-builder/sumber-opsi'
 import type { KunciEditor } from '@/lib/form-builder/aturan-form-bawaan'
 import {
+  LABEL_SPAN_GROUP,
   TIPE_KOLOM_GROUP,
-  kolomGroupDefault,
+  buatKeyKolomUnik,
+  opsiKolomTerstruktur,
+  susunBarisGroup,
+} from '@/lib/form-builder/group-columns'
+import type {
+  GroupColumnDefinition,
+  GroupColumnOptionItem,
+  TipeKolomGroup,
 } from '@/lib/form-builder/group-columns'
 import type {
   RuleAutofill,
@@ -50,6 +60,7 @@ const PANEL_CLASS =
 interface Props {
   selectedItem: SelectedItem
   onClose: () => void
+  onSelectItem: (item: SelectedItem) => void
   document: { sections: DraftSection[]; fields: DraftField[] } | null
   kunci: KunciEditor
   updateSection: (clientId: string, patch: Partial<DraftSection>) => void
@@ -63,6 +74,12 @@ interface Props {
     patch: Partial<DraftOpsi>,
   ) => void
   deleteOpsi: (fieldClientId: string, opsiClientId: string) => void
+  updateGroupColumn: (
+    fieldClientId: string,
+    columnKey: string,
+    patch: Partial<GroupColumnDefinition>,
+  ) => void
+  deleteGroupColumn: (fieldClientId: string, columnKey: string) => void
   setSumberOpsi: (
     fieldClientId: string,
     type: string | null,
@@ -78,6 +95,7 @@ interface Props {
 export function SettingsPanel({
   selectedItem,
   onClose,
+  onSelectItem,
   document,
   kunci,
   updateSection,
@@ -87,6 +105,8 @@ export function SettingsPanel({
   addOpsi,
   updateOpsi,
   deleteOpsi,
+  updateGroupColumn,
+  deleteGroupColumn,
   setSumberOpsi,
   rulesAutofill,
   rulesVisibilitas,
@@ -155,10 +175,42 @@ export function SettingsPanel({
     )
   }
 
+  if (selectedItem.type === 'group-column') {
+    return (
+      <GroupColumnSettings
+        fieldClientId={selectedItem.fieldClientId}
+        columnKey={selectedItem.columnKey}
+        document={document}
+        kunci={kunci}
+        disabled={disabled}
+        onBackToGroup={() =>
+          onSelectItem({ type: 'field', clientId: selectedItem.fieldClientId })
+        }
+        onUpdateColumn={(patch) =>
+          updateGroupColumn(
+            selectedItem.fieldClientId,
+            selectedItem.columnKey,
+            patch,
+          )
+        }
+        onDeleteColumn={() =>
+          deleteGroupColumn(selectedItem.fieldClientId, selectedItem.columnKey)
+        }
+      />
+    )
+  }
+
   return (
     <FieldSettings
       fieldClientId={selectedItem.clientId}
       onClose={onClose}
+      onSelectGroupColumn={(columnKey) =>
+        onSelectItem({
+          type: 'group-column',
+          fieldClientId: selectedItem.clientId,
+          columnKey,
+        })
+      }
       document={document}
       kunci={kunci}
       updateField={updateField}
@@ -305,6 +357,7 @@ function SectionSettings({
 function FieldSettings({
   fieldClientId,
   onClose,
+  onSelectGroupColumn,
   document,
   kunci,
   updateField,
@@ -324,6 +377,7 @@ function FieldSettings({
 }: {
   fieldClientId: string
   onClose: () => void
+  onSelectGroupColumn: (columnKey: string) => void
   document: { sections: DraftSection[]; fields: DraftField[] } | null
   kunci: KunciEditor
   updateField: (clientId: string, patch: Partial<DraftField>) => void
@@ -353,41 +407,8 @@ function FieldSettings({
   if (!field) return null
 
   const needsOptions = TIPE_BUTUH_OPSI.includes(field.tipe)
-  const hasOptions = field.opsi.some(
-    (o) => (o.value.trim() || keCamelCase(o.label)) && o.aktif,
-  )
-  const source = cariSumber(field.optionSourceType, field.optionSourceKey)
-  const sumberAktif = source !== null
-  const groupColumns =
-    field.groupColumns ?? kolomGroupDefault(field.jumlahKolom ?? 2)
-
-  const ubahJumlahKolom = (jumlahDiminta: number) => {
-    const jumlah = Math.max(1, jumlahDiminta || 1)
-    const sebelum =
-      field.groupColumns ?? kolomGroupDefault(field.jumlahKolom ?? 2)
-    const berikut = Array.from(
-      { length: jumlah },
-      (_, index) =>
-        sebelum[index] ?? {
-          key: `kolom${index + 1}`,
-          label: `Kolom ${index + 1}`,
-          type: 'text' as const,
-          options: [],
-        },
-    )
-    updateField(fieldClientId, { jumlahKolom: jumlah, groupColumns: berikut })
-  }
-
-  const ubahKolomGroup = (
-    index: number,
-    patch: Partial<(typeof groupColumns)[number]>,
-  ) => {
-    updateField(fieldClientId, {
-      groupColumns: groupColumns.map((column, i) =>
-        i === index ? { ...column, ...patch } : column,
-      ),
-    })
-  }
+  const groupRows =
+    field.tipe === 'group' ? susunBarisGroup(field.groupColumns ?? []) : []
   // Field bawaan seperti record_legacy (group) bisa bertipe di luar kunci.tipe; tetap ditampilkan agar select tidak kosong.
   const tipeTersedia = kunci.tipe
     ? TIPE_FIELD_TERSEDIA.filter((t) => kunci.tipe!.has(t))
@@ -395,24 +416,6 @@ function FieldSettings({
   const tipeDiKunci = kunci.tipe !== null && !kunci.tipe.has(field.tipe)
   const tipeDiLuarDaftar = !tipeTersedia.includes(field.tipe)
   const bolehHapusField = !kunci.namaFieldTidakBolehDihapus(field.nama)
-  const sumberTersedia = useMemo(
-    () =>
-      kunci.optionSource
-        ? []
-        : sumberOpsiPerKelompok()
-            .map((g) => ({
-              ...g,
-              daftar: g.daftar.filter((s) =>
-                tipeBolehPakaiSumber({
-                  tipe: field.tipe,
-                  type: s.type,
-                  key: s.key,
-                }),
-              ),
-            }))
-            .filter((g) => g.daftar.length > 0),
-    [field.tipe, kunci.optionSource],
-  )
   return (
     <div className={PANEL_CLASS}>
       <div className="mb-4 flex items-center justify-between gap-2">
@@ -503,9 +506,8 @@ function FieldSettings({
               const tipe = e.target.value as TipeFieldEditor
               const patch: Partial<DraftField> = {
                 tipe,
-                jumlahKolom: tipe === 'group' ? 2 : null,
-                groupColumns:
-                  tipe === 'group' ? kolomGroupDefault(2) : undefined,
+                jumlahKolom: tipe === 'group' ? 0 : null,
+                groupColumns: tipe === 'group' ? [] : undefined,
               }
               if (!TIPE_BUTUH_OPSI.includes(tipe)) patch.opsi = []
               if (
@@ -542,81 +544,54 @@ function FieldSettings({
           ) : null}
         </div>
 
-        {field.tipe === 'group' && (
-          <div>
-            <label className="block text-xs font-medium text-ink-2 mb-1">
-              Jumlah kolom per baris
-            </label>
-            <Input
-              type="number"
-              min={1}
-              value={field.jumlahKolom ?? 2}
-              onChange={(e) => ubahJumlahKolom(Number(e.target.value))}
-            />
-          </div>
-        )}
-
         {field.tipe === 'group' ? (
-          <div className="grid gap-3 rounded-lg border border-line bg-surface-2 p-3">
-            <div>
-              <p className="text-xs font-semibold text-ink">Kolom grup</p>
-              <p className="mt-0.5 text-[10px] text-muted">
-                Atur label, tipe jawaban, dan opsi untuk tiap kolom.
+          <div className="grid gap-2.5 rounded-lg border border-line bg-surface p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <LayoutGrid className="h-3.5 w-3.5 text-accent" /> Isi & layout
+                Group
               </p>
+              <span className="text-[11px] text-muted">
+                {(field.groupColumns ?? []).length} field
+              </span>
             </div>
-            {groupColumns.map((column, index) => (
-              <div
-                key={column.key}
-                className="grid gap-2 border-t border-line pt-3"
-              >
-                <label className="grid gap-1 text-xs font-medium text-ink-2">
-                  Nama kolom {index + 1}
-                  <Input
-                    value={column.label}
-                    onChange={(e) =>
-                      ubahKolomGroup(index, { label: e.target.value })
-                    }
-                    placeholder={`Kolom ${index + 1}`}
-                  />
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-ink-2">
-                  Tipe isian
-                  <Select
-                    value={column.type}
-                    onChange={(e) =>
-                      ubahKolomGroup(index, {
-                        type: e.target
-                          .value as (typeof TIPE_KOLOM_GROUP)[number],
-                        options: [],
-                      })
-                    }
+            {groupRows.length === 0 ? (
+              <p className="text-xs leading-relaxed text-muted">
+                Tarik komponen atau template langsung ke kartu Group di canvas
+                untuk menyusun isinya.
+              </p>
+            ) : (
+              <div className="grid gap-2">
+                {groupRows.map((baris, rowIdx) => (
+                  <div
+                    key={rowIdx}
+                    className="grid gap-1.5 rounded-md border border-line-2 bg-surface-2/60 p-2"
                   >
-                    {TIPE_KOLOM_GROUP.map((type) => (
-                      <option key={type} value={type}>
-                        {TIPE_FIELD_LABELS[type]}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-                {column.type === 'select' || column.type === 'radio' ? (
-                  <label className="grid gap-1 text-xs font-medium text-ink-2">
-                    Opsi jawaban (satu per baris)
-                    <Textarea
-                      value={column.options.join('\n')}
-                      onChange={(e) =>
-                        ubahKolomGroup(index, {
-                          options: e.target.value
-                            .split('\n')
-                            .map((option) => option.trim()),
-                        })
-                      }
-                      placeholder={'Ya\nTidak'}
-                      rows={3}
-                    />
-                  </label>
-                ) : null}
+                    <span className="text-[11px] font-semibold text-muted">
+                      Baris {rowIdx + 1}
+                    </span>
+                    <div className="grid gap-1">
+                      {baris.map((col) => (
+                        <button
+                          key={col.key}
+                          type="button"
+                          onClick={() => onSelectGroupColumn(col.key)}
+                          className="flex items-center justify-between gap-2 rounded border border-line bg-surface px-2 py-1.5 text-left text-xs transition-colors hover:border-accent"
+                        >
+                          <span className="truncate font-medium text-ink">
+                            {col.label || '(tanpa label)'}
+                          </span>
+                          <span className="shrink-0 text-[10px] text-muted">
+                            {TIPE_FIELD_LABELS[col.type]} ·{' '}
+                            {LABEL_SPAN_GROUP[col.span ?? 12]}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
         ) : null}
 
@@ -648,164 +623,23 @@ function FieldSettings({
         </div>
 
         {(needsOptions || field.tipe === 'text') && (
-          <fieldset className="rounded-lg border border-line p-3">
-            <legend className="px-1 text-xs font-semibold text-ink-2 flex items-center gap-1">
-              {needsOptions ? 'Pilihan jawaban' : 'Sumber data'}{' '}
-              {needsOptions &&
-                (hasOptions || sumberAktif ? (
-                  <StatusBadge variant="done">Siap</StatusBadge>
-                ) : (
-                  <AlertTriangle className="h-3.5 w-3.5 text-danger" />
-                ))}
-            </legend>
-
-            {sumberTersedia.length > 0 ? (
-              <div className="grid gap-1.5">
-                <label className="block text-xs font-medium text-ink-2">
-                  Sumber pilihan
-                </label>
-                <Select
-                  value={
-                    field.optionSourceType
-                      ? `${field.optionSourceType}::${field.optionSourceKey ?? ''}`
-                      : ''
-                  }
-                  onChange={(e) => {
-                    const nilai = e.target.value
-                    if (!nilai) {
-                      setSumberOpsi(fieldClientId, null, null)
-                      return
-                    }
-                    const [type = '', ...sisa] = nilai.split('::')
-                    setSumberOpsi(fieldClientId, type, sisa.join('::') || null)
-                  }}
-                >
-                  <option value="">
-                    {needsOptions ? 'Manual (ketik sendiri)' : 'Isian bebas'}
-                  </option>
-                  {sumberTersedia.map((g) => (
-                    <optgroup key={g.kelompok} label={g.kelompok}>
-                      {g.daftar.map((s) => (
-                        <option
-                          key={`${s.type}::${s.key}`}
-                          value={`${s.type}::${s.key}`}
-                        >
-                          {s.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </Select>
-                <p className="text-[11px] font-normal text-muted">
-                  {source
-                    ? source.perluServer
-                      ? `Daftar jawaban diambil dari database (${source.label}) saat form diisi, jadi ikut berubah sendiri mengikuti datanya.`
-                      : `Daftar jawaban diambil dari daftar tetap (${source.label}).`
-                    : needsOptions
-                      ? 'Pilih sumber supaya pilihan jawabannya diambil dari data yang sudah ada, tanpa mengetik ulang.'
-                      : 'Biarkan isian bebas, atau pilih sumber untuk pencarian data warga.'}
-                </p>
-                {source && !source.perluServer ? (
-                  <div className="rounded-lg border border-line bg-surface px-2.5 py-2">
-                    <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">
-                      {nilaiEnum(source.key)?.length ?? 0} nilai
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {(nilaiEnum(source.key) ?? []).map((v) => (
-                        <span
-                          key={v}
-                          className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-ink-2"
-                        >
-                          {labelEnum(v)}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
-            {needsOptions && !sumberAktif ? (
-              <>
-                {field.opsi.length === 0 ? (
-                  <p className="mt-2 py-2 text-center text-sm text-muted">
-                    Belum ada opsi
-                  </p>
-                ) : (
-                  <div className="mt-2 overflow-hidden rounded-lg border border-line bg-surface">
-                    <table className="w-full border-collapse text-xs">
-                      <thead>
-                        <tr className="border-b border-line bg-surface-2 text-left text-[11px] font-semibold text-muted">
-                          <th className="px-2 py-1.5">Label</th>
-                          <th className="px-2 py-1.5">Key (opsional)</th>
-                          <th className="w-8 px-1 py-1.5" aria-label="Hapus" />
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line">
-                        {field.opsi.map((o) => (
-                          <tr key={o.clientId}>
-                            <td className="p-1.5">
-                              <input
-                                type="text"
-                                value={o.label}
-                                placeholder="Label"
-                                onChange={(e) =>
-                                  updateOpsi(fieldClientId, o.clientId, {
-                                    label: e.target.value,
-                                  })
-                                }
-                                className="w-full rounded border border-control bg-surface px-2 py-1.5 text-xs text-ink outline-none placeholder:text-muted-soft focus:border-accent focus:ring-1 focus:ring-accent-light"
-                              />
-                            </td>
-                            <td className="p-1.5">
-                              <input
-                                type="text"
-                                value={o.value}
-                                placeholder={keCamelCase(o.label) || 'otomatis'}
-                                onChange={(e) =>
-                                  updateOpsi(fieldClientId, o.clientId, {
-                                    value: e.target.value,
-                                  })
-                                }
-                                className="w-full rounded border border-control bg-surface px-2 py-1.5 font-mono text-xs text-ink outline-none placeholder:font-sans placeholder:text-muted-soft focus:border-accent focus:ring-1 focus:ring-accent-light"
-                              />
-                            </td>
-                            <td className="p-1 text-center">
-                              <button
-                                type="button"
-                                aria-label="Hapus opsi"
-                                title="Hapus opsi"
-                                onClick={() =>
-                                  deleteOpsi(fieldClientId, o.clientId)
-                                }
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-danger transition-colors hover:bg-danger-soft"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="mt-2 w-full"
-                  onClick={() => addOpsi(fieldClientId)}
-                >
-                  + Tambah opsi
-                </Button>
-              </>
-            ) : needsOptions ? (
-              <p className="mt-2 flex items-start gap-1.5 text-[11px] font-normal text-muted">
-                <Database className="mt-0.5 w-3.5 h-3.5 shrink-0" />
-                Opsi manual disembunyikan karena jawaban diambil dari sumber di
-                atas. Pilih "Manual" untuk mengetik sendiri.
-              </p>
-            ) : null}
-          </fieldset>
+          <FieldOpsiEditor
+            tipe={field.tipe}
+            optionSourceType={field.optionSourceType}
+            optionSourceKey={field.optionSourceKey}
+            opsi={field.opsi.map((o) => ({
+              id: o.clientId,
+              label: o.label,
+              value: o.value,
+              aktif: o.aktif,
+            }))}
+            disabled={disabled}
+            kunciOptionSource={kunci.optionSource}
+            onSetSumber={(type, key) => setSumberOpsi(fieldClientId, type, key)}
+            onAddOpsi={() => addOpsi(fieldClientId)}
+            onUpdateOpsi={(id, patch) => updateOpsi(fieldClientId, id, patch)}
+            onDeleteOpsi={(id) => deleteOpsi(fieldClientId, id)}
+          />
         )}
 
         {bolehHapusField ? (
@@ -849,6 +683,478 @@ function FieldSettings({
           canAdd={canAddRule}
           catatan={catatanDukunganRule}
         />
+      </div>
+    </div>
+  )
+}
+
+function FieldOpsiEditor({
+  tipe,
+  optionSourceType,
+  optionSourceKey,
+  opsi,
+  disabled,
+  kunciOptionSource,
+  onSetSumber,
+  onAddOpsi,
+  onUpdateOpsi,
+  onDeleteOpsi,
+}: {
+  tipe: TipeFieldEditor
+  optionSourceType: string | null
+  optionSourceKey: string | null
+  opsi: Array<{ id: string; label: string; value: string; aktif: boolean }>
+  disabled: boolean
+  kunciOptionSource: boolean
+  onSetSumber: (type: string | null, key: string | null) => void
+  onAddOpsi: () => void
+  onUpdateOpsi: (id: string, patch: { label?: string; value?: string }) => void
+  onDeleteOpsi: (id: string) => void
+}) {
+  const needsOptions = TIPE_BUTUH_OPSI.includes(tipe)
+  const hasOptions = opsi.some(
+    (o) => (o.value.trim() || keCamelCase(o.label)) && o.aktif,
+  )
+  const source = cariSumber(optionSourceType, optionSourceKey)
+  const sumberAktif = source !== null
+  const sumberTersedia = useMemo(
+    () =>
+      kunciOptionSource
+        ? []
+        : sumberOpsiPerKelompok()
+            .map((g) => ({
+              ...g,
+              daftar: g.daftar.filter((s) =>
+                tipeBolehPakaiSumber({
+                  tipe,
+                  type: s.type,
+                  key: s.key,
+                }),
+              ),
+            }))
+            .filter((g) => g.daftar.length > 0),
+    [tipe, kunciOptionSource],
+  )
+
+  return (
+    <fieldset className="rounded-lg border border-line p-3">
+      <legend className="flex items-center gap-1 px-1 text-xs font-semibold text-ink-2">
+        {needsOptions ? 'Pilihan jawaban' : 'Sumber data'}{' '}
+        {needsOptions &&
+          (hasOptions || sumberAktif ? (
+            <StatusBadge variant="done">Siap</StatusBadge>
+          ) : (
+            <AlertTriangle className="h-3.5 w-3.5 text-danger" />
+          ))}
+      </legend>
+
+      {sumberTersedia.length > 0 ? (
+        <div className="grid gap-1.5">
+          <label className="block text-xs font-medium text-ink-2">
+            Sumber pilihan
+          </label>
+          <Select
+            disabled={disabled}
+            value={
+              optionSourceType
+                ? `${optionSourceType}::${optionSourceKey ?? ''}`
+                : ''
+            }
+            onChange={(e) => {
+              const nilai = e.target.value
+              if (!nilai) {
+                onSetSumber(null, null)
+                return
+              }
+              const [type = '', ...sisa] = nilai.split('::')
+              onSetSumber(type, sisa.join('::') || null)
+            }}
+          >
+            <option value="">
+              {needsOptions ? 'Manual (ketik sendiri)' : 'Isian bebas'}
+            </option>
+            {sumberTersedia.map((g) => (
+              <optgroup key={g.kelompok} label={g.kelompok}>
+                {g.daftar.map((s) => (
+                  <option
+                    key={`${s.type}::${s.key}`}
+                    value={`${s.type}::${s.key}`}
+                  >
+                    {s.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </Select>
+          <p className="text-[11px] font-normal text-muted">
+            {source
+              ? source.perluServer
+                ? `Daftar jawaban diambil dari database (${source.label}) saat form diisi, jadi ikut berubah sendiri mengikuti datanya.`
+                : `Daftar jawaban diambil dari daftar tetap (${source.label}).`
+              : needsOptions
+                ? 'Pilih sumber supaya pilihan jawabannya diambil dari data yang sudah ada, tanpa mengetik ulang.'
+                : 'Biarkan isian bebas, atau pilih sumber untuk pencarian data warga.'}
+          </p>
+          {source && !source.perluServer ? (
+            <div className="rounded-lg border border-line bg-surface px-2.5 py-2">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                {nilaiEnum(source.key)?.length ?? 0} nilai
+              </div>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {(nilaiEnum(source.key) ?? []).map((v) => (
+                  <span
+                    key={v}
+                    className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-ink-2"
+                  >
+                    {labelEnum(v)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {needsOptions && !sumberAktif ? (
+        <>
+          {opsi.length === 0 ? (
+            <p className="mt-2 py-2 text-center text-sm text-muted">
+              Belum ada opsi
+            </p>
+          ) : (
+            <div className="mt-2 overflow-hidden rounded-lg border border-line bg-surface">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-line bg-surface-2 text-left text-[11px] font-semibold text-muted">
+                    <th className="px-2 py-1.5">Label</th>
+                    <th className="px-2 py-1.5">Key (opsional)</th>
+                    <th className="w-8 px-1 py-1.5" aria-label="Hapus" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {opsi.map((o) => (
+                    <tr key={o.id}>
+                      <td className="p-1.5">
+                        <input
+                          type="text"
+                          value={o.label}
+                          disabled={disabled}
+                          placeholder="Label"
+                          onChange={(e) =>
+                            onUpdateOpsi(o.id, { label: e.target.value })
+                          }
+                          className="w-full rounded border border-control bg-surface px-2 py-1.5 text-xs text-ink outline-none placeholder:text-muted-soft focus:border-accent focus:ring-1 focus:ring-accent-light"
+                        />
+                      </td>
+                      <td className="p-1.5">
+                        <input
+                          type="text"
+                          value={o.value}
+                          disabled={disabled}
+                          placeholder={keCamelCase(o.label) || 'otomatis'}
+                          onChange={(e) =>
+                            onUpdateOpsi(o.id, { value: e.target.value })
+                          }
+                          className="w-full rounded border border-control bg-surface px-2 py-1.5 font-mono text-xs text-ink outline-none placeholder:font-sans placeholder:text-muted-soft focus:border-accent focus:ring-1 focus:ring-accent-light"
+                        />
+                      </td>
+                      <td className="p-1 text-center">
+                        {!disabled ? (
+                          <button
+                            type="button"
+                            aria-label="Hapus opsi"
+                            title="Hapus opsi"
+                            onClick={() => onDeleteOpsi(o.id)}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-danger transition-colors hover:bg-danger-soft"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {!disabled ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mt-2 w-full"
+              onClick={onAddOpsi}
+            >
+              + Tambah opsi
+            </Button>
+          ) : null}
+        </>
+      ) : needsOptions ? (
+        <p className="mt-2 flex items-start gap-1.5 text-[11px] font-normal text-muted">
+          <Database className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          Opsi manual disembunyikan karena jawaban diambil dari sumber di atas.
+          Pilih "Manual" untuk mengetik sendiri.
+        </p>
+      ) : null}
+    </fieldset>
+  )
+}
+
+function GroupColumnSettings({
+  fieldClientId,
+  columnKey,
+  document,
+  kunci,
+  disabled,
+  onBackToGroup,
+  onUpdateColumn,
+  onDeleteColumn,
+}: {
+  fieldClientId: string
+  columnKey: string
+  document: { sections: DraftSection[]; fields: DraftField[] } | null
+  kunci: KunciEditor
+  disabled: boolean
+  onBackToGroup: () => void
+  onUpdateColumn: (patch: Partial<GroupColumnDefinition>) => void
+  onDeleteColumn: () => void
+}) {
+  const groupField = document?.fields.find(
+    (f) => f.clientId === fieldClientId && f.tipe === 'group',
+  )
+  const column = groupField?.groupColumns?.find((c) => c.key === columnKey)
+
+  // Simpan draft lokal kode agar pengguna bisa menghapus habis dan mengetik ulang tanpa kehilangan pilihan kolom.
+  const [kodeDraft, setKodeDraft] = useState(column?.key ?? '')
+  useEffect(() => {
+    setKodeDraft(column?.key ?? '')
+  }, [columnKey, column?.key])
+
+  if (!groupField || !column) return null
+
+  const needsOptions = TIPE_BUTUH_OPSI.includes(column.type)
+  const isAktif = column.active !== false
+  const isWajib = column.required === true
+  const opsiTerstruktur = opsiKolomTerstruktur(column)
+
+  const simpanOpsi = (berikut: GroupColumnOptionItem[]) => {
+    onUpdateColumn({
+      optionItems: berikut,
+      options: berikut
+        .filter((o) => o.aktif !== false)
+        .map((o) => o.value.trim() || keCamelCase(o.label) || o.label.trim())
+        .filter(Boolean),
+    })
+  }
+
+  return (
+    <div className={PANEL_CLASS}>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onBackToGroup}
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-sm font-semibold text-ink transition-colors hover:bg-accent-light hover:text-accent"
+          title="Kembali ke pengaturan Group"
+        >
+          <ArrowLeft className="h-4 w-4 text-accent" /> Group
+        </button>
+        <div className="flex items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-ink-2">
+            <Checkbox
+              size="sm"
+              checked={isWajib}
+              disabled={disabled}
+              onChange={(e) => onUpdateColumn({ required: e.target.checked })}
+            />
+            Wajib diisi
+          </label>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onUpdateColumn({ active: !isAktif })}
+            aria-pressed={isAktif}
+            aria-label={
+              isAktif ? 'Aktif (tampil di form)' : 'Nonaktif (tersembunyi)'
+            }
+            title={
+              isAktif
+                ? 'Aktif (klik untuk sembunyikan)'
+                : 'Nonaktif (klik untuk aktifkan)'
+            }
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-md border transition-colors disabled:opacity-50 ${
+              isAktif
+                ? 'border-accent-border bg-accent-light text-accent'
+                : 'border-warn-border bg-warn-soft text-amber-500 hover:bg-warn-soft/80'
+            }`}
+          >
+            {isAktif ? (
+              <Eye className="h-4 w-4" />
+            ) : (
+              <EyeOff className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid gap-3">
+        <div>
+          <label className="mb-1 block text-xs font-medium text-ink-2">
+            Pertanyaan
+          </label>
+          <Input
+            value={column.label}
+            disabled={disabled}
+            onChange={(e) => onUpdateColumn({ label: e.target.value })}
+            placeholder="Contoh: Tekanan darah"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-ink-2">
+            Kode Pertanyaan (opsional)
+          </label>
+          <Input
+            value={kodeDraft}
+            disabled={disabled}
+            onChange={(e) => {
+              const bersih = e.target.value.replace(/[^a-zA-Z0-9_]/g, '')
+              setKodeDraft(bersih)
+              const duplikat = (groupField.groupColumns ?? []).some(
+                (c) => c.key !== columnKey && c.key === bersih,
+              )
+              if (bersih && !duplikat) onUpdateColumn({ key: bersih })
+            }}
+            onBlur={() => {
+              if (kodeDraft.trim()) return
+              const kunciLain = new Set(
+                (groupField.groupColumns ?? [])
+                  .filter((c) => c.key !== columnKey)
+                  .map((c) => c.key),
+              )
+              const otomatis = buatKeyKolomUnik(
+                column.label || column.type,
+                kunciLain,
+              )
+              setKodeDraft(otomatis)
+              if (otomatis !== column.key) onUpdateColumn({ key: otomatis })
+            }}
+            placeholder={keCamelCase(column.label) || 'tekananDarah'}
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-ink-2">
+            Tipe
+          </label>
+          <Select
+            value={column.type}
+            disabled={disabled}
+            onChange={(e) => {
+              const type = e.target.value as TipeKolomGroup
+              const patch: Partial<GroupColumnDefinition> = { type }
+              if (!TIPE_BUTUH_OPSI.includes(type)) {
+                patch.options = []
+                patch.optionItems = []
+              }
+              if (
+                column.optionSourceType &&
+                !tipeBolehPakaiSumber({
+                  tipe: type,
+                  type: column.optionSourceType,
+                  key: column.optionSourceKey ?? null,
+                })
+              ) {
+                patch.optionSourceType = null
+                patch.optionSourceKey = null
+              }
+              onUpdateColumn(patch)
+            }}
+          >
+            {TIPE_KOLOM_GROUP.map((type) => (
+              <option key={type} value={type}>
+                {TIPE_FIELD_LABELS[type]}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-ink-2">
+            Placeholder (opsional)
+          </label>
+          <Input
+            value={column.placeholder ?? ''}
+            disabled={disabled}
+            onChange={(e) => onUpdateColumn({ placeholder: e.target.value })}
+            placeholder="Contoh: 120/80"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-ink-2">
+            Catatan untuk petugas (opsional)
+          </label>
+          <Textarea
+            value={column.description ?? ''}
+            disabled={disabled}
+            onChange={(e) => onUpdateColumn({ description: e.target.value })}
+            placeholder="Petunjuk isi..."
+            rows={2}
+          />
+        </div>
+
+        {(needsOptions || column.type === 'text') && (
+          <FieldOpsiEditor
+            tipe={column.type}
+            optionSourceType={column.optionSourceType ?? null}
+            optionSourceKey={column.optionSourceKey ?? null}
+            opsi={opsiTerstruktur.map((o, idx) => ({
+              id: String(idx),
+              label: o.label,
+              value: o.value,
+              aktif: o.aktif ?? true,
+            }))}
+            disabled={disabled}
+            kunciOptionSource={kunci.optionSource}
+            onSetSumber={(type, key) =>
+              onUpdateColumn({
+                optionSourceType: type,
+                optionSourceKey: key,
+                ...(type ? { options: [], optionItems: [] } : {}),
+              })
+            }
+            onAddOpsi={() =>
+              simpanOpsi([
+                ...opsiTerstruktur,
+                { value: '', label: '', aktif: true },
+              ])
+            }
+            onUpdateOpsi={(id, patch) => {
+              const targetIdx = Number(id)
+              simpanOpsi(
+                opsiTerstruktur.map((item, i) =>
+                  i === targetIdx ? { ...item, ...patch } : item,
+                ),
+              )
+            }}
+            onDeleteOpsi={(id) => {
+              const targetIdx = Number(id)
+              simpanOpsi(opsiTerstruktur.filter((_, i) => i !== targetIdx))
+            }}
+          />
+        )}
+
+        {!disabled ? (
+          <div className="border-t border-line pt-2">
+            <Button
+              size="sm"
+              variant="danger"
+              className="w-full"
+              onClick={onDeleteColumn}
+            >
+              Hapus Field
+            </Button>
+          </div>
+        ) : null}
       </div>
     </div>
   )
