@@ -19,11 +19,11 @@ export const TIPE_FIELD_LABELS: Record<TipeFieldEditor, string> = {
   number: 'Angka',
   select: 'Daftar pilihan',
   radio: 'Opsi (Pilih 1)',
-  checkbox: 'Kotak centang',
+  checkbox: 'Checkbox',
   date: 'Tanggal',
   time: 'Waktu',
   image: 'Gambar',
-  file: 'Berkas',
+  file: 'File',
   group: 'Kelompok',
 }
 
