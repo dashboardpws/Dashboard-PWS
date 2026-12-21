@@ -107,6 +107,43 @@ describe('normalisasiPayloadBuild', () => {
     expect(payload.fields[1]?.optionSourceKey).toBe('petugas')
   })
 
+  it('menurunkan nama field dan key opsi camelCase dari label saat dikosongkan', () => {
+    const payload = normalisasiPayloadBuild(
+      buatDokumen({
+        fields: [
+          buatField({
+            nama: '   ',
+            label: 'Tekanan darah',
+            tipe: 'radio',
+            opsi: [
+              {
+                clientId: 'o1',
+                value: '',
+                label: 'Darah Banget',
+                aktif: true,
+              },
+              {
+                clientId: 'o2',
+                value: 'kustomKey',
+                label: 'Kustom Label',
+                aktif: true,
+              },
+            ],
+          }),
+        ],
+      }),
+    )
+
+    expect(payload.fields[0]).toMatchObject({
+      nama: 'tekananDarah',
+      label: 'Tekanan darah',
+      opsi: [
+        { value: 'darahBanget', label: 'Darah Banget', urutan: 0, aktif: true },
+        { value: 'kustomKey', label: 'Kustom Label', urutan: 1, aktif: true },
+      ],
+    })
+  })
+
   it('memberi default array kosong untuk rules dan meneruskan rules bila ada', () => {
     const tanpaRules = normalisasiPayloadBuild(buatDokumen())
     expect(tanpaRules.rulesAutofill).toEqual([])
