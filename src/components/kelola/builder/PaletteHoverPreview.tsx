@@ -687,48 +687,35 @@ function AnimasiFieldStage({ spec }: { spec: DemoSpec }) {
       }
 
       if (field.tipe === 'group') {
-        setValue([])
+        setValue([{ kolom1: '', kolom2: '' }])
         setCursor({ x: awal.x, y: awal.y, visible: true, pressing: false })
 
         jadwalkan(() => {
-          const btn = stageRef.current?.querySelector('button') ?? null
-          const pt = titikElemen(stageRef.current, btn, 0.5, 0.5)
+          const inputs = stageRef.current?.querySelectorAll('input')
+          const pt = titikElemen(
+            stageRef.current,
+            inputs?.[0] ?? null,
+            0.4,
+            0.5,
+          )
           setCursor({ x: pt.x, y: pt.y, visible: true, pressing: false })
-        }, 140)
+        }, 160)
 
         jadwalkan(() => {
-          const btn = stageRef.current?.querySelector('button') ?? null
-          const pt = titikElemen(stageRef.current, btn, 0.5, 0.5)
+          const inputs = stageRef.current?.querySelectorAll('input')
+          const pt = titikElemen(
+            stageRef.current,
+            inputs?.[0] ?? null,
+            0.4,
+            0.5,
+          )
           klikDi(pt, 0)
-          setValue([{ kolom1: '', kolom2: '' }])
         }, 560)
-
-        jadwalkan(() => {
-          const inputs = stageRef.current?.querySelectorAll('input')
-          const pt = titikElemen(
-            stageRef.current,
-            inputs?.[0] ?? null,
-            0.4,
-            0.5,
-          )
-          setCursor({ x: pt.x, y: pt.y, visible: true, pressing: false })
-        }, 1020)
-
-        jadwalkan(() => {
-          const inputs = stageRef.current?.querySelectorAll('input')
-          const pt = titikElemen(
-            stageRef.current,
-            inputs?.[0] ?? null,
-            0.4,
-            0.5,
-          )
-          klikDi(pt, 0)
-        }, 1360)
 
         const nama = 'Siti'
         for (let i = 1; i <= nama.length; i++) {
           const s = nama.slice(0, i)
-          jadwalkan(() => setValue([{ kolom1: s, kolom2: '' }]), 1520 + i * 95)
+          jadwalkan(() => setValue([{ kolom1: s, kolom2: '' }]), 700 + i * 95)
         }
 
         jadwalkan(() => {
@@ -740,7 +727,7 @@ function AnimasiFieldStage({ spec }: { spec: DemoSpec }) {
             0.5,
           )
           setCursor({ x: pt.x, y: pt.y, visible: true, pressing: false })
-        }, 2050)
+        }, 1260)
 
         jadwalkan(() => {
           const inputs = stageRef.current?.querySelectorAll('input')
@@ -752,9 +739,9 @@ function AnimasiFieldStage({ spec }: { spec: DemoSpec }) {
           )
           klikDi(pt, 0)
           setValue([{ kolom1: nama, kolom2: '32' }])
-        }, 2420)
+        }, 1640)
 
-        jadwalkan(jalankanSiklus, 3850)
+        jadwalkan(jalankanSiklus, 3150)
       }
     }
 

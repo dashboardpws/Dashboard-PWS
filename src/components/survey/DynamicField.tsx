@@ -11,8 +11,18 @@ import {
   FormField,
   FieldHint,
 } from '@/components/ui'
-import { MAX_BARIS_GROUP } from '@/lib/service/form-builder/validasi'
-import { kolomGroupDefault } from '@/lib/form-builder/group-columns'
+import {
+  CLASS_COL_SPAN,
+  kolomGroupDefault,
+  opsiKolomTerstruktur,
+  susunBarisGroup,
+} from '@/lib/form-builder/group-columns'
+import type { GroupColumnDefinition } from '@/lib/form-builder/group-columns'
+import {
+  SUMBER_CARI_WARGA,
+  cariSumber,
+  opsiEnum,
+} from '@/lib/service/form-builder/sumber-opsi'
 import { daftarFotoJawaban, tambahFotoJawaban } from '@/lib/survey/foto-jawaban'
 import { FieldCariWarga } from './FieldCariWarga'
 import type { FieldRuntime } from '@/lib/server/survey/form-runtime.server'
@@ -59,8 +69,82 @@ function jumlahKolom(field: FieldRuntime): number {
   return n
 }
 
-type NilaiCellGroup = string | number | boolean | null
+type NilaiCellGroup = string | number | boolean | string[] | null
 type BarisGroup = Record<string, NilaiCellGroup>
+
+function kolomCheckboxTunggal(column: GroupColumnDefinition): boolean {
+  if (column.type !== 'checkbox') return false
+  if (column.optionSourceType) return false
+  return (
+    opsiKolomTerstruktur(column).filter((o) => o.aktif !== false).length === 0
+  )
+}
+
+function buatBarisKosong(
+  kolomGroup: readonly GroupColumnDefinition[],
+): BarisGroup {
+  const kosong: BarisGroup = {}
+  for (const column of kolomGroup) {
+    kosong[column.key] = kolomCheckboxTunggal(column)
+      ? false
+      : column.type === 'checkbox'
+        ? []
+        : ''
+  }
+  return kosong
+}
+
+function barisTerisi(baris: BarisGroup): boolean {
+  return Object.values(baris).some((v) => {
+    if (Array.isArray(v)) return v.length > 0
+    return v !== '' && v !== null && v !== false
+  })
+}
+
+function kolomKeFieldRuntime(
+  parentFieldId: string,
+  barisKe: number,
+  column: GroupColumnDefinition,
+): FieldRuntime {
+  const opsiTerstruktur = opsiKolomTerstruktur(column).map((o, urutan) => ({
+    value: o.value,
+    label: o.label || o.value,
+    urutan,
+    aktif: o.aktif ?? true,
+  }))
+  const sourceType = column.optionSourceType ?? null
+  const sourceKey = column.optionSourceKey ?? null
+  const source = cariSumber(sourceType, sourceKey)
+  const opsiDinamis =
+    column.opsiDinamis !== undefined
+      ? column.opsiDinamis
+      : source && !source.perluServer
+        ? (opsiEnum(source.key)?.map((o) => ({
+            value: o.value,
+            label: o.label,
+          })) ?? null)
+        : null
+
+  return {
+    id: `${parentFieldId}-${barisKe}-${column.key}`,
+    nama: column.key,
+    label: column.label,
+    tipe: column.type,
+    deskripsi: column.description ?? null,
+    placeholder: column.placeholder ?? null,
+    wajib: column.required === true,
+    urutan: 0,
+    jumlahKolom: null,
+    groupColumns: [],
+    aktif: column.active !== false,
+    opsi: opsiTerstruktur,
+    opsiDinamis,
+    sumberOpsiTidakDikenali: Boolean(sourceType && !source),
+    sumberOpsiLabel: source?.label ?? null,
+    cariWarga:
+      sourceType === SUMBER_CARI_WARGA ? (source?.kolom ?? null) : null,
+  }
+}
 
 function barisGroup(value: unknown): BarisGroup[] {
   if (!Array.isArray(value)) return []
@@ -76,7 +160,8 @@ function barisGroup(value: unknown): BarisGroup[] {
         typeof isi === 'string' ||
         typeof isi === 'number' ||
         typeof isi === 'boolean' ||
-        isi === null
+        isi === null ||
+        (Array.isArray(isi) && isi.every((v) => typeof v === 'string'))
       )
         baris[kunci] = isi
     }
@@ -322,46 +407,50 @@ function DynamicFieldImpl({
     [onChange, value],
   )
 
-  const kolom = jumlahKolom(field)
-  const kolomGroup =
-    field.groupColumns.length === kolom
+  const kolomGroup = (
+    field.groupColumns.length > 0
       ? field.groupColumns
-      : kolomGroupDefault(kolom)
+      : kolomGroupDefault(jumlahKolom(field))
+  ).filter((c) => c.active !== false)
   const baris = barisGroup(value)
+  // Tampilkan 1 baris siap isi sejak awal agar field di dalam Group langsung terlihat tanpa harus klik "Tambah baris".
+  const barisTampil = baris.length > 0 ? baris : [buatBarisKosong(kolomGroup)]
+  const banyakBaris = barisTampil.length > 1
   const ubahBaris = useCallback(
     (barisKe: number, kunci: string, isi: NilaiCellGroup) => {
-      const berikut = baris.map((b, i) =>
+      const dasar = baris.length > 0 ? baris : [buatBarisKosong(kolomGroup)]
+      const berikut = dasar.map((b, i) =>
         i === barisKe ? { ...b, [kunci]: isi } : b,
       )
+      // Kosongkan ke [] bila satu-satunya baris dikosongkan lagi supaya cek wajib tetap akurat.
+      if (berikut.length === 1 && !barisTerisi(berikut[0]!)) {
+        onChange([])
+        return
+      }
       onChange(berikut)
     },
-    [baris, onChange],
+    [baris, kolomGroup, onChange],
   )
-  const tambahBaris = useCallback(() => {
-    const kosong: BarisGroup = {}
-    for (const column of kolomGroup) {
-      kosong[column.key] = column.type === 'checkbox' ? false : ''
-    }
-    onChange([...baris, kosong])
-  }, [baris, kolomGroup, onChange])
   const hapusBaris = useCallback(
-    (barisKe: number) => onChange(baris.filter((_, i) => i !== barisKe)),
+    (barisKe: number) => {
+      const sisa = baris.filter((_, i) => i !== barisKe)
+      if (sisa.length === 1 && !barisTerisi(sisa[0]!)) {
+        onChange([])
+        return
+      }
+      onChange(sisa)
+    },
     [baris, onChange],
   )
 
   const isiGroup = (
-    <>
-      <div className="grid gap-2">
-        {baris.length === 0 ? (
-          <p className="text-[11px] text-muted">
-            Belum ada baris. Tambahkan baris lalu isi kolomnya.
-          </p>
-        ) : null}
-        {baris.map((satu, barisKe) => (
-          <div
-            key={barisKe}
-            className="rounded-lg border border-line-2 bg-surface-2 p-2.5"
-          >
+    <div className="grid gap-2">
+      {barisTampil.map((satu, barisKe) => (
+        <div
+          key={barisKe}
+          className="rounded-lg border border-line-2 bg-surface-2 p-2.5"
+        >
+          {banyakBaris ? (
             <div className="mb-2 flex items-center justify-between gap-2">
               <b className="text-[12px] text-ink">Baris {barisKe + 1}</b>
               {readOnly ? null : (
@@ -375,144 +464,67 @@ function DynamicFieldImpl({
                 </Button>
               )}
             </div>
-            <div className="grid gap-2.5 max-sm:grid-cols-1 sm:grid-cols-2">
-              {kolomGroup.map((column) => {
-                const kunci = column.key
-                const isi = satu[kunci]
-                const stringValue = typeof isi === 'string' ? isi : ''
-                const input = (() => {
-                  switch (column.type) {
-                    case 'textarea':
-                      return (
-                        <Textarea
-                          value={stringValue}
-                          onChange={(e) =>
-                            ubahBaris(barisKe, kunci, e.target.value)
-                          }
-                          disabled={readOnly}
-                        />
-                      )
-                    case 'number':
-                      return (
-                        <Input
-                          type="number"
-                          value={angkaNilai(isi)}
-                          onChange={(e) =>
-                            ubahBaris(
-                              barisKe,
-                              kunci,
-                              e.target.value === ''
-                                ? null
-                                : Number(e.target.value),
-                            )
-                          }
-                          disabled={readOnly}
-                        />
-                      )
-                    case 'date':
-                    case 'time':
-                      return (
-                        <Input
-                          type={column.type}
-                          value={stringValue}
-                          onChange={(e) =>
-                            ubahBaris(barisKe, kunci, e.target.value)
-                          }
-                          disabled={readOnly}
-                        />
-                      )
-                    case 'select':
-                      return (
-                        <Select
-                          value={stringValue}
-                          onChange={(e) =>
-                            ubahBaris(barisKe, kunci, e.target.value)
-                          }
-                          disabled={readOnly}
+          ) : null}
+          <div className="grid gap-2.5">
+            {susunBarisGroup(kolomGroup).map((barisKolom, barisLayoutIdx) => (
+              <div
+                key={barisLayoutIdx}
+                className="grid grid-cols-12 items-start gap-2.5 max-sm:grid-cols-1"
+              >
+                {barisKolom.map((column) => {
+                  const kunci = column.key
+                  const isi = satu[kunci]
+                  if (kolomCheckboxTunggal(column)) {
+                    return (
+                      <div
+                        key={kunci}
+                        className={CLASS_COL_SPAN[column.span ?? 12]}
+                      >
+                        <FormField
+                          label={column.label}
+                          required={column.required === true}
+                          hint={column.description}
                         >
-                          <option value="">Pilih...</option>
-                          {column.options.map((option) => (
-                            <option key={option} value={option}>
-                              {option}
-                            </option>
-                          ))}
-                        </Select>
-                      )
-                    case 'radio':
-                      return (
-                        <div className="grid gap-1">
-                          {column.options.map((option) => (
-                            <RadioCard
-                              key={option}
-                              title={option}
-                              inputProps={{
-                                name: `${field.id}-${barisKe}-${kunci}`,
-                                value: option,
-                                checked: isi === option,
-                                disabled: readOnly,
-                                onChange: () =>
-                                  ubahBaris(barisKe, kunci, option),
-                              }}
-                            />
-                          ))}
-                        </div>
-                      )
-                    case 'checkbox':
-                      return (
-                        <Checkbox
-                          checked={isi === true}
-                          onChange={(e) =>
-                            ubahBaris(barisKe, kunci, e.target.checked)
-                          }
-                          disabled={readOnly}
-                          aria-label={column.label}
-                        />
-                      )
-                    default:
-                      return (
-                        <Input
-                          value={stringValue}
-                          onChange={(e) =>
-                            ubahBaris(barisKe, kunci, e.target.value)
-                          }
-                          disabled={readOnly}
-                        />
-                      )
+                          <Checkbox
+                            checked={isi === true}
+                            onChange={(e) =>
+                              ubahBaris(barisKe, kunci, e.target.checked)
+                            }
+                            disabled={readOnly}
+                            aria-label={column.label}
+                          />
+                        </FormField>
+                      </div>
+                    )
                   }
-                })()
-                return (
-                  <div
-                    key={kunci}
-                    className="grid gap-1 text-[11px] font-semibold text-ink-2"
-                  >
-                    <span>{column.label}</span>
-                    {input}
-                  </div>
-                )
-              })}
-            </div>
+                  const subField = kolomKeFieldRuntime(
+                    field.id,
+                    barisKe,
+                    column,
+                  )
+                  return (
+                    <div
+                      key={kunci}
+                      className={CLASS_COL_SPAN[column.span ?? 12]}
+                    >
+                      <DynamicFieldImpl
+                        field={subField}
+                        formId={formId}
+                        value={isi}
+                        onChange={(baru) =>
+                          ubahBaris(barisKe, kunci, baru as NilaiCellGroup)
+                        }
+                        readOnly={readOnly}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      {readOnly ? (
-        <p className="mt-2 text-[11px] text-muted">
-          Pratinjau: baris group tidak bisa ditambah. Isian group dikirim
-          sebagai array baris saat form diisi.
-        </p>
-      ) : (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Button
-            onClick={tambahBaris}
-            disabled={baris.length >= MAX_BARIS_GROUP}
-          >
-            Tambah baris
-          </Button>
-          <span className="text-[11px] text-muted">
-            {baris.length} baris · maksimal {MAX_BARIS_GROUP}
-          </span>
         </div>
-      )}
-    </>
+      ))}
+    </div>
   )
 
   switch (field.tipe) {

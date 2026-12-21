@@ -20,6 +20,11 @@ import { SettingsPanel } from './SettingsPanel'
 import { SimulasiPreview } from '@/components/kelola/builder/preview/SimulasiPreview'
 import { getOrphanFieldIds } from './flat-tree'
 import { aturanForm } from '@/lib/form-builder/aturan-form-bawaan'
+import {
+  bolehDiDalamGroup,
+  buatKolomDariPalette,
+  buatKolomDariTemplate,
+} from '@/lib/form-builder/group-columns'
 import type { DraftFormDocument, DraftField } from './types'
 import type {
   PresetField,
@@ -74,6 +79,10 @@ export function FormBuilderWorkspace({
     addOpsi,
     updateOpsi,
     deleteOpsi,
+    addGroupColumn,
+    updateGroupColumn,
+    deleteGroupColumn,
+    applyGroupRowPreset,
     setSumberOpsi,
     setRulesAutofill,
     setRulesVisibilitas,
@@ -186,16 +195,51 @@ export function FormBuilderWorkspace({
     ],
   )
 
+  const selectedGroupField = useMemo(() => {
+    if (selectedItem?.type === 'group-column') {
+      return fieldsByClientId.get(selectedItem.fieldClientId) ?? null
+    }
+    if (selectedItem?.type === 'field') {
+      const f = fieldsByClientId.get(selectedItem.clientId)
+      return f?.tipe === 'group' ? f : null
+    }
+    return null
+  }, [selectedItem, fieldsByClientId])
+
   const handleAddPaletteField = useCallback(
-    (item: (typeof palette)[number]) =>
-      addFieldFromPalette({ tipe: item.tipe }),
-    [addFieldFromPalette, palette],
+    (item: (typeof palette)[number]) => {
+      if (selectedGroupField && bolehDiDalamGroup(item.tipe)) {
+        const existingKeys = new Set(
+          (selectedGroupField.groupColumns ?? []).map((c) => c.key),
+        )
+        addGroupColumn(
+          selectedGroupField.clientId,
+          buatKolomDariPalette(item.tipe, existingKeys),
+        )
+        setMobilePanel('canvas')
+        return
+      }
+      addFieldFromPalette({ tipe: item.tipe })
+    },
+    [addFieldFromPalette, addGroupColumn, palette, selectedGroupField],
   )
 
   const handleAddTemplate = useCallback(
-    (template: TemplateField) =>
-      addFieldFromPalette(presetDariTemplate(template)),
-    [addFieldFromPalette],
+    (template: TemplateField) => {
+      if (selectedGroupField && bolehDiDalamGroup(template.tipe)) {
+        const existingKeys = new Set(
+          (selectedGroupField.groupColumns ?? []).map((c) => c.key),
+        )
+        const col = buatKolomDariTemplate(template, existingKeys)
+        if (col) {
+          addGroupColumn(selectedGroupField.clientId, col)
+          setMobilePanel('canvas')
+          return
+        }
+      }
+      addFieldFromPalette(presetDariTemplate(template))
+    },
+    [addFieldFromPalette, addGroupColumn, selectedGroupField],
   )
 
   const handleAddSection = useCallback(() => {
@@ -409,6 +453,14 @@ export function FormBuilderWorkspace({
                                 ? selectedItem.clientId
                                 : null
                             }
+                            selectedGroupColumn={
+                              selectedItem?.type === 'group-column'
+                                ? {
+                                    fieldClientId: selectedItem.fieldClientId,
+                                    columnKey: selectedItem.columnKey,
+                                  }
+                                : null
+                            }
                             previewValues={previewValues}
                             onPreviewChange={setPreviewValue}
                             onAddField={handleAddField}
@@ -419,6 +471,15 @@ export function FormBuilderWorkspace({
                                 : deleteSection
                             }
                             onDeleteField={hapusFieldJikaBoleh}
+                            onSelectGroupColumn={(fieldClientId, columnKey) =>
+                              setSelectedItem({
+                                type: 'group-column',
+                                fieldClientId,
+                                columnKey,
+                              })
+                            }
+                            onDeleteGroupColumn={deleteGroupColumn}
+                            onApplyGroupRowPreset={applyGroupRowPreset}
                           />
                         ))}
                       </div>
@@ -450,6 +511,7 @@ export function FormBuilderWorkspace({
                 <SettingsPanel
                   selectedItem={selectedItem}
                   onClose={() => setSelectedItem(null)}
+                  onSelectItem={setSelectedItem}
                   document={document}
                   kunci={kunci}
                   updateSection={updateSection}
@@ -459,6 +521,8 @@ export function FormBuilderWorkspace({
                   addOpsi={addOpsi}
                   updateOpsi={updateOpsi}
                   deleteOpsi={deleteOpsi}
+                  updateGroupColumn={updateGroupColumn}
+                  deleteGroupColumn={deleteGroupColumn}
                   setSumberOpsi={setSumberOpsi}
                   rulesAutofill={document?.rulesAutofill ?? []}
                   rulesVisibilitas={document?.rulesVisibilitas ?? []}
