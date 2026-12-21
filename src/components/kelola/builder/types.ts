@@ -28,7 +28,7 @@ export const TIPE_FIELD_LABELS: Record<TipeFieldEditor, string> = {
   time: 'Waktu',
   image: 'Gambar',
   file: 'File',
-  group: 'Kelompok',
+  group: 'Group',
 }
 
 export interface FlatNode {
@@ -121,6 +121,7 @@ export interface BuildFormVersionResult {
 export type SelectedItem =
   | { type: 'section'; clientId: string }
   | { type: 'field'; clientId: string }
+  | { type: 'group-column'; fieldClientId: string; columnKey: string }
   | null
 
 export interface PaletteItem {

@@ -44,11 +44,39 @@ const opsiSchema = z.object({
   active: z.boolean(),
 })
 
+const groupColumnOptionItemSchema = z.object({
+  value: z.string(),
+  label: z.string(),
+  aktif: z.boolean().optional(),
+})
+
 const groupColumnSchema = z.object({
   key: z.string().min(1),
   label: z.string(),
   type: z.enum(TIPE_KOLOM_GROUP),
   options: z.array(z.string()),
+  optionItems: z.array(groupColumnOptionItemSchema).optional(),
+  optionSourceType: z.string().nullable().optional(),
+  optionSourceKey: z.string().nullable().optional(),
+  required: z.boolean().optional(),
+  active: z.boolean().optional(),
+  placeholder: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  row: z.number().int().nonnegative().optional(),
+  span: z
+    .union([
+      z.literal(2),
+      z.literal(3),
+      z.literal(4),
+      z.literal(5),
+      z.literal(6),
+      z.literal(7),
+      z.literal(8),
+      z.literal(9),
+      z.literal(10),
+      z.literal(12),
+    ])
+    .optional(),
 })
 
 const fieldSchema = z.object({

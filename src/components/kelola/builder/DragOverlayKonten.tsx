@@ -7,10 +7,12 @@ import { TIPE_FIELD_LABELS } from './types'
 import type { DraftFormDocument } from './types'
 
 export interface DataDrag {
-  kind?: 'palette' | 'template' | 'field' | 'section'
+  kind?: 'palette' | 'template' | 'field' | 'section' | 'group-column'
   fieldType?: keyof typeof TIPE_FIELD_LABELS
   templateId?: string
   clientId?: string
+  fieldClientId?: string
+  columnKey?: string
 }
 
 export interface DragOverlayKontenProps {
@@ -65,6 +67,18 @@ function ringkas(
       return {
         label: field.label.trim() || field.nama.trim() || null,
         ikon: field.tipe,
+      }
+    }
+
+    case 'group-column': {
+      const group = document?.fields.find(
+        (f) => f.clientId === data.fieldClientId,
+      )
+      const col = group?.groupColumns?.find((c) => c.key === data.columnKey)
+      if (!col) return { label: null, ikon: undefined }
+      return {
+        label: col.label.trim() || col.key,
+        ikon: col.type,
       }
     }
 
