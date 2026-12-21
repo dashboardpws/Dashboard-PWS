@@ -1,5 +1,5 @@
 import { useSortable } from '@dnd-kit/react/sortable'
-import { Plus, Trash2, GripVertical, FolderOpen } from 'lucide-react'
+import { Plus, Trash2, GripVertical } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import type { DraftSection, FlatNode, DraftField } from './types'
@@ -60,67 +60,70 @@ export function SectionNode({
   return (
     <div
       ref={ref}
-      className="relative"
+      className={`group relative overflow-hidden rounded-xl border bg-surface transition-colors ${
+        isSelected
+          ? 'border-accent shadow-sm'
+          : 'border-line hover:border-accent-border'
+      } ${isDropTarget ? 'border-accent bg-accent-light/30' : ''}`}
       style={{ opacity: isDragging ? 0.5 : 1 }}
     >
       <div
-        className={`flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors ${
+        className={`flex items-center justify-between gap-2 border-b border-line px-3 py-2 transition-colors ${
           isSelected
-            ? 'border-accent-border bg-accent-light/70'
-            : 'border-line bg-surface hover:border-accent-border'
-        } ${isDropTarget ? 'bg-accent-light/50 border-accent-border' : ''}`}
+            ? 'bg-accent-light/70'
+            : 'bg-surface-warm/80 hover:bg-surface-warm'
+        }`}
         onClick={() => onSelect(section.clientId)}
       >
-        <div className="flex items-center gap-1.5 flex-1 min-w-0">
-          <div className="w-4 h-4 shrink-0" />
-          <div className="flex items-center gap-2 flex-1 min-w-0">
-            <GripVertical className="w-4 h-4 text-muted cursor-grab opacity-0 group-hover:opacity-100" />
-            <FolderOpen className="w-4 h-4 text-accent shrink-0" />
-            <Input
-              value={section.nama}
-              onChange={(e) => {
-                e.stopPropagation()
-                onUpdateSection(section.clientId, { nama: e.target.value })
-              }}
-              className="flex-1 min-w-0 bg-transparent border-0 focus:ring-0 text-sm font-medium text-ink placeholder:text-muted"
-              placeholder="Nama section"
-            />
-          </div>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted opacity-50 transition-opacity group-hover:opacity-100" />
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-light text-xs font-bold text-accent">
+            {index + 1}
+          </span>
+          <Input
+            value={section.nama}
+            disabled={disabled}
+            onChange={(e) => {
+              e.stopPropagation()
+              onUpdateSection(section.clientId, { nama: e.target.value })
+            }}
+            className="min-w-0 flex-1 border-0 bg-transparent text-sm font-semibold text-ink placeholder:text-muted focus:ring-0"
+            placeholder="Nama section"
+          />
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <Button
             size="sm"
             variant="ghost"
+            disabled={disabled}
             onClick={(e) => {
               e.stopPropagation()
               onAddField(section.clientId)
             }}
           >
-            <Plus className="w-3 h-3" /> Field
+            <Plus className="h-3 w-3" /> Field
           </Button>
           {onDeleteSection ? (
             <Button
               size="sm"
               variant="ghost"
+              disabled={disabled}
               className="text-danger hover:bg-danger-soft"
               onClick={(e) => {
                 e.stopPropagation()
                 onDeleteSection(section.clientId)
               }}
             >
-              <Trash2 className="w-3 h-3" />
+              <Trash2 className="h-3 w-3" />
             </Button>
           ) : null}
         </div>
       </div>
 
-      {section.deskripsi && (
-        <div className="mt-1 ml-6 text-xs text-muted italic border-l border-line pl-2">
-          {section.deskripsi}
-        </div>
-      )}
-
-      <div className="mt-1.5 ml-3 grid gap-1.5 border-l border-line pl-3 sm:ml-5 sm:pl-4">
+      <div className="grid gap-2 bg-surface-2/30 p-3">
+        {section.deskripsi && (
+          <p className="text-xs italic text-muted">{section.deskripsi}</p>
+        )}
         {fields.map((f, idx) => {
           const field = fieldsByClientId.get(f.clientId)
           if (!field) return null
