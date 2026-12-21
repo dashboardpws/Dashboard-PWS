@@ -30,6 +30,7 @@ import type { useFormBuilderDraft } from '@/hooks/kelola/use-form-builder-draft'
 interface FormBuilderWorkspaceProps {
   formVersionId: string
   bisaUbah: boolean
+  sedangAktif?: boolean
   kodeForm: string | null
   document: DraftFormDocument | null
   draft: Omit<
@@ -43,6 +44,7 @@ interface FormBuilderWorkspaceProps {
 export function FormBuilderWorkspace({
   formVersionId,
   bisaUbah,
+  sedangAktif = false,
   kodeForm,
   document,
   draft,
@@ -242,12 +244,18 @@ export function FormBuilderWorkspace({
                   disabled={sedangSimpan}
                 >
                   <Save className="w-4 h-4" />{' '}
-                  {sedangSimpan ? 'Menyimpan...' : 'Save & Aktifkan'}
+                  {sedangSimpan
+                    ? sedangAktif
+                      ? 'Membuat draft baru...'
+                      : 'Menyimpan...'
+                    : sedangAktif
+                      ? 'Simpan sebagai Draft Baru'
+                      : 'Save & Aktifkan'}
                 </Button>
               </>
             ) : (
               <Button size="sm" variant="ghost" disabled>
-                Save & Aktifkan (hanya draft)
+                Hanya versi draft atau aktif yang bisa disunting
               </Button>
             )}
           </div>

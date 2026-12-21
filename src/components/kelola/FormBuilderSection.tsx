@@ -17,7 +17,7 @@ import { useFormBuilder } from '@/hooks/kelola/use-form-builder'
 import { useFormBuilderDraft } from '@/hooks/kelola/use-form-builder-draft'
 import { Loader } from '@mantine/core'
 import { useNavigate } from '@tanstack/react-router'
-import { Trash2 } from 'lucide-react'
+import { Check, Trash2 } from 'lucide-react'
 
 export interface FormBuilderSectionProps {
   mode?: 'list' | 'editor'
@@ -56,6 +56,7 @@ export function FormBuilderSection({
     tutupDialogHapus,
     terbitkan,
     buatDraft,
+    buatDraftDanSimpan,
     bukaDialogHapusDraft,
     tutupDialogHapusDraft,
     ringkasanHapusDraft,
@@ -132,10 +133,20 @@ export function FormBuilderSection({
     )
   }
 
+  const sedangAktif = versiTerpilih?.status === 'published'
+  const bisaEdit = bisaUbah || sedangAktif
+
   const terbitkanDraft = async () => {
     if (!bisaUbah || saving || draftRest.saving) return
     const hasilBuild = await draftRest.buildForm()
     if (hasilBuild) await terbitkan()
+  }
+
+  const simpanEditAktifSebagaiDraftBaru = async () => {
+    if (!sedangAktif || saving || draftRest.saving) return
+    await buatDraftDanSimpan(async (draftVersionId) =>
+      Boolean(await draftRest.buildForm(draftVersionId)),
+    )
   }
 
   const buatDraftBerikutnya = async () => {
@@ -246,14 +257,23 @@ export function FormBuilderSection({
               title={`Versi: ${formTerpilih.nama}`}
               actions={
                 <>
-                  <Button
-                    size="sm"
-                    disabled={!bisaUbah || saving || draftRest.saving}
-                    variant="export"
-                    onClick={() => void terbitkanDraft()}
-                  >
-                    Aktifkan
-                  </Button>
+                  {sedangAktif ? (
+                    <span
+                      aria-disabled="true"
+                      className="inline-flex min-h-11 select-none items-center gap-1.5 rounded-[6px] border border-accent-border bg-accent-light px-3.5 text-sm font-semibold text-accent"
+                    >
+                      <Check className="h-4 w-4" /> Aktif
+                    </span>
+                  ) : (
+                    <Button
+                      size="sm"
+                      disabled={!bisaUbah || saving || draftRest.saving}
+                      variant="export"
+                      onClick={() => void terbitkanDraft()}
+                    >
+                      Aktifkan
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     disabled={saving || draftRest.saving}
@@ -302,7 +322,12 @@ export function FormBuilderSection({
               ))}
             </div>
 
-            {versiTerpilih && !bisaUbah ? (
+            {sedangAktif ? (
+              <p className="mt-3 text-[13px] text-muted">
+                Versi ini sedang aktif. Perubahan yang disimpan akan membuat
+                draft baru tanpa menimpa versi aktif.
+              </p>
+            ) : versiTerpilih && !bisaUbah ? (
               <p className="mt-3 text-[13px] text-muted">
                 Versi ini{' '}
                 {LABEL_STATUS[versiTerpilih.status]?.toLowerCase() ??
@@ -329,11 +354,14 @@ export function FormBuilderSection({
           ) : (
             <FormBuilderWorkspace
               formVersionId={formVersionId!}
-              bisaUbah={bisaUbah}
+              bisaUbah={bisaEdit}
+              sedangAktif={sedangAktif}
               kodeForm={formTerpilih.kode ?? null}
               document={document}
               draft={draftRest}
-              onSaveAndActivate={terbitkanDraft}
+              onSaveAndActivate={
+                sedangAktif ? simpanEditAktifSebagaiDraftBaru : terbitkanDraft
+              }
               activating={saving}
             />
           )}

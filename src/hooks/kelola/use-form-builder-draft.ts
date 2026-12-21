@@ -166,7 +166,9 @@ interface UseFormBuilderDraftReturn {
   ) => void
   deleteOpsi: (fieldClientId: string, opsiClientId: string) => void
   handleDragEnd: (event: DragEndEvent) => void
-  buildForm: () => Promise<BuildFormVersionResult | null>
+  buildForm: (
+    overrideVersionId?: string,
+  ) => Promise<BuildFormVersionResult | null>
 }
 
 export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
@@ -487,10 +489,12 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
     [document, addField, setSelectedItem],
   )
 
-  const buildForm =
-    useCallback(async (): Promise<BuildFormVersionResult | null> => {
+  const buildForm = useCallback(
+    async (
+      overrideVersionId?: string,
+    ): Promise<BuildFormVersionResult | null> => {
       if (!document) {
-        setBuildError('Tidak ada form untuk dibangun.')
+        setBuildError('Tidak ada form untuk disimpan.')
         return null
       }
 
@@ -498,22 +502,29 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
       setBuildError(null)
 
       try {
-        const payload = normalisasiPayloadBuild(document)
+        const targetDoc = overrideVersionId
+          ? { ...document, formVersionId: overrideVersionId }
+          : document
+        const payload = normalisasiPayloadBuild(targetDoc)
 
         const result = await buildFormBuilder({ data: payload })
         toast(
-          `Form dibangun: ${result.jumlahSection} section, ${result.jumlahField} pertanyaan`,
+          overrideVersionId
+            ? `Draft baru disimpan: ${result.jumlahSection} section, ${result.jumlahField} pertanyaan`
+            : `Form disimpan: ${result.jumlahSection} section, ${result.jumlahField} pertanyaan`,
         )
         return result
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Gagal membangun form.'
+        const msg = err instanceof Error ? err.message : 'Gagal menyimpan form.'
         setBuildError(msg)
         toast(msg)
         return null
       } finally {
         setSaving(false)
       }
-    }, [document, toast])
+    },
+    [document, toast],
+  )
 
   return {
     document,
