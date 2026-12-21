@@ -8,6 +8,7 @@ import {
   FolderOpen,
   AlertTriangle,
   Database,
+  Lightbulb,
   Eye,
   EyeOff,
 } from 'lucide-react'
@@ -23,10 +24,9 @@ import {
   TIPE_FIELD_TERSEDIA,
   TIPE_BUTUH_OPSI,
 } from './types'
-import { keCamelCase } from '@/lib/service/form-builder/validasi'
 import {
+  SUMBER_SUGGEST,
   cariSumber,
-  labelEnum,
   nilaiEnum,
   sumberOpsiPerKelompok,
   tipeBolehPakaiSumber,
@@ -353,11 +353,10 @@ function FieldSettings({
   if (!field) return null
 
   const needsOptions = TIPE_BUTUH_OPSI.includes(field.tipe)
-  const hasOptions = field.opsi.some(
-    (o) => (o.value.trim() || keCamelCase(o.label)) && o.aktif,
-  )
+  const hasOptions = field.opsi.some((o) => o.value.trim() && o.aktif)
+  const isSuggest = field.optionSourceType === SUMBER_SUGGEST
   const source = cariSumber(field.optionSourceType, field.optionSourceKey)
-  const sumberAktif = source !== null
+  const sumberAktif = isSuggest || source !== null
   const groupColumns =
     field.groupColumns ?? kolomGroupDefault(field.jumlahKolom ?? 2)
 
@@ -483,7 +482,7 @@ function FieldSettings({
                 nama: e.target.value.replace(/[^a-zA-Z0-9_]/g, ''),
               })
             }
-            placeholder={keCamelCase(field.label) || 'tekananDarah'}
+            placeholder="tekanan_darah"
             disabled={!!field.id}
           />
           {field.id && (
@@ -650,7 +649,7 @@ function FieldSettings({
         {(needsOptions || field.tipe === 'text') && (
           <fieldset className="rounded-lg border border-line p-3">
             <legend className="px-1 text-xs font-semibold text-ink-2 flex items-center gap-1">
-              {needsOptions ? 'Pilihan jawaban' : 'Sumber data'}{' '}
+              Pilihan jawaban{' '}
               {needsOptions &&
                 (hasOptions || sumberAktif ? (
                   <StatusBadge variant="done">Siap</StatusBadge>
@@ -680,9 +679,7 @@ function FieldSettings({
                     setSumberOpsi(fieldClientId, type, sisa.join('::') || null)
                   }}
                 >
-                  <option value="">
-                    {needsOptions ? 'Manual (ketik sendiri)' : 'Isian bebas'}
-                  </option>
+                  <option value="">Manual (ketik sendiri)</option>
                   {sumberTersedia.map((g) => (
                     <optgroup key={g.kelompok} label={g.kelompok}>
                       {g.daftar.map((s) => (
@@ -697,13 +694,13 @@ function FieldSettings({
                   ))}
                 </Select>
                 <p className="text-[11px] font-normal text-muted">
-                  {source
-                    ? source.perluServer
-                      ? `Daftar jawaban diambil dari database (${source.label}) saat form diisi, jadi ikut berubah sendiri mengikuti datanya.`
-                      : `Daftar jawaban diambil dari daftar tetap (${source.label}).`
-                    : needsOptions
-                      ? 'Pilih sumber supaya pilihan jawabannya diambil dari data yang sudah ada, tanpa mengetik ulang.'
-                      : 'Biarkan isian bebas, atau pilih sumber untuk pencarian data warga.'}
+                  {isSuggest
+                    ? 'Daftar saran muncul sebagai pilihan saat petugas mengetik. Isian tetap bebas, jadi nilai di luar daftar ini tetap diterima.'
+                    : source
+                      ? source.perluServer
+                        ? `Daftar jawaban diambil dari database (${source.label}) saat form diisi, jadi ikut berubah sendiri mengikuti datanya.`
+                        : `Daftar jawaban diambil dari data warga yang sudah ada (${source.label}).`
+                      : 'Pilih sumber supaya pilihan jawabannya diambil dari data yang sudah ada, tanpa mengetik ulang.'}
                 </p>
                 {source && !source.perluServer ? (
                   <div className="rounded-lg border border-line bg-surface px-2.5 py-2">
@@ -716,7 +713,7 @@ function FieldSettings({
                           key={v}
                           className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-ink-2"
                         >
-                          {labelEnum(v)}
+                          {v}
                         </span>
                       ))}
                     </div>
@@ -725,7 +722,7 @@ function FieldSettings({
               </div>
             ) : null}
 
-            {needsOptions && !sumberAktif ? (
+            {!sumberAktif ? (
               <>
                 {field.opsi.length === 0 ? (
                   <p className="mt-2 py-2 text-center text-sm text-muted">
@@ -761,7 +758,7 @@ function FieldSettings({
                               <input
                                 type="text"
                                 value={o.value}
-                                placeholder={keCamelCase(o.label) || 'otomatis'}
+                                placeholder="kode_opsi"
                                 onChange={(e) =>
                                   updateOpsi(fieldClientId, o.clientId, {
                                     value: e.target.value,
@@ -798,13 +795,90 @@ function FieldSettings({
                   + Tambah opsi
                 </Button>
               </>
-            ) : needsOptions ? (
+            ) : isSuggest ? (
+              <>
+                <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+                  <Lightbulb className="h-3.5 w-3.5 text-amber-500" /> Daftar
+                  saran
+                </div>
+                {field.opsi.length === 0 ? (
+                  <p className="mt-1 py-2 text-center text-sm text-muted">
+                    Belum ada saran. Field tetap bisa diisi bebas.
+                  </p>
+                ) : (
+                  <div className="mt-1 overflow-hidden rounded-lg border border-line bg-surface">
+                    <table className="w-full border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-line bg-surface-2 text-left text-[11px] font-semibold text-muted">
+                          <th className="px-2 py-1.5">Label</th>
+                          <th className="px-2 py-1.5">Key (opsional)</th>
+                          <th className="w-8 px-1 py-1.5" aria-label="Hapus" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {field.opsi.map((o) => (
+                          <tr key={o.clientId}>
+                            <td className="p-1.5">
+                              <input
+                                type="text"
+                                value={o.label}
+                                placeholder="Label"
+                                onChange={(e) =>
+                                  updateOpsi(fieldClientId, o.clientId, {
+                                    label: e.target.value,
+                                  })
+                                }
+                                className="w-full rounded border border-control bg-surface px-2 py-1.5 text-xs text-ink outline-none placeholder:text-muted-soft focus:border-accent focus:ring-1 focus:ring-accent-light"
+                              />
+                            </td>
+                            <td className="p-1.5">
+                              <input
+                                type="text"
+                                value={o.value}
+                                placeholder="kode_opsi"
+                                onChange={(e) =>
+                                  updateOpsi(fieldClientId, o.clientId, {
+                                    value: e.target.value,
+                                  })
+                                }
+                                className="w-full rounded border border-control bg-surface px-2 py-1.5 font-mono text-xs text-ink outline-none placeholder:font-sans placeholder:text-muted-soft focus:border-accent focus:ring-1 focus:ring-accent-light"
+                              />
+                            </td>
+                            <td className="p-1 text-center">
+                              <button
+                                type="button"
+                                aria-label="Hapus saran"
+                                title="Hapus saran"
+                                onClick={() =>
+                                  deleteOpsi(fieldClientId, o.clientId)
+                                }
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-danger transition-colors hover:bg-danger-soft"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="mt-2 w-full"
+                  onClick={() => addOpsi(fieldClientId)}
+                >
+                  + Tambah saran
+                </Button>
+              </>
+            ) : (
               <p className="mt-2 flex items-start gap-1.5 text-[11px] font-normal text-muted">
                 <Database className="mt-0.5 w-3.5 h-3.5 shrink-0" />
                 Opsi manual disembunyikan karena jawaban diambil dari sumber di
                 atas. Pilih "Manual" untuk mengetik sendiri.
               </p>
-            ) : null}
+            )}
           </fieldset>
         )}
 

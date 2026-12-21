@@ -125,6 +125,7 @@ export interface FieldRuntime {
   opsiDinamis: OpsiDinamisRuntime[] | null
   sumberOpsiTidakDikenali: boolean
   sumberOpsiLabel: string | null
+  saran: string[]
   cariWarga: KolomWarga | null
 }
 
@@ -305,12 +306,17 @@ async function muatDefinisiRuntime(
       opsi: OpsiDinamisRuntime[]
       tidakDikenali: boolean
       label: string | null
+      saran: string[]
     }
   >()
 
   for (const field of fields) {
     if (!field.optionSourceType) continue
-    const kunci = kunciSumber(field.optionSourceType, field.optionSourceKey)
+    // Opsi `suggest` unik per field di schema sehingga tidak boleh berbagi cache antar-sumber.
+    const perField = field.optionSourceType === 'suggest'
+    const kunci = perField
+      ? field.id
+      : kunciSumber(field.optionSourceType, field.optionSourceKey)
     let hasil = cacheOpsiDinamis.get(kunci)
     if (!hasil) {
       const resolved = await resolveOpsiDinamis({
@@ -326,7 +332,10 @@ async function muatDefinisiRuntime(
       }
       cacheOpsiDinamis.set(kunci, hasil)
     }
-    opsiDinamisField.set(field.id, hasil)
+    opsiDinamisField.set(field.id, {
+      ...hasil,
+      saran: perField ? hasil.opsi.map((o) => o.label) : [],
+    })
   }
 
   return {
@@ -369,6 +378,7 @@ async function muatDefinisiRuntime(
           opsiDinamis: dinamis ? dinamis.opsi : null,
           sumberOpsiTidakDikenali: dinamis ? dinamis.tidakDikenali : false,
           sumberOpsiLabel: dinamis ? dinamis.label : null,
+          saran: dinamis ? dinamis.saran : [],
         }
       }),
     })),

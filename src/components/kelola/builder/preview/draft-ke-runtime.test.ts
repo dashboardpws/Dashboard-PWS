@@ -147,6 +147,36 @@ describe('draftKeRuntime: sumber opsi', () => {
     expect(f.sumberOpsiLabel).not.toBeNull()
   })
 
+  it('sumber suggest mengisi saran dan opsiDinamis', () => {
+    const hasil = draftKeRuntime(
+      documentOf(
+        [section({ clientId: 's1' })],
+        [
+          field({
+            clientId: 'f1',
+            optionSourceType: 'suggest',
+            opsi: [
+              { clientId: 'o1', value: 'Budi Santoso', label: '', aktif: true },
+              {
+                clientId: 'o2',
+                value: 'Siti Aminah',
+                label: 'Siti A.',
+                aktif: true,
+              },
+            ],
+          }),
+        ],
+      ),
+    )
+
+    const f = hasil.sections[0]!.fields[0]!
+    expect(f.saran).toEqual(['Budi Santoso', 'Siti A.'])
+    expect(f.opsiDinamis?.map((o) => o.value)).toEqual([
+      'Budi Santoso',
+      'Siti Aminah',
+    ])
+  })
+
   it('sumber cari_warga meneruskan kolom pencarian', () => {
     const hasil = draftKeRuntime(
       documentOf(

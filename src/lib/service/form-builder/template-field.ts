@@ -129,8 +129,22 @@ export const TEMPLATE_FIELD: readonly TemplateField[] = [
     'MapPin',
     'Alamat lengkap sesuai domisili',
   ),
-  warga('warga-rt', 'rt', 'RT', 'number', 'Hash', 'Nomor RT'),
-  warga('warga-rw', 'rw', 'RW', 'number', 'Hash', 'Nomor RW'),
+  warga(
+    'warga-rt',
+    'rt',
+    'RT',
+    'text',
+    'Hash',
+    'Nomor RT, boleh dengan nol di depan',
+  ),
+  warga(
+    'warga-rw',
+    'rw',
+    'RW',
+    'text',
+    'Hash',
+    'Nomor RW, boleh dengan nol di depan',
+  ),
 
   enumWarga('enum-agama', 'agama', 'Agama', 'agama', 'Sparkles'),
   enumWarga(

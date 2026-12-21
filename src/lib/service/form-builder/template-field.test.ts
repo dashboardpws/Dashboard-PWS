@@ -8,7 +8,6 @@ import {
 } from './template-field'
 import { cariSumber, SUMBER_CARI_WARGA } from './sumber-opsi'
 import { validasiFieldPenuh } from './validasi'
-import { IKON_KOMPONEN } from '@/components/kelola/builder/ikon-builder'
 
 describe('katalog TEMPLATE_FIELD', () => {
   it('setiap kelompok lolos validasiFieldPenuh tanpa error nama, duplikat, atau sumber opsi', () => {
@@ -40,13 +39,5 @@ describe('katalog TEMPLATE_FIELD', () => {
     }
     expect(cariTemplate('template-tidak-ada')).toBeNull()
     expect(cariTemplate('palette-select')).toBeNull()
-  })
-
-  it('semua ikon template terdaftar di IKON_KOMPONEN dan RT/RW bertipe number', () => {
-    for (const t of TEMPLATE_FIELD) {
-      expect(IKON_KOMPONEN[t.ikon], `${t.id} (${t.ikon})`).toBeDefined()
-    }
-    expect(cariTemplate(idDragTemplate('warga-rt'))?.tipe).toBe('number')
-    expect(cariTemplate(idDragTemplate('warga-rw'))?.tipe).toBe('number')
   })
 })

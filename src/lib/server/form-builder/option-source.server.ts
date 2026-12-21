@@ -10,8 +10,9 @@ import { riwayatKsImport } from '@/lib/schema/data-import'
 import {
   BATAS_NILAI_DISTINCT,
   cariSumber,
-  opsiEnum,
+  nilaiEnum,
   SUMBER_CARI_WARGA,
+  SUMBER_SUGGEST,
 } from '@/lib/service/form-builder/sumber-opsi'
 
 export interface OpsiDinamis {
@@ -24,12 +25,14 @@ export interface HasilResolverOpsi {
   opsi: OpsiDinamis[]
   sumberTidakDikenali: boolean
   label: string | null
+  saran: string[]
 }
 
 const KOSONG: HasilResolverOpsi = {
   opsi: [],
   sumberTidakDikenali: false,
   label: null,
+  saran: [],
 }
 
 async function opsiPetugas(fasKesId: number | null): Promise<OpsiDinamis[]> {
@@ -39,7 +42,8 @@ async function opsiPetugas(fasKesId: number | null): Promise<OpsiDinamis[]> {
 
 async function opsiFaskes(key: string): Promise<OpsiDinamis[]> {
   if (key === 'jenis') {
-    return opsiEnum('jenis') ?? []
+    const values = nilaiEnum('jenis') ?? []
+    return values.map((v) => ({ value: v, label: v }))
   }
 
   const baris = await db
@@ -105,6 +109,17 @@ async function opsiWarga(key: string): Promise<OpsiDinamis[]> {
   return baris.map((b) => ({ value: b.nilai, label: b.nilai }))
 }
 
+function opsiSuggest(
+  options: readonly { value: string; label: string; aktif: boolean }[],
+): OpsiDinamis[] {
+  return options
+    .filter((option) => option.aktif)
+    .map((option) => ({
+      value: option.value,
+      label: option.label || option.value,
+    }))
+}
+
 export async function resolveOpsiDinamis(params: {
   optionSourceType: string | null | undefined
   optionSourceKey?: string | null
@@ -121,7 +136,10 @@ export async function resolveOpsiDinamis(params: {
   let opsi: OpsiDinamis[]
   switch (optionSourceType) {
     case 'enum':
-      opsi = opsiEnum(optionSourceKey ?? '') ?? []
+      opsi = (nilaiEnum(optionSourceKey ?? '') ?? []).map((v) => ({
+        value: v,
+        label: v,
+      }))
       break
     case 'users':
       opsi = await opsiPetugas(fasKesId ?? null)
@@ -135,6 +153,9 @@ export async function resolveOpsiDinamis(params: {
     case 'warga':
       opsi = await opsiWarga(optionSourceKey ?? '')
       break
+    case SUMBER_SUGGEST:
+      opsi = opsiSuggest(params.options ?? [])
+      break
     case SUMBER_CARI_WARGA:
       // Jangan isi opsi dengan hasil pencarian: opsiSah() di form-runtime.server.ts akan
       // memperlakukannya sebagai daftar tertutup dan menolak teks yang diketik manual.
@@ -144,11 +165,14 @@ export async function resolveOpsiDinamis(params: {
       return { ...KOSONG, sumberTidakDikenali: true }
   }
 
-  const tanpaDaftar = optionSourceType === SUMBER_CARI_WARGA
+  const tanpaDaftar =
+    optionSourceType === SUMBER_SUGGEST ||
+    optionSourceType === SUMBER_CARI_WARGA
 
   return {
     opsi,
     sumberTidakDikenali: opsi.length === 0 && !tanpaDaftar,
     label: source.label,
+    saran: optionSourceType === SUMBER_SUGGEST ? opsi.map((o) => o.label) : [],
   }
 }

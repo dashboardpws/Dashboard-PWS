@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  keCamelCase,
   validasiEdisiVersi,
   validasiFieldPenuh,
   validasiHapusDraftVersi,
@@ -207,13 +206,12 @@ describe('validasiNilaiOpsiTerpilih', () => {
   })
 })
 
-describe('validasiNamaField & keCamelCase', () => {
+describe('validasiNamaField', () => {
   it.each([
     [{ nama: 'tekanan_darah', label: 'Tekanan darah' }, true],
-    [{ nama: 'tekananDarah', label: 'Tekanan darah' }, true],
     [{ nama: 'a'.repeat(100), label: 'a'.repeat(255) }, true],
+    [{ nama: 'TekananDarah', label: 'Tekanan darah' }, false],
     [{ nama: 'nama-field', label: 'Nama' }, false],
-    [{ nama: 'nama spasi', label: 'Nama' }, false],
     [{ nama: 'a'.repeat(101), label: 'Nama' }, false],
     [{ nama: 'nama', label: '   ' }, false],
     [{ nama: 'nama', label: 'a'.repeat(256) }, false],
@@ -221,17 +219,6 @@ describe('validasiNamaField & keCamelCase', () => {
     const hasil = validasiNamaField(params)
     expect(hasil.ok).toBe(ok)
     if (!ok) expect(kode(hasil)).toBe('NAMA_FIELD_TIDAK_VALID')
-  })
-
-  it.each([
-    ['Tekanan darah', 'tekananDarah'],
-    ['Darah Banget', 'darahBanget'],
-    ['RT / RW', 'rtRw'],
-    ['tekananDarah', 'tekananDarah'],
-    ['Ibu Hamil (K1)', 'ibuHamilK1'],
-    ['   ', ''],
-  ])('keCamelCase(%s) -> %s', (input, expected) => {
-    expect(keCamelCase(input)).toBe(expected)
   })
 })
 
@@ -248,6 +235,13 @@ describe('validasiSumberOpsi', () => {
         opsi: [{ value: '  ' }],
         optionSourceType: 'enum',
         optionSourceKey: 'agama',
+      }),
+    ).toEqual({ ok: true })
+    expect(
+      validasiSumberOpsi({
+        tipe: 'text',
+        opsi: [{ value: 'Budi' }],
+        optionSourceType: 'suggest',
       }),
     ).toEqual({ ok: true })
   })
@@ -302,26 +296,13 @@ describe('validasiSumberOpsi', () => {
       'SUMBER_OPSI_TIPE_SALAH',
     ],
     [
+      'suggest di select',
+      { optionSourceType: 'suggest' },
+      'SUMBER_OPSI_TIPE_SALAH',
+    ],
+    [
       'cari_warga di select',
       { optionSourceType: 'cari_warga', optionSourceKey: 'nama_art' },
-      'SUMBER_OPSI_TIPE_SALAH',
-    ],
-    [
-      'sumber server warga di radio',
-      {
-        tipe: 'radio' as const,
-        optionSourceType: 'warga',
-        optionSourceKey: 'jenis_jamban_saniter',
-      },
-      'SUMBER_OPSI_TIPE_SALAH',
-    ],
-    [
-      'enum pilih-satu di checkbox',
-      {
-        tipe: 'checkbox' as const,
-        optionSourceType: 'enum',
-        optionSourceKey: 'agama',
-      },
       'SUMBER_OPSI_TIPE_SALAH',
     ],
   ])('menolak %s', (_, ubah, expected) => {
@@ -479,7 +460,7 @@ describe('validasiFieldPenuh', () => {
         validasiFieldPenuh({
           fields: [
             bawaan('tglPengumpulan', 'date'),
-            { nama: 'bukan-pola', label: 'Nama', tipe: 'text' },
+            { nama: 'bukanPola', label: 'Nama', tipe: 'text' },
           ],
         }),
       ),

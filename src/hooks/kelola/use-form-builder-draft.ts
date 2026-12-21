@@ -20,7 +20,10 @@ import { isSortable } from '@dnd-kit/react/sortable'
 import { move } from '@dnd-kit/helpers'
 import { flattenDatar } from '@/components/kelola/builder/flat-tree'
 import { TIPE_BUTUH_OPSI } from '@/lib/service/form-builder/validasi'
-import { tipeBolehPakaiSumber } from '@/lib/service/form-builder/sumber-opsi'
+import {
+  SUMBER_SUGGEST,
+  tipeBolehPakaiSumber,
+} from '@/lib/service/form-builder/sumber-opsi'
 import {
   cariTemplate,
   presetDariTemplate,
@@ -369,11 +372,12 @@ export function useFormBuilderDraft(): UseFormBuilderDraftReturn {
             : true
           if (!boleh) return f
 
+          const skept = type === SUMBER_SUGGEST
           return {
             ...f,
             optionSourceType: type,
-            optionSourceKey: key,
-            opsi: [],
+            optionSourceKey: skept ? null : key,
+            opsi: skept ? f.opsi : [],
           }
         }),
       }))
