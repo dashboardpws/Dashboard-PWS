@@ -131,8 +131,21 @@ function PeringatanOpsi({ pesan }: { pesan: string }) {
   )
 }
 
-function CatatanOpsiKosong({ formId }: { formId?: number }) {
+function CatatanOpsiKosong({
+  formId,
+  sumberOpsiLabel,
+}: {
+  formId?: number
+  sumberOpsiLabel?: string | null
+}) {
   const { user } = useAuth()
+  if (sumberOpsiLabel) {
+    return (
+      <div className="rounded-[6px] border border-dashed border-line bg-surface-2 px-3 py-2 text-xs text-muted">
+        Pilihan diambil otomatis dari {sumberOpsiLabel} saat form diisi.
+      </div>
+    )
+  }
   if (!user?.isAdmin) {
     return (
       <div className="rounded-[6px] border border-dashed border-line bg-surface-2 px-3 py-2 text-xs text-muted">
@@ -265,10 +278,6 @@ function FieldGambar({
       )}
     </div>
   )
-}
-
-export function saranDatalistId(fieldId: string): string {
-  return `saran-${fieldId}`
 }
 
 function DynamicFieldImpl({
@@ -526,16 +535,11 @@ function DynamicFieldImpl({
         )
       }
 
-      const idDatalist = saranDatalistId(field.id)
       return (
         <FormField
           label={field.label}
           required={field.wajib}
-          hint={
-            field.saran.length > 0
-              ? `${hint ? `${hint} · ` : ''}Ada daftar saran; isi bebas.`
-              : hint
-          }
+          hint={hint}
           error={error}
           invalid={invalid}
         >
@@ -545,15 +549,7 @@ function DynamicFieldImpl({
             placeholder={placeholder}
             invalid={invalid}
             disabled={readOnly}
-            list={field.saran.length > 0 ? idDatalist : undefined}
           />
-          {field.saran.length > 0 ? (
-            <datalist id={idDatalist}>
-              {field.saran.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
-          ) : null}
         </FormField>
       )
     }
@@ -631,7 +627,10 @@ function DynamicFieldImpl({
             <PeringatanOpsi pesan={pesanSumberTidakDikenali} />
           ) : null}
           {opsi.length === 0 && !field.sumberOpsiTidakDikenali ? (
-            <CatatanOpsiKosong formId={formId} />
+            <CatatanOpsiKosong
+              formId={formId}
+              sumberOpsiLabel={field.sumberOpsiLabel}
+            />
           ) : null}
           <Select
             value={teksNilai(value)}
@@ -664,7 +663,10 @@ function DynamicFieldImpl({
             <PeringatanOpsi pesan={pesanSumberTidakDikenali} />
           ) : null}
           {opsi.length === 0 && !field.sumberOpsiTidakDikenali ? (
-            <CatatanOpsiKosong formId={formId} />
+            <CatatanOpsiKosong
+              formId={formId}
+              sumberOpsiLabel={field.sumberOpsiLabel}
+            />
           ) : null}
           <div className="grid gap-1.5 max-md:grid-cols-1 sm:grid-cols-2">
             {opsi.map((o) => (
@@ -701,7 +703,10 @@ function DynamicFieldImpl({
             <PeringatanOpsi pesan={pesanSumberTidakDikenali} />
           ) : null}
           {opsi.length === 0 && !field.sumberOpsiTidakDikenali ? (
-            <CatatanOpsiKosong formId={formId} />
+            <CatatanOpsiKosong
+              formId={formId}
+              sumberOpsiLabel={field.sumberOpsiLabel}
+            />
           ) : null}
           <div className="grid gap-1.5">
             {opsi.map((o) => (

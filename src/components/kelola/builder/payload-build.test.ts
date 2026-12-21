@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { normalisasiPayloadBuild } from './payload-build'
 import type { DraftField, DraftFormDocument, DraftSection } from './types'
-import { SUMBER_SUGGEST } from '@/lib/service/form-builder/sumber-opsi'
 
 function buatSection(partial: Partial<DraftSection> = {}): DraftSection {
   return {
@@ -84,17 +83,12 @@ describe('normalisasiPayloadBuild', () => {
     })
   })
 
-  it('mengosongkan optionSourceKey untuk SUMBER_SUGGEST dan mempertahankan sumber lain', () => {
+  it('mempertahankan optionSourceType dan optionSourceKey pada payload', () => {
     const payload = normalisasiPayloadBuild(
       buatDokumen({
         fields: [
           buatField({
             clientId: 'f1',
-            optionSourceType: SUMBER_SUGGEST,
-            optionSourceKey: 'saran_kunci',
-          }),
-          buatField({
-            clientId: 'f2',
             tipe: 'select',
             optionSourceType: 'users',
             optionSourceKey: 'petugas',
@@ -103,8 +97,45 @@ describe('normalisasiPayloadBuild', () => {
       }),
     )
 
-    expect(payload.fields[0]?.optionSourceKey).toBeNull()
-    expect(payload.fields[1]?.optionSourceKey).toBe('petugas')
+    expect(payload.fields[0]?.optionSourceType).toBe('users')
+    expect(payload.fields[0]?.optionSourceKey).toBe('petugas')
+  })
+
+  it('menurunkan nama field dan key opsi camelCase dari label saat dikosongkan', () => {
+    const payload = normalisasiPayloadBuild(
+      buatDokumen({
+        fields: [
+          buatField({
+            nama: '   ',
+            label: 'Tekanan darah',
+            tipe: 'radio',
+            opsi: [
+              {
+                clientId: 'o1',
+                value: '',
+                label: 'Darah Banget',
+                aktif: true,
+              },
+              {
+                clientId: 'o2',
+                value: 'kustomKey',
+                label: 'Kustom Label',
+                aktif: true,
+              },
+            ],
+          }),
+        ],
+      }),
+    )
+
+    expect(payload.fields[0]).toMatchObject({
+      nama: 'tekananDarah',
+      label: 'Tekanan darah',
+      opsi: [
+        { value: 'darahBanget', label: 'Darah Banget', urutan: 0, aktif: true },
+        { value: 'kustomKey', label: 'Kustom Label', urutan: 1, aktif: true },
+      ],
+    })
   })
 
   it('memberi default array kosong untuk rules dan meneruskan rules bila ada', () => {

@@ -12,10 +12,10 @@ import type {
 import { kolomGroupDefault } from '@/lib/form-builder/group-columns'
 import {
   SUMBER_CARI_WARGA,
-  SUMBER_SUGGEST,
   cariSumber,
-  nilaiEnum,
+  opsiEnum,
 } from '@/lib/service/form-builder/sumber-opsi'
+import { keCamelCase } from '@/lib/service/form-builder/validasi'
 
 export interface DefinisiPratinjau {
   sections: SectionRuntime[]
@@ -23,31 +23,28 @@ export interface DefinisiPratinjau {
 }
 
 function opsiKeRuntime(opsi: readonly DraftOpsi[]): OpsiRuntime[] {
-  return opsi.map((o, urutan) => ({
-    value: o.value.trim(),
-    label: o.label.trim() || o.value.trim(),
-    urutan,
-    aktif: o.aktif,
-  }))
+  return opsi.map((o, urutan) => {
+    const label = o.label.trim()
+    const value = o.value.trim() || keCamelCase(label)
+    return {
+      value,
+      label: label || value,
+      urutan,
+      aktif: o.aktif,
+    }
+  })
 }
 
 function opsiLokal(field: DraftField): OpsiDinamisRuntime[] | null {
   if (!field.optionSourceType) return null
 
-  if (field.optionSourceType === SUMBER_SUGGEST) {
-    return opsiKeRuntime(field.opsi).map((o) => ({
-      value: o.value,
-      label: o.label ?? o.value,
-    }))
-  }
-
   const source = cariSumber(field.optionSourceType, field.optionSourceKey)
   if (!source || source.perluServer) return null
 
-  const nilai = nilaiEnum(source.key)
-  if (!nilai) return null
+  const opsi = opsiEnum(source.key)
+  if (!opsi) return null
 
-  return nilai.map((v, i) => ({ value: v, label: v, urutan: i }))
+  return opsi.map((o, i) => ({ value: o.value, label: o.label, urutan: i }))
 }
 
 export function fieldKeRuntime(
@@ -56,7 +53,7 @@ export function fieldKeRuntime(
 ): FieldRuntime {
   return {
     id: field.clientId,
-    nama: field.nama.trim(),
+    nama: field.nama.trim() || keCamelCase(field.label),
     label: field.label.trim() || field.nama.trim() || '(tanpa label)',
     tipe: field.tipe,
     deskripsi: field.deskripsi?.trim() ?? null,
@@ -77,10 +74,6 @@ export function fieldKeRuntime(
     ),
     sumberOpsiLabel:
       cariSumber(field.optionSourceType, field.optionSourceKey)?.label ?? null,
-    saran:
-      field.optionSourceType === SUMBER_SUGGEST
-        ? opsiKeRuntime(field.opsi).map((o) => o.label ?? o.value)
-        : [],
     cariWarga:
       field.optionSourceType === SUMBER_CARI_WARGA
         ? (cariSumber(field.optionSourceType, field.optionSourceKey)?.kolom ??

@@ -6,14 +6,11 @@ import {
   AlertTriangle,
   EyeOff,
   Database,
-  Lightbulb,
 } from 'lucide-react'
 import type { DraftField } from './types'
 import { TIPE_FIELD_LABELS, TIPE_BUTUH_OPSI } from './types'
-import {
-  cariSumber,
-  SUMBER_SUGGEST,
-} from '@/lib/service/form-builder/sumber-opsi'
+import { cariSumber } from '@/lib/service/form-builder/sumber-opsi'
+import { keCamelCase } from '@/lib/service/form-builder/validasi'
 import { DynamicField } from '@/components/survey/DynamicField'
 import { fieldKeRuntime } from '@/components/kelola/builder/preview/draft-ke-runtime'
 
@@ -54,15 +51,13 @@ export function FieldNode({
 
   const needsOptions = TIPE_BUTUH_OPSI.includes(field.tipe)
   const jumlahOpsiAktif = field.opsi.filter(
-    (o) => o.aktif && o.value.trim(),
+    (o) => o.aktif && (o.value.trim() || keCamelCase(o.label)),
   ).length
   const hasOptions = jumlahOpsiAktif > 0
   const source = cariSumber(field.optionSourceType, field.optionSourceKey)
-  const sumberDipakai =
-    field.optionSourceType === SUMBER_SUGGEST || source !== null
+  const sumberDipakai = source !== null
   const adaMetadata =
     (field.tipe === 'group' && Boolean(field.jumlahKolom)) ||
-    field.optionSourceType === SUMBER_SUGGEST ||
     source !== null ||
     (hasOptions && !sumberDipakai)
   // Nonaktifkan pencarian warga di canvas agar ketikan tidak memicu request ke server.
@@ -153,12 +148,7 @@ export function FieldNode({
           {field.tipe === 'group' && field.jumlahKolom ? (
             <span>{field.jumlahKolom} kolom</span>
           ) : null}
-          {field.optionSourceType === SUMBER_SUGGEST ? (
-            <span className="inline-flex items-center gap-1">
-              <Lightbulb className="h-3 w-3" />
-              {hasOptions ? `${jumlahOpsiAktif} saran` : 'tanpa saran'}
-            </span>
-          ) : source ? (
+          {source ? (
             <span
               className="inline-flex items-center gap-1"
               title={

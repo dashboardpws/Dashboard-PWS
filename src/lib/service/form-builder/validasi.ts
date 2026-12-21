@@ -1,6 +1,6 @@
 import { isValidNik } from '@/lib/utils'
 import { MAX_FOTO, PATH_FOTO_FORM } from '@/lib/constants'
-import { cariSumber, SUMBER_CARI_WARGA, SUMBER_SUGGEST } from './sumber-opsi'
+import { cariSumber, SUMBER_CARI_WARGA } from './sumber-opsi'
 import type { GroupColumnDefinition } from '@/lib/form-builder/group-columns'
 
 export type KodeValidasi =
@@ -222,17 +222,6 @@ export function validasiSumberOpsi(params: {
     )
   }
 
-  // suggest menyimpan daftar sarannya di opsi, sehingga opsi terisi bukan konflik.
-  if (optionSourceType === SUMBER_SUGGEST) {
-    if (!source.tipeField?.includes(tipe)) {
-      return gagal(
-        'SUMBER_OPSI_TIPE_SALAH',
-        `Daftar saran hanya bisa dipakai pada field ${source.tipeField?.join(', ') ?? 'teks'}.`,
-      )
-    }
-    return lolos
-  }
-
   if (optionSourceType === SUMBER_CARI_WARGA) {
     if (!source.tipeField?.includes(tipe)) {
       return gagal(
@@ -249,10 +238,15 @@ export function validasiSumberOpsi(params: {
     return lolos
   }
 
-  if (!TIPE_BUTUH_OPSI.includes(tipe)) {
+  if (
+    !TIPE_BUTUH_OPSI.includes(tipe) ||
+    (source.tipeField && !source.tipeField.includes(tipe))
+  ) {
+    const tipeCocok =
+      source.tipeField?.join(', ') ?? 'select, radio, atau checkbox'
     return gagal(
       'SUMBER_OPSI_TIPE_SALAH',
-      `Sumber pilihan hanya bisa dipakai pada field select, radio, atau checkbox. Field ini bertipe ${tipe}.`,
+      `Sumber pilihan "${source.label}" hanya bisa dipakai pada field ${tipeCocok}. Field ini bertipe ${tipe}.`,
     )
   }
 
@@ -266,8 +260,27 @@ export function validasiSumberOpsi(params: {
   return lolos
 }
 
-const POLA_NAMA_FIELD = /^[a-z0-9_]{1,100}$/
+const POLA_NAMA_FIELD = /^[a-zA-Z0-9_]{1,100}$/
 const PANJANG_LABEL_FIELD = 255
+
+/** Turunkan key/kode teknis camelCase dari label saat admin mengosongkan kolom key/kode teknis. */
+export function keCamelCase(teks: string): string {
+  const kata = teks
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+  if (kata.length === 0) return ''
+  return kata
+    .map((bagian, index) => {
+      const kecil = bagian.toLowerCase()
+      return index === 0
+        ? kecil
+        : kecil.charAt(0).toUpperCase() + kecil.slice(1)
+    })
+    .join('')
+    .slice(0, 100)
+}
 
 function validasiLabelField(label: string | null | undefined): HasilValidasi {
   const labelBersih = (label ?? '').trim()
@@ -291,7 +304,7 @@ export function validasiNamaField(params: {
   if (!POLA_NAMA_FIELD.test(namaBersih)) {
     return gagal(
       'NAMA_FIELD_TIDAK_VALID',
-      'Nama field hanya boleh huruf kecil, angka, dan garis bawah, maksimal 100 karakter.',
+      'Nama field hanya boleh huruf, angka, dan garis bawah, maksimal 100 karakter.',
     )
   }
 
