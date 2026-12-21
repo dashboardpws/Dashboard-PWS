@@ -459,3 +459,40 @@ pre code {
   min-width: 40px;
   min-height: 40px;
 }
+
+@keyframes preview-pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-4px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes preview-ripple {
+  from {
+    opacity: 0.7;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.1);
+  }
+}
+
+.preview-popover-enter {
+  animation: preview-pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.preview-click-ripple {
+  animation: preview-ripple 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-popover-enter,
+  .preview-click-ripple {
+    animation: none;
+  }
+}
