@@ -4,7 +4,11 @@ import {
   gabungPrioritasKelurahan,
   hitungPrioritasKelurahan,
 } from './prioritas-kelurahan'
-import type { KunjunganPrioritas, WargaKelurahan } from './prioritas-kelurahan'
+import type {
+  KunjunganPrioritas,
+  PrioritasKelurahan,
+  WargaKelurahan,
+} from './prioritas-kelurahan'
 
 const NIK = (n: number) => String(n).padStart(16, '1')
 
@@ -30,7 +34,8 @@ const warga = (
   nik: string,
   nama: string,
   kelurahan = 'Mayangan',
-): WargaKelurahan => ({ nik, nama, kelurahan, ref: `ref-${nama}` })
+  namaKk?: string,
+): WargaKelurahan => ({ nik, nama, kelurahan, ref: `ref-${nama}`, namaKk })
 
 const kunjungan = (
   nik: string,
@@ -254,6 +259,71 @@ describe('hitungPrioritasKelurahan', () => {
     ).toBe(1)
   })
 
+  it('menyertakan seluruh anggota KK, nama KK berbeda kapital/spasi tetap satu rumah tangga', () => {
+    const [kepala, anak, tetangga] = [NIK(1), NIK(2), NIK(3)]
+    const hasil = hitung(
+      [
+        warga(kepala, 'Budi Santoso', 'Mayangan', 'Budi Santoso'),
+        warga(anak, 'Feri Romadoni', 'Mayangan', ' budi santoso '),
+        warga(tetangga, 'Sari', 'Mayangan', 'Sari'),
+      ],
+      [kunjungan(anak, '2026-02-01', ['TB'])],
+      [kepala, anak, tetangga],
+    )
+
+    const tb = hasil[0]!.prioritas.find((r) => r.kode === 'TB')
+    expect(tb?.warga).toHaveLength(1)
+    expect(tb?.warga[0]).toMatchObject({
+      nama: 'Feri Romadoni',
+      namaKk: 'budi santoso',
+    })
+    // Satu kelompok KK per prioritas; kepala KK lebih dulu, lalu anggota lain urut nama.
+    expect(tb?.kelompokKk).toHaveLength(1)
+    expect(tb?.kelompokKk[0]?.anggota).toEqual([
+      { nama: 'Budi Santoso', ref: 'ref-Budi Santoso', kepala: true },
+      { nama: 'Feri Romadoni', ref: 'ref-Feri Romadoni', kepala: false },
+    ])
+  })
+
+  it('nama KK yang sama di kelurahan berbeda tidak tercampur, dan tanpa nama KK menjadi KK sendiri', () => {
+    const [a, b, c] = [NIK(1), NIK(2), NIK(3)]
+    const hasil = hitung(
+      [
+        warga(a, 'Ani', 'Mayangan', 'Keluarga X'),
+        warga(b, 'Budi', 'Trajeng', 'Keluarga X'),
+        warga(c, 'Citra', 'Trajeng'),
+      ],
+      [
+        kunjungan(a, '2026-02-01', ['TB']),
+        kunjungan(b, '2026-02-01', ['TB']),
+        kunjungan(c, '2026-02-01', ['TB']),
+      ],
+      [a, b, c],
+    )
+
+    const tbMayangan = hasil
+      .find((h) => h.kelurahan === 'Mayangan')!
+      .prioritas.find((r) => r.kode === 'TB')
+    expect(tbMayangan?.kelompokKk[0]?.anggota.map((x) => x.nama)).toEqual([
+      'Ani',
+    ])
+
+    const tbTrajeng = hasil
+      .find((h) => h.kelurahan === 'Trajeng')!
+      .prioritas.find((r) => r.kode === 'TB')
+    expect(
+      tbTrajeng?.kelompokKk
+        .find((k) => k.namaKk === 'Keluarga X')
+        ?.anggota.map((x) => x.nama),
+    ).toEqual(['Budi'])
+    expect(tbTrajeng?.warga.find((w) => w.nama === 'Citra')).toMatchObject({
+      namaKk: 'Citra',
+    })
+    expect(
+      tbTrajeng?.kelompokKk.find((k) => k.namaKk === 'Citra')?.anggota,
+    ).toHaveLength(1)
+  })
+
   it('menyertakan kelurahan pada setiap warga dan mendukung daftar penuh tanpa batas', () => {
     const daftarWarga = Array.from({ length: 7 }, (_, i) =>
       warga(NIK(i + 1), `Warga ${i + 1}`, 'Trajeng'),
@@ -355,5 +425,42 @@ describe('gabungPrioritasKelurahan', () => {
       'Balita Risti',
     ])
     expect(kosong.prioritas.every((r) => r.jumlah === 0)).toBe(true)
+  })
+
+  it('tidak gagal bila baris dari data lama belum memuat kelompokKk', () => {
+    const lama = [
+      {
+        kelurahan: 'Mayangan',
+        total: 1,
+        dikunjungi: 1,
+        belumDikunjungi: 0,
+        denganPrioritas: 1,
+        tanpaPrioritas: 0,
+        prioritas: [
+          {
+            kode: 'TB',
+            nama: 'TB',
+            aktif: true,
+            terdaftar: true,
+            jumlah: 1,
+            pct: 100,
+            warga: [
+              {
+                nama: 'Ani',
+                ref: 'ref-Ani',
+                kelurahan: 'Mayangan',
+                tanggal: '2026-02-01',
+                namaKk: 'Ani',
+                kunciKk: 'diri:1',
+              },
+            ],
+            wargaLainnya: 0,
+          },
+        ],
+      },
+    ] as unknown as PrioritasKelurahan[]
+
+    const semua = gabungPrioritasKelurahan(lama, 'all')
+    expect(semua.prioritas.find((r) => r.kode === 'TB')?.kelompokKk).toEqual([])
   })
 })
