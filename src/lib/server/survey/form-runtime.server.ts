@@ -329,7 +329,6 @@ async function muatDefinisiRuntime(
     opsiDinamisField.set(field.id, hasil)
   }
 
-  // Selesaikan opsi dinamis untuk sub-field di dalam Group dengan cache sumber yang sama.
   const opsiDinamisKolomGroup = new Map<string, OpsiDinamisRuntime[] | null>()
   for (const field of fields) {
     if (field.tipe !== 'group') continue

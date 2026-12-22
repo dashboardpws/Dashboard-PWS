@@ -377,7 +377,6 @@ export function KeluargaInfoSection({
                   value={state.info[f.id]}
                   ref={sumber === 'nik' ? anchorNik : anchorKK}
                   onFocus={() => bukaSaran(sumber)}
-                  // Buka ulang saran saat klik pada input yang sudah fokus setelah dropdown ditutup.
                   onClick={() => klikSaran(sumber, rows)}
                   onChange={(e) => {
                     bukaSaran(sumber)

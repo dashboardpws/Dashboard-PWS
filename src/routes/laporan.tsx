@@ -1023,7 +1023,6 @@ function Laporan() {
         />
       ) : null}
 
-      {/* TAB 5: PRIORITAS */}
       {activeTab === 'prioritas' ? (
         <PrioritasSection
           data={prioritasKelurahan}

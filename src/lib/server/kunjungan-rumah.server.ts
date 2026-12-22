@@ -568,7 +568,7 @@ export async function saveKunjunganRumahRecord(payload: unknown) {
   const barisWarga = await barisWargaKeluargaDariPayload(rec)
 
   await db.transaction(async (tx) => {
-    // Simpan data_warga dulu dalam transaksi yang sama untuk memenuhi FK surveys.wargaNik.
+    // Simpan warga_sudah_diperiksa dulu dalam transaksi yang sama untuk memenuhi FK surveys.wargaNik.
     await simpanWargaSasaran(tx, barisWarga)
     await tx.insert(surveys).values({
       id,
@@ -622,27 +622,23 @@ export async function updateKunjunganRumahRecord(id: string, payload: unknown) {
         })
         .where(eq(surveys.id, id))
       await tx
-        .delete(surveyEntries)
-        .where(
-          and(
-            eq(surveyEntries.surveyId, id),
-            eq(surveyEntries.fieldId, fieldId),
-          ),
-        )
-      await tx
         .insert(surveyEntries)
         .values({ surveyId: id, fieldId, value: clean })
+        .onConflictDoUpdate({
+          target: [surveyEntries.surveyId, surveyEntries.fieldId],
+          set: { value: clean, updatedAt: new Date() },
+        })
     })
     return { id, ...clean }
   }
 
-  // Delete-then-insert karena survey_entries punya UNIQUE (surveyId, fieldId) tanpa kolom patch.
   await db
-    .delete(surveyEntries)
-    .where(
-      and(eq(surveyEntries.surveyId, id), eq(surveyEntries.fieldId, fieldId)),
-    )
-  await db.insert(surveyEntries).values({ surveyId: id, fieldId, value: clean })
+    .insert(surveyEntries)
+    .values({ surveyId: id, fieldId, value: clean })
+    .onConflictDoUpdate({
+      target: [surveyEntries.surveyId, surveyEntries.fieldId],
+      set: { value: clean, updatedAt: new Date() },
+    })
   return { id, ...clean }
 }
 

@@ -338,7 +338,6 @@ function GroupRow({
           ))}
         </div>
 
-        {/* Overlay pembagian grid baris — hanya tampil saat pengguna menahan slider resize. */}
         {resizeAktif ? (
           <div
             aria-hidden="true"
@@ -384,7 +383,6 @@ function GroupRow({
           </div>
         ) : null}
 
-        {/* Slider pemisah tepat di celah antara dua field; hanya mengubah dua field yang diapitnya. */}
         {bisaResizeBaris
           ? spansTampil.slice(0, -1).map((_, edgeIdx) => {
               const isEdgeResizing = resizeAktif?.edgeIndex === edgeIdx
@@ -635,7 +633,6 @@ function GroupColumnTile({
           : 'border-line hover:border-control'
       }`}
     >
-      {/* Zona snap kiri & kanan bergaya Windows Snap — aktif saat menarik komponen/field. */}
       <div
         ref={leftDrop.ref}
         className={`pointer-events-none absolute inset-y-0 left-0 z-10 flex w-1/2 items-center justify-center rounded-l-lg transition-opacity duration-140 ${

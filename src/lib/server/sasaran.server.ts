@@ -101,7 +101,7 @@ type BarisImportSasaran = {
 }
 
 function normalkanSasaran(row: BarisImportSasaran): SasaranSuggestion {
-  // rt/rw di data_warga_import bertipe smallint (number), bukan string.
+  // rt/rw di warga_sasaran_import bertipe smallint (number), bukan string.
   const s = (v: unknown) =>
     typeof v === 'number' && Number.isFinite(v)
       ? String(v)
@@ -545,7 +545,7 @@ export async function barisWargaKeluargaDariPayload(
       info: { ...info, nik } as unknown as KeluargaInfo,
       anggota: [warga],
       suggestion,
-      // Pakai data keluarga (utama) sebagai fallback agar ART baru tanpa data import tetap memenuhi kolom wajib data_warga.
+      // Pakai data keluarga (utama) sebagai fallback agar ART baru tanpa data import tetap memenuhi kolom wajib warga_sudah_diperiksa.
       fallback: utama,
     })
     if (nilai) baris.set(nik, nilai)
@@ -610,7 +610,7 @@ export type BarisWargaGabungan = {
   jenis_kelamin: string
 }
 
-// Keberadaan baris data_warga menandai pemeriksaan selesai; updatedAt mencatat submit KR terakhir.
+// Keberadaan baris warga_sudah_diperiksa menandai pemeriksaan selesai; updatedAt mencatat submit KR terakhir.
 const SELECT_GABUNGAN_WARGA = sql`
     1                                 AS "prioritas",
     true                              AS "sudah_diperiksa",
@@ -821,7 +821,7 @@ export function ringkasPemeriksaanSasaran(items: PenilaianRiwayat[]): Array<{
 const { rawId: _rawIdRiwayat, ...KOLOM_RIWAYAT_KS } =
   getColumns(riwayatKsImport)
 
-// Prioritaskan raw_id (FK 1:1 riwayat_ks_import); NIK hanya cadangan karena data_warga tak menyimpan raw_id.
+// Prioritaskan raw_id (FK 1:1 riwayat_ks_import); NIK hanya cadangan karena warga_sudah_diperiksa tak menyimpan raw_id.
 export async function queryRiwayatKsUntukWarga(kunci: {
   rawId: string
   nik: string

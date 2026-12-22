@@ -18,11 +18,6 @@ interface PrioritasSectionProps {
   onKelChange: (kel: string) => void
 }
 
-/**
- * Rekap prioritas keseluruhan lintas kelurahan maupun per kelurahan di /laporan.
- * Menampilkan ringkasan cakupan, grafik sebaran semua prioritas, dan daftar
- * lengkap warga untuk masing-masing prioritas beserta tautan ke detail warga.
- */
 export function PrioritasSection({
   data,
   kel,

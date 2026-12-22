@@ -333,10 +333,6 @@ function urutkanWargaPrioritas(
   return a.nama.localeCompare(b.nama, 'id-ID')
 }
 
-/**
- * Menggabungkan rekap prioritas dari beberapa kelurahan menjadi satu ringkasan
- * (untuk tampilan "Semua kelurahan") atau mengambil satu kelurahan tertentu.
- */
 export function gabungPrioritasKelurahan(
   daftar: readonly PrioritasKelurahan[],
   filterKelurahan = 'all',

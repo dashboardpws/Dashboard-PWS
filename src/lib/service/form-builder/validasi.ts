@@ -310,7 +310,6 @@ export function validasiSumberOpsi(params: {
 const POLA_NAMA_FIELD = /^[a-zA-Z0-9_]{1,100}$/
 const PANJANG_LABEL_FIELD = 255
 
-/** Turunkan key/kode teknis camelCase dari label saat admin mengosongkan kolom key/kode teknis. */
 export function keCamelCase(teks: string): string {
   const kata = teks
     .trim()

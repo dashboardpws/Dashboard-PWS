@@ -1,7 +1,3 @@
-/**
- * Warna semantik prioritas bersama untuk grafik dan daftar prioritas
- * (drawer dashboard maupun tab Prioritas di /laporan).
- */
 const WARNA_PRIORITAS_BAWAAN: Record<string, string> = {
   ODGJ: 'var(--color-chip-prio-odgj-text)',
   'Bumil Risti': 'var(--color-chip-prio-bumil-text)',
@@ -10,7 +6,6 @@ const WARNA_PRIORITAS_BAWAAN: Record<string, string> = {
   Stunting: 'var(--color-chip-prio-stunt-text)',
 }
 
-/** Palet cadangan untuk prioritas custom di luar 5 kode bawaan agar tiap irisan tetap terbedakan. */
 const WARNA_PRIORITAS_CADANGAN = [
   'var(--color-chart)',
   'teal.6',

@@ -213,13 +213,13 @@ export function validateKunjunganRumah(input: ValidateInput): {
     ok = false
   }
 
-  // Kolom data_warga (pekerjaan, tgl_lahir, dll.) diambil dari baris anggota ber-NIK sama.
+  // Kolom warga_sudah_diperiksa (pekerjaan, tgl_lahir, dll.) diambil dari baris anggota ber-NIK sama.
   const kepala = anggotaKepalaKeluarga(anggota, nikSasaran)
   if (nikSasaran && !kepala) {
     nextInvalid.anggotaNik = true
     ok = false
   } else if (kepala && !kePekerjaan(kepala.pekerjaan)) {
-    // Validasi label pendek pekerjaan ke enum data_warga di sini sebelum gagal di Postgres.
+    // Validasi label pendek pekerjaan ke enum warga_sudah_diperiksa di sini sebelum gagal di Postgres.
     nextInvalid[`pekerjaan:${kepala.id}`] = true
     ok = false
   }

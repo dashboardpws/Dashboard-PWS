@@ -2,13 +2,6 @@
 
 import { tanstackConfig } from '@tanstack/eslint-config'
 
-/**
- * Rule lokal untuk mencegah regresi risiko yang ditemukan di review:
- * - kompatibilitas WebView Android lama (`color-mix`),
- * - divergensi kunci KK antara server dan UI,
- * - alokasi `new Map()` di dalam loop render JSX,
- * - duplikasi payload array `anggotaKk` di setiap item warga.
- */
 const pwsPlugin = {
   rules: {
     'no-color-mix': {

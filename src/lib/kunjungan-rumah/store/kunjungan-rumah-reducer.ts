@@ -586,7 +586,7 @@ export function kunjunganRumahReducer(
       if (r.rw) header.rw = r.rw
       if (r.nik) header.nik = r.nik
 
-      // Sinkronkan baris anggota sasaran karena data_warga.pekerjaan dibaca dari baris ber-NIK sama.
+      // Sinkronkan baris anggota sasaran karena warga_sudah_diperiksa.pekerjaan dibaca dari baris ber-NIK sama.
       const info = { ...state.info, ...header }
       const isiAnggota = {
         nama: r.namaArt,

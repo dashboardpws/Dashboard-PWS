@@ -8,7 +8,7 @@ import { ringkasAnggota } from '@/lib/laporan/anggota-submit'
 import { opsiEnum } from '@/lib/service/form-builder/sumber-opsi'
 import type { AnggotaRingkas } from '@/lib/laporan/anggota-submit'
 
-// data_warga tidak menyimpan NIK KK; turunkan dari anggota record_legacy (butuh alias s = surveys).
+// warga_sudah_diperiksa tidak menyimpan NIK KK; turunkan dari anggota record_legacy (butuh alias s = surveys).
 const joinNikKk = sql`
         LEFT JOIN LATERAL (
             SELECT anggota->>'nik' AS "nik"

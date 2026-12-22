@@ -6,10 +6,6 @@ import { prioritasSistem } from '@/lib/prioritas/prioritas'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/providers/toast'
 
-/**
- * Mengubah status aktif/nonaktif prioritas non-bawaan sekaligus menyegarkan
- * loader route aktif agar tampilan prioritas langsung sinkron.
- */
 export function useTogglePrioritasAktif() {
   const router = useRouter()
   const toast = useToast()

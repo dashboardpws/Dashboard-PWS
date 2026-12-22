@@ -128,9 +128,9 @@ export const opsiPekerjaan = (v: string | null | undefined) =>
   v ? (KE_PEKERJAAN[v] ?? '') : ''
 
 export interface SasaranSuggestion {
-  /** NIK untuk baris data_warga, raw_id untuk baris data_warga_import. */
+  /** NIK untuk baris warga_sudah_diperiksa, raw_id untuk baris warga_sasaran_import. */
   rawId: string
-  /** Hanya ada pada baris data_warga_import; null untuk data_warga. */
+  /** Hanya ada pada baris warga_sasaran_import; null untuk warga_sudah_diperiksa. */
   jumlahArt?: number | null
   nik: string
   namaArt: string

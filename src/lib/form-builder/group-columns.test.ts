@@ -61,7 +61,6 @@ describe('group-columns snap layout', () => {
       ['d', 0, 3],
     ])
 
-    // Baris ke-0 sudah 4 kolom -> snap kanan membuat baris baru di bawahnya.
     cols = snapKolomKeGroup(cols, col('e'), { posisi: 'kanan', targetKey: 'd' })
     expect(cols.find((c) => c.key === 'e')).toMatchObject({ row: 1, span: 12 })
   })
@@ -141,15 +140,12 @@ describe('group-columns snap layout', () => {
     expect(hitungSpanGeserBatas([3, 6, 3], 1, 7)).toEqual([3, 4, 5])
     expect(hitungSpanGeserBatas([3, 6, 3], 1, 11)).toEqual([3, 7, 2])
 
-    // Baris 3 kolom sama rata: pemisah kiri hanya ubah kolom 1 & 2, pemisah kanan hanya ubah kolom 2 & 3.
     expect(hitungSpanGeserBatas([4, 4, 4], 0, 6)).toEqual([6, 2, 4])
     expect(hitungSpanGeserBatas([4, 4, 4], 1, 7)).toEqual([4, 3, 5])
 
-    // Baris [6, 3, 3]: pemisah kanan tetap bisa mengubah kolom 2 & 3 tanpa menyentuh kolom 1.
     expect(hitungSpanGeserBatas([6, 3, 3], 1, 8)).toEqual([6, 2, 4])
     expect(hitungSpanGeserBatas([6, 3, 3], 1, 10)).toEqual([6, 4, 2])
 
-    // Baris 2 kolom dan 4 kolom dibatasi minimum 2 kolom per field.
     expect(hitungSpanGeserBatas([6, 6], 0, 1)).toEqual([2, 10])
     expect(hitungSpanGeserBatas([6, 6], 0, 11)).toEqual([10, 2])
     expect(hitungSpanGeserBatas([3, 3, 3, 3], 1, 7)).toEqual([3, 4, 2, 3])

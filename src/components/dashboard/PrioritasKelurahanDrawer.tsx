@@ -246,8 +246,8 @@ export function PrioritasKelurahanDrawer({ kelurahan, data, onClose }: Props) {
 
         <div className="flex-1 overflow-y-auto p-5">
           {!data ? (
-            // Kelurahan bisa muncul di kartu cakupan dari data_warga_import
-            // meski belum punya baris di data_warga, jadi tampilkan state kosong.
+            // Kelurahan bisa muncul di kartu cakupan dari warga_sasaran_import
+            // meski belum punya baris di warga_sudah_diperiksa, jadi tampilkan state kosong.
             <p className="rounded-xl border border-dashed border-control bg-surface-warm px-4 py-10 text-center text-sm text-muted">
               Belum ada Data Warga
             </p>

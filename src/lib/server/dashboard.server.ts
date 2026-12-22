@@ -11,7 +11,7 @@ export interface KelurahanStat {
   sub: string
 }
 
-// Denominator diambil dari data import agar warga yang baru masuk data_warga setelah dikunjungi tidak hilang dari target.
+// Denominator diambil dari data import agar warga yang baru masuk warga_sudah_diperiksa setelah dikunjungi tidak hilang dari target.
 export function kelurahanStatDari(
   warga: Array<{ nik: string | null; kelurahan: string | null }>,
   stats: Array<{ nik: string }>,

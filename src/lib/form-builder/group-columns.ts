@@ -61,11 +61,9 @@ export interface GroupColumnDefinition {
   opsiDinamis?: Array<{ value: string; label: string }> | null
   /** Nomor baris pada grid 12-kolom (0-based). Absen pada data lama -> mengalir 2 kolom per baris. */
   row?: number
-  /** Lebar field pada grid 12-kolom (2-10, atau 12). */
   span?: GroupColumnSpan
 }
 
-/** Baca daftar opsi terstruktur kolom group dengan fallback dari array string lama. */
 export function opsiKolomTerstruktur(
   col: Pick<GroupColumnDefinition, 'options' | 'optionItems'>,
 ): GroupColumnOptionItem[] {
@@ -125,7 +123,6 @@ function normalisasiSpanBaris(
   return baris.map((c, idx) => ({ ...c, span: rata[idx] ?? 3 }))
 }
 
-/** Kelompokkan daftar kolom menjadi baris-baris grid 12-kolom dengan fallback kompatibel data lama. */
 export function susunBarisGroup(
   columns: readonly GroupColumnDefinition[],
 ): GroupColumnDefinition[][] {
@@ -177,16 +174,11 @@ function ratakanBaris(
   return keluar
 }
 
-/**
- * Snap field baru atau pindahkan field yang sudah ada ke zona snap (kiri/kanan/atas/bawah)
- * di dalam grid 12-kolom Group, seperti window snapping.
- */
 export function snapKolomKeGroup(
   columns: readonly GroupColumnDefinition[],
   incoming: GroupColumnDefinition,
   target: SnapTargetGroup,
 ): GroupColumnDefinition[] {
-  // Hindari drop ke diri sendiri pada sisi kiri/kanan.
   if (
     (target.posisi === 'kiri' || target.posisi === 'kanan') &&
     target.targetKey === incoming.key
@@ -210,7 +202,6 @@ export function snapKolomKeGroup(
       return
     }
     if (sisa.length !== b.length) {
-      // Baris yang kehilangan satu field diseimbangkan ulang lebarnya.
       const rata = rataSpanBaris(sisa.length)
       barisTanpaSumber.push(sisa.map((c, i) => ({ ...c, span: rata[i] ?? 3 })))
     } else {
@@ -274,7 +265,6 @@ function pasanganSpanDua(span: GroupColumnSpan): GroupColumnSpan {
   return 6
 }
 
-/** Ubah lebar satu field dan otomatis seimbangkan rekan sebarisnya agar tetap pas 12 kolom. */
 export function ubahSpanKolomGroup(
   columns: readonly GroupColumnDefinition[],
   columnKey: string,
@@ -313,7 +303,6 @@ export function ubahSpanKolomGroup(
   }
 
   if (targetBaris.length === 3) {
-    // Di baris 3-kolom, ukuran yang pas 12 kolom adalah 6+3+3 atau 4+4+4.
     if (spanBaru === 6) {
       baris[rowIdx] = targetBaris.map((c) => ({
         ...c,
@@ -325,7 +314,6 @@ export function ubahSpanKolomGroup(
       baris[rowIdx] = targetBaris.map((c) => ({ ...c, span: 4 }))
       return ratakanBaris(baris)
     }
-    // Lebar 8 atau 9 tidak muat bersama 2 kolom lain -> pisahkan kolom terakhir ke baris bawah.
     const dipilih = targetBaris.find((c) => c.key === columnKey)!
     const lainnya = targetBaris.filter((c) => c.key !== columnKey)
     const pendamping = lainnya[0]!
@@ -342,7 +330,6 @@ export function ubahSpanKolomGroup(
     return ratakanBaris(baris)
   }
 
-  // Baris 4-kolom hanya bisa muat 3+3+3+3 jika semua tetap sebaris; jika diperbesar, turunkan sisanya.
   if (spanBaru === 3) {
     baris[rowIdx] = targetBaris.map((c) => ({ ...c, span: 3 }))
     return ratakanBaris(baris)
@@ -389,11 +376,6 @@ export function terapkanPresetBaris(
   return ratakanBaris(baris)
 }
 
-/**
- * Hitung span baris saat menggeser pemisah di antara kolom `edgeIndex` dan `edgeIndex + 1`.
- * Hanya dua kolom yang mengapit pemisah yang berubah; kolom di sisi kiri pemisah
- * diprioritaskan mengikuti posisi pointer, dan sisanya diberikan ke kolom kanan.
- */
 export function hitungSpanGeserBatas(
   spansAwal: readonly GroupColumnSpan[],
   edgeIndex: number,
