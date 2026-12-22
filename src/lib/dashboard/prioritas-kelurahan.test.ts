@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BarisPrioritas } from '@/lib/prioritas/prioritas'
 import {
+  filterKelompokKk,
   gabungPrioritasKelurahan,
   hitungPrioritasKelurahan,
 } from './prioritas-kelurahan'
@@ -280,8 +281,18 @@ describe('hitungPrioritasKelurahan', () => {
     // Satu kelompok KK per prioritas; kepala KK lebih dulu, lalu anggota lain urut nama.
     expect(tb?.kelompokKk).toHaveLength(1)
     expect(tb?.kelompokKk[0]?.anggota).toEqual([
-      { nama: 'Budi Santoso', ref: 'ref-Budi Santoso', kepala: true },
-      { nama: 'Feri Romadoni', ref: 'ref-Feri Romadoni', kepala: false },
+      {
+        nama: 'Budi Santoso',
+        ref: 'ref-Budi Santoso',
+        kepala: true,
+        nik: kepala,
+      },
+      {
+        nama: 'Feri Romadoni',
+        ref: 'ref-Feri Romadoni',
+        kepala: false,
+        nik: anak,
+      },
     ])
   })
 
@@ -462,5 +473,98 @@ describe('gabungPrioritasKelurahan', () => {
 
     const semua = gabungPrioritasKelurahan(lama, 'all')
     expect(semua.prioritas.find((r) => r.kode === 'TB')?.kelompokKk).toEqual([])
+  })
+
+  it("meneruskan surveyId ke warga dan memilih surveyId terbaru pada kelompokKk serta mencocokkan Tambaan dengan Tamba'an", () => {
+    const [kepala, anak] = [NIK(1), NIK(2)]
+    const perKel = hitungPrioritasKelurahan({
+      warga: [
+        warga(kepala, 'Abdul Malik', "Tamba'an", 'Abdul Malik'),
+        warga(anak, 'Siti', "Tamba'an", 'Abdul Malik'),
+      ],
+      dikunjungi: [kepala, anak],
+      kunjungan: [
+        {
+          ...kunjungan(kepala, '2026-01-10', ['TB']),
+          surveyId: 'srv-lama',
+        },
+        {
+          ...kunjungan(anak, '2026-02-20', ['TB']),
+          surveyId: 'srv-baru',
+        },
+      ],
+      daftarPrioritas: master,
+      batasWarga: Number.POSITIVE_INFINITY,
+    })
+
+    const tambaan = gabungPrioritasKelurahan(perKel, 'Tambaan')
+    expect(tambaan.kelurahan).toBe("Tamba'an")
+    const tb = tambaan.prioritas.find((r) => r.kode === 'TB')
+    expect(tb?.warga.find((w) => w.nama === 'Abdul Malik')?.surveyId).toBe(
+      'srv-lama',
+    )
+    expect(tb?.warga.find((w) => w.nama === 'Siti')?.surveyId).toBe('srv-baru')
+    expect(tb?.kelompokKk[0]?.surveyId).toBe('srv-baru')
+  })
+
+  it('menyelaraskan populasi sasaran, menggabungkan variasi ejaan kelurahan, dan memecah seri surveyId dengan waktuSimpan', () => {
+    const [a, b, c] = [NIK(1), NIK(2), NIK(3)]
+    const perKel = hitungPrioritasKelurahan({
+      warga: [
+        warga(a, 'Abdul Malik', "Tamba'an", 'Abdul Malik'),
+        warga(b, 'Siti', 'Tambaan', 'Abdul Malik'),
+        warga(c, 'Budi', 'Tambaan', 'Budi'),
+      ],
+      dikunjungi: [a, b, c],
+      kunjungan: [
+        {
+          ...kunjungan(a, '2026-02-20', ['TB']),
+          waktuSimpan: '2026-02-20T08:00:00.000Z',
+          surveyId: 'srv-pagi',
+        },
+        {
+          ...kunjungan(b, '2026-02-20', ['TB']),
+          waktuSimpan: '2026-02-20T14:00:00.000Z',
+          surveyId: 'srv-siang',
+        },
+        {
+          ...kunjungan(c, '2026-03-01', ['TB']),
+          waktuSimpan: '2026-03-01T09:00:00.000Z',
+          surveyId: 'srv-maret',
+        },
+      ],
+      daftarPrioritas: master,
+      populasiKelurahan: [
+        { name: "Tamba'an", total: 100 },
+        { name: 'Mayangan', total: 50 },
+      ],
+      batasWarga: Number.POSITIVE_INFINITY,
+    })
+
+    // Kelurahan tanpa kunjungan tetap hadir dengan populasi targetnya.
+    const mayangan = gabungPrioritasKelurahan(perKel, 'Mayangan')
+    expect(mayangan).toMatchObject({
+      total: 50,
+      dikunjungi: 0,
+      belumDikunjungi: 50,
+    })
+
+    // "Tamba'an" dan "Tambaan" tergabung dalam satu bucket dan populasi mengikuti target.
+    const tambaan = gabungPrioritasKelurahan(perKel, 'Tambaan')
+    expect(tambaan).toMatchObject({
+      kelurahan: "Tamba'an",
+      total: 100,
+      dikunjungi: 3,
+      belumDikunjungi: 97,
+    })
+    const tb = tambaan.prioritas.find((r) => r.kode === 'TB')
+    // Urut terbaru dulu (Budi 2026-03-01 sebelum Abdul Malik 2026-02-20).
+    expect(tb?.kelompokKk.map((k) => k.namaKk)).toEqual(['Budi', 'Abdul Malik'])
+    // Kunjungan di tanggal yang sama memilih waktuSimpan yang lebih baru.
+    expect(tb?.kelompokKk[1]?.surveyId).toBe('srv-siang')
+    // filterKelompokKk mendukung pencarian nama KK, nama anggota, dan NIK.
+    expect(filterKelompokKk(tb!.kelompokKk, 'Siti')).toHaveLength(1)
+    expect(filterKelompokKk(tb!.kelompokKk, b)).toHaveLength(1)
+    expect(filterKelompokKk(tb!.kelompokKk, 'tidak-ada')).toHaveLength(0)
   })
 })

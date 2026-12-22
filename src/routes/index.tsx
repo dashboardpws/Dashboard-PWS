@@ -3,7 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { Skeleton } from '@mantine/core'
 import { Plus } from 'lucide-react'
 import { getDashboardData } from '@/lib/api/server-fns'
-import { fmtDate, formatNamaWilayah } from '@/lib/utils'
+import { fmtDate, formatNamaWilayah, normalisasiWilayah } from '@/lib/utils'
 import { PAGE_SIZE } from '@/lib/constants'
 import { requireAuth } from '@/lib/auth/auth'
 import { AppShell } from '@/components/layout'
@@ -67,7 +67,9 @@ function Dashboard() {
     () =>
       kelurahanDipilih
         ? (data.prioritasKelurahan.find(
-            (item) => item.kelurahan === kelurahanDipilih,
+            (item) =>
+              normalisasiWilayah(item.kelurahan) ===
+              normalisasiWilayah(kelurahanDipilih),
           ) ?? null)
         : null,
     [data.prioritasKelurahan, kelurahanDipilih],

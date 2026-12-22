@@ -5,7 +5,18 @@ import type {
 import { KODE_FORM_BAWAAN, MAX_FOTO } from '@/lib/constants'
 import { pathDariFileUrl, pathFotoValid, signedUrls } from './storage.server'
 import { PEMBATAS_NAMA_FIELD } from '@/lib/kunjungan-rumah/template/template-from-rows'
-import { and, count, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm'
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm'
 import {
   barisWargaKeluargaDariPayload,
   simpanWargaSasaran,
@@ -348,12 +359,20 @@ function kondisiStatus(status: KunjunganRumahDashboardStatus) {
 }
 
 // Ambil potongan jsonb yang dibutuhkan rekap prioritas saja agar tidak memuat foto dan isian panjang.
-export async function queryKunjunganPrioritas(): Promise<KunjunganPrioritas[]> {
+export async function queryKunjunganPrioritas(rentang?: {
+  dari?: string
+  sampai?: string
+}): Promise<KunjunganPrioritas[]> {
   const fields = await fieldVersiKunjunganRumah()
   if (fields.length === 0) return []
 
+  const kondisi = [pasanganVersiField(fields)]
+  if (rentang?.dari) kondisi.push(gte(surveys.tanggal, rentang.dari))
+  if (rentang?.sampai) kondisi.push(lte(surveys.tanggal, rentang.sampai))
+
   const rows = await db
     .select({
+      surveyId: surveys.id,
       nik: sql<string | null>`${recordValue}->'info'->>'nik'`,
       tanggal: surveys.tanggal,
       waktuSimpan: sql<string | null>`${recordValue}->>'waktuSimpan'`,
@@ -363,10 +382,11 @@ export async function queryKunjunganPrioritas(): Promise<KunjunganPrioritas[]> {
     })
     .from(surveys)
     .innerJoin(surveyEntries, eq(surveyEntries.surveyId, surveys.id))
-    .where(pasanganVersiField(fields))
+    .where(and(...kondisi))
     .orderBy(desc(surveys.tanggal), desc(surveys.createdAt))
 
   return rows.map((row) => ({
+    surveyId: row.surveyId,
     nik: row.nik,
     tanggal: row.tanggal,
     waktuSimpan: row.waktuSimpan,

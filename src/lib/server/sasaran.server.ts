@@ -26,7 +26,7 @@ import {
 } from '@/lib/schema/data-import'
 import { refSasaranValid } from '@/lib/sasaran/ref'
 import { db } from './db.server'
-import { asc, count, eq, getColumns, ilike, or, sql } from 'drizzle-orm'
+import { asc, eq, getColumns, ilike, or, sql } from 'drizzle-orm'
 import { isValidNik } from '@/lib/utils'
 import {
   buildPenilaianMapFromSubmission,
@@ -583,13 +583,6 @@ export async function queryWargaImportUntukCakupan() {
     .from(wargaSasaranImportTable)
 }
 
-export async function queryJumlahWargaTerdata(): Promise<number> {
-  const [hasil] = await db
-    .select({ total: count() })
-    .from(wargaSudahDiperiksaTable)
-  return hasil?.total ?? 0
-}
-
 export type BarisWargaGabungan = {
   ref: string
   rawId: string
@@ -875,6 +868,7 @@ export async function queryRiwayatKsUntukNik(
 export async function querySurveyStatsByNik(
   niks?: string[],
   termasukAnggota = true,
+  rentang?: { dari?: string; sampai?: string; formKode?: string },
 ): Promise<Array<{ nik: string; total: number; terakhir: string | null }>> {
   if (niks && niks.length === 0) return []
   const filterNik = niks
@@ -889,12 +883,29 @@ export async function querySurveyStatsByNik(
         sql`, `,
       )})`
     : sql``
+  const filterDari = rentang?.dari
+    ? sql`AND s."tanggal" >= ${rentang.dari}::date`
+    : sql``
+  const filterSampai = rentang?.sampai
+    ? sql`AND s."tanggal" <= ${rentang.sampai}::date`
+    : sql``
+  const joinForm = rentang?.formKode
+    ? sql`JOIN form_versions fv ON fv.id = s."formVersionId"
+          JOIN forms f ON f.id = fv."formId"`
+    : sql``
+  const filterForm = rentang?.formKode
+    ? sql`AND f.kode = ${rentang.formKode}`
+    : sql``
+  const joinFormAnggota = rentang?.formKode
+    ? sql`JOIN forms f ON f.id = fv."formId"`
+    : sql``
   const kunjunganAnggota = termasukAnggota
     ? sql`UNION
           SELECT anggota->>'nik' AS nik, s."tanggal"
           FROM surveys s
           JOIN survey_entries e ON e."surveyId" = s.id
           JOIN form_versions fv ON fv.id = s."formVersionId"
+          ${joinFormAnggota}
           CROSS JOIN LATERAL jsonb_array_elements(fv."schema"->'sections') section
           CROSS JOIN LATERAL jsonb_array_elements(section->'fields') field
           CROSS JOIN LATERAL jsonb_array_elements(
@@ -904,13 +915,17 @@ export async function querySurveyStatsByNik(
           WHERE field->>'id' = e."fieldId"::text
             AND field->>'name' = 'penyimpanan::record_legacy'
             AND anggota->>'nik' ~ '^[0-9]{16}$'
-            ${filterNik}`
+            ${filterNik}
+            ${filterForm}
+            ${filterDari}
+            ${filterSampai}`
     : sql``
   const rows = await db.execute(sql`
         WITH kunjungan AS (
           SELECT s."wargaNik" AS nik, s."tanggal"
           FROM surveys s
-          WHERE s."wargaNik" IS NOT NULL ${filterWargaNik}
+          ${joinForm}
+          WHERE s."wargaNik" IS NOT NULL ${filterWargaNik} ${filterForm} ${filterDari} ${filterSampai}
           ${kunjunganAnggota}
         )
         SELECT nik, COUNT(*)::int AS total, MAX("tanggal")::text AS terakhir

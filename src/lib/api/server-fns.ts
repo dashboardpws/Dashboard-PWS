@@ -37,7 +37,6 @@ import {
   queryRiwayatKRTerbaru,
   queryWargaSudahDiperiksa,
   queryWargaImportUntukCakupan,
-  queryJumlahWargaTerdata,
   queryRiwayatKsUntukNik,
   ringkasPemeriksaanSasaran,
 } from '@/lib/server/sasaran.server'
@@ -63,6 +62,7 @@ import type { AnggotaRingkas } from '@/lib/laporan/anggota-submit'
 import { simpanPushSubscription } from '@/lib/server/notifikasi/push.server'
 import type { NotifikasiData } from '@/lib/notifikasi/types'
 import { ambilNotifikasiData } from '@/lib/server/notifikasi/data.server'
+import { tanggalIsoValid } from '@/lib/utils'
 import { kelurahanStatDari } from '@/lib/server/dashboard.server'
 import type { KelurahanStat } from '@/lib/server/dashboard.server'
 import { hitungPrioritasKelurahan } from '@/lib/dashboard/prioritas-kelurahan'
@@ -358,48 +358,73 @@ export const getDashboardData = createServerFn({ method: 'GET' })
     }
   })
 
-export const getLaporanKunjunganRumah = createServerFn({ method: 'GET' })
-  .middleware([authSessionToken])
-  .handler(async (): Promise<SurveyRow[]> => {
-    return await querySurveysWithWarga(500)
-  })
+export interface LaporanKunjunganData {
+  kunjunganRumah: SurveyRow[]
+  cakupanKelurahan: KelurahanStat[]
+  prioritasKelurahan: PrioritasKelurahan[]
+}
 
 /**
- * Rekap prioritas lengkap per kelurahan untuk tab Prioritas di /laporan.
- *
- * Berbeda dengan dashboard yang memotong preview di 5 warga, halaman laporan
- * memuat daftar warga lengkap (`batasWarga: Infinity`) agar kader bisa
- * menelusuri seluruh warga per prioritas lintas maupun per kelurahan.
+ * Muat seluruh data tab Kunjungan di /laporan dalam satu panggilan agar
+ * query lateral JSONB `querySurveyStatsByNik` cukup dieksekusi sekali
+ * dan denominator populasi antara kartu cakupan & Kelurahan View selalu sama.
  */
-export const getLaporanPrioritas = createServerFn({ method: 'GET' })
+export const getLaporanKunjunganData = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
-  .handler(async (): Promise<PrioritasKelurahan[]> => {
-    const [warga, stats, prioritasKunjungan, daftarPrioritas] =
-      await Promise.all([
-        queryWargaSudahDiperiksa(),
-        querySurveyStatsByNik(),
-        queryKunjunganPrioritas().catch(() => []),
-        queryPrioritas().catch(() => []),
-      ])
+  .validator((data?: { dari?: string; sampai?: string }) => data ?? {})
+  .handler(async ({ data }): Promise<LaporanKunjunganData> => {
+    const dari = tanggalIsoValid(data.dari)
+    const sampai = tanggalIsoValid(data.sampai)
+    const rentangTerbalik = Boolean(dari && sampai && dari > sampai)
+    const rentang = { dari, sampai }
+    const opsiKr = { dari, sampai, formKode: KODE_FORM_BAWAAN.kunjunganRumah }
+
+    const [
+      kunjunganRumah,
+      warga,
+      wargaImport,
+      stats,
+      prioritasKunjungan,
+      daftarPrioritas,
+    ] = await Promise.all([
+      rentangTerbalik
+        ? Promise.resolve<SurveyRow[]>([])
+        : querySurveysWithWarga(null, undefined, opsiKr),
+      queryWargaSudahDiperiksa(),
+      queryWargaImportUntukCakupan(),
+      rentangTerbalik
+        ? Promise.resolve<
+            Array<{ nik: string; total: number; terakhir: string | null }>
+          >([])
+        : querySurveyStatsByNik(undefined, true, opsiKr),
+      rentangTerbalik ? Promise.resolve([]) : queryKunjunganPrioritas(rentang),
+      queryPrioritas(),
+    ])
+
+    const wargaRingkas = warga.map((w) => ({
+      nik: w.nik,
+      nama: w.nama_art,
+      kelurahan: w.kelurahan,
+      ref: w.publicId,
+      namaKk: w.nama_kk,
+    }))
     const visited = new Set(stats.map((s) => s.nik))
-    return hitungPrioritasKelurahan({
-      warga: warga.map((w) => ({
-        nik: w.nik,
-        nama: w.nama_art,
-        kelurahan: w.kelurahan,
-        ref: w.publicId,
-        namaKk: w.nama_kk,
-      })),
+    const cakupanKelurahan = kelurahanStatDari(wargaImport, stats, wargaRingkas)
+    const prioritasKelurahan = hitungPrioritasKelurahan({
+      warga: wargaRingkas,
       dikunjungi: visited,
       kunjungan: prioritasKunjungan,
       daftarPrioritas,
+      populasiKelurahan: cakupanKelurahan,
       batasWarga: Number.POSITIVE_INFINITY,
     })
-  })
 
-export const getJumlahWargaTerdata = createServerFn({ method: 'GET' })
-  .middleware([authSessionToken])
-  .handler(async (): Promise<number> => await queryJumlahWargaTerdata())
+    return {
+      kunjunganRumah,
+      cakupanKelurahan,
+      prioritasKelurahan,
+    }
+  })
 
 export const getNotifikasiData = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])

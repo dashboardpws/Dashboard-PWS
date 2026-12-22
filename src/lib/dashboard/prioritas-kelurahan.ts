@@ -1,4 +1,4 @@
-import { pctOf } from '@/lib/utils'
+import { normalisasiWilayah, pctOf } from '@/lib/utils'
 import type { BarisPrioritas } from '@/lib/prioritas/prioritas'
 import { kunjunganLebihBaru } from './warning'
 
@@ -12,6 +12,7 @@ export interface WargaKelurahan {
 }
 
 export interface KunjunganPrioritas {
+  surveyId?: string | null
   nik?: string | null
   tanggal?: string | null
   waktuSimpan?: string | null
@@ -24,6 +25,8 @@ export interface AnggotaKkRingkas {
   nama: string
   ref: string
   kepala: boolean
+  /** NIK opsional untuk mendukung pencarian berdasarkan NIK di Kelurahan View. */
+  nik?: string
 }
 
 export interface WargaPrioritasRingkas {
@@ -31,6 +34,10 @@ export interface WargaPrioritasRingkas {
   ref: string
   kelurahan: string
   tanggal: string
+  /** ID kunjungan (surveys.id) tempat prioritas terakhir tercatat, untuk membuka formulir. */
+  surveyId?: string
+  /** Waktu simpan untuk tie-breaking kunjungan di tanggal yang sama. */
+  waktuSimpan?: string
   /** Nama KK untuk mengelompokkan warga per rumah tangga di laporan. */
   namaKk: string
   /** Kunci rumah tangga dari server; UI tidak boleh membangun ulang kunci ini. */
@@ -46,6 +53,10 @@ export interface KelompokKkPrioritas {
   kunci: string
   namaKk: string
   kelurahan: string
+  /** ID & tanggal kunjungan terbaru pada KK ini untuk prioritas terkait. */
+  surveyId?: string
+  tanggal?: string
+  waktuSimpan?: string
   /** Seluruh anggota KK, kepala keluarga lebih dulu. */
   anggota: AnggotaKkRingkas[]
 }
@@ -163,6 +174,7 @@ function prioritasPerNik(k: KunjunganPrioritas): Map<string, string[]> {
 }
 
 interface PrioritasTerbaru {
+  surveyId: string
   tanggal: string
   waktuSimpan: string
   prioritas: string[]
@@ -173,6 +185,7 @@ function prioritasTerbaru(
 ): Map<string, PrioritasTerbaru> {
   const terbaru = new Map<string, PrioritasTerbaru>()
   for (const k of kunjungan) {
+    const surveyId = teks(k.surveyId)
     const waktuSimpan = teks(k.waktuSimpan)
     const tanggal = teks(k.tanggal) || waktuSimpan.slice(0, 10)
     for (const [nik, prioritas] of prioritasPerNik(k)) {
@@ -184,7 +197,7 @@ function prioritasTerbaru(
           { tanggal: sekarang.tanggal, waktuSimpan: sekarang.waktuSimpan },
         )
       ) {
-        terbaru.set(nik, { tanggal, waktuSimpan, prioritas })
+        terbaru.set(nik, { surveyId, tanggal, waktuSimpan, prioritas })
       }
     }
   }
@@ -199,6 +212,16 @@ interface KelurahanAgg {
   denganPrioritas: number
   tanpaPrioritas: number
   wargaPerKode: Map<string, WargaPrioritasRingkas[]>
+}
+
+function urutkanKelompokKk(
+  a: KelompokKkPrioritas,
+  b: KelompokKkPrioritas,
+): number {
+  const tglA = a.tanggal ?? ''
+  const tglB = b.tanggal ?? ''
+  if (tglA !== tglB) return tglB.localeCompare(tglA)
+  return a.namaKk.localeCompare(b.namaKk, 'id-ID')
 }
 
 function buatBarisPrioritas({
@@ -225,13 +248,28 @@ function buatBarisPrioritas({
   // ini, sekali per rumah tangga, agar anggota tidak terduplikasi per warga.
   const perKunci = new Map<string, KelompokKkPrioritas>()
   for (const w of warga) {
-    if (!perKunci.has(w.kunciKk)) {
+    const ada = perKunci.get(w.kunciKk)
+    if (!ada) {
       perKunci.set(w.kunciKk, {
         kunci: w.kunciKk,
         namaKk: w.namaKk,
         kelurahan: w.kelurahan,
+        surveyId: w.surveyId,
+        tanggal: w.tanggal || undefined,
+        waktuSimpan: w.waktuSimpan || undefined,
         anggota: petaAnggota.get(w.kunciKk) ?? [],
       })
+    } else if (
+      w.surveyId &&
+      (!ada.surveyId ||
+        kunjunganLebihBaru(
+          { tanggal: w.tanggal, waktuSimpan: w.waktuSimpan ?? '' },
+          { tanggal: ada.tanggal ?? '', waktuSimpan: ada.waktuSimpan ?? '' },
+        ))
+    ) {
+      ada.surveyId = w.surveyId
+      ada.tanggal = w.tanggal || ada.tanggal
+      ada.waktuSimpan = w.waktuSimpan || ada.waktuSimpan
     }
   }
   return {
@@ -243,7 +281,7 @@ function buatBarisPrioritas({
     pct: pctOf(daftar.length, total),
     warga,
     wargaLainnya: Math.max(0, daftar.length - warga.length),
-    kelompokKk: [...perKunci.values()],
+    kelompokKk: [...perKunci.values()].sort(urutkanKelompokKk),
   }
 }
 
@@ -263,7 +301,7 @@ function kunciKk(w: WargaKelurahan): string {
   // tidak diketahui) agar satu KK tidak terpecah hanya karena kelurahan kosong.
   const kelurahan = w.kelurahan.trim() || 'Tidak diketahui'
   return namaKk
-    ? `kk:${normalisasiKunci(kelurahan)}:${normalisasiKunci(namaKk)}`
+    ? `kk:${normalisasiWilayah(kelurahan)}:${normalisasiKunci(namaKk)}`
     : `diri:${w.nik}`
 }
 
@@ -287,6 +325,7 @@ function petaAnggotaKk(
         kepala:
           !!w.namaKk?.trim() &&
           normalisasiKunci(w.nama) === normalisasiKunci(namaKk),
+        nik: w.nik,
       })
     }
     perKk.set(kunci, daftar)
@@ -307,6 +346,8 @@ export interface HitungPrioritasInput {
   dikunjungi: ReadonlySet<string> | readonly string[]
   kunjungan: readonly KunjunganPrioritas[]
   daftarPrioritas: readonly BarisPrioritas[]
+  /** Populasi sasaran per kelurahan (mis. dari warga_sasaran_import) agar total & belumDikunjungi cocok dengan kartu cakupan. */
+  populasiKelurahan?: ReadonlyArray<{ name: string; total: number }>
   batasWarga?: number
 }
 
@@ -315,6 +356,7 @@ export function hitungPrioritasKelurahan({
   dikunjungi,
   kunjungan,
   daftarPrioritas,
+  populasiKelurahan,
   batasWarga = BATAS_WARGA_PRIORITAS,
 }: HitungPrioritasInput): PrioritasKelurahan[] {
   const visited =
@@ -324,10 +366,35 @@ export function hitungPrioritasKelurahan({
   // di /laporan bisa membuka rumah tangga utuh, bukan hanya warganya yang berprioritas.
   const anggotaKkPerKunci = petaAnggotaKk(warga)
   const perKelurahan = new Map<string, KelurahanAgg>()
+  const targetPopulasiPerKunci = new Map<string, number>()
+
+  if (populasiKelurahan) {
+    for (const pop of populasiKelurahan) {
+      const nama = pop.name.trim()
+      if (!nama) continue
+      const kunci = normalisasiWilayah(nama)
+      targetPopulasiPerKunci.set(
+        kunci,
+        (targetPopulasiPerKunci.get(kunci) ?? 0) + pop.total,
+      )
+      if (!perKelurahan.has(kunci)) {
+        perKelurahan.set(kunci, {
+          kelurahan: nama,
+          total: 0,
+          dikunjungi: 0,
+          belumDikunjungi: 0,
+          denganPrioritas: 0,
+          tanpaPrioritas: 0,
+          wargaPerKode: new Map(),
+        })
+      }
+    }
+  }
 
   for (const w of warga) {
-    const kelurahan = w.kelurahan || 'Tidak diketahui'
-    let agg = perKelurahan.get(kelurahan)
+    const kelurahan = w.kelurahan.trim() || 'Tidak diketahui'
+    const kunci = normalisasiWilayah(kelurahan)
+    let agg = perKelurahan.get(kunci)
     if (!agg) {
       agg = {
         kelurahan,
@@ -338,7 +405,7 @@ export function hitungPrioritasKelurahan({
         tanpaPrioritas: 0,
         wargaPerKode: new Map(),
       }
-      perKelurahan.set(kelurahan, agg)
+      perKelurahan.set(kunci, agg)
     }
 
     agg.total += 1
@@ -361,12 +428,23 @@ export function hitungPrioritasKelurahan({
       daftar.push({
         nama: w.nama,
         ref: w.ref,
-        kelurahan,
+        kelurahan: agg.kelurahan,
         tanggal: catatan?.tanggal ?? '',
+        ...(catatan?.surveyId ? { surveyId: catatan.surveyId } : {}),
+        ...(catatan?.waktuSimpan ? { waktuSimpan: catatan.waktuSimpan } : {}),
         namaKk: namaKkWarga(w),
         kunciKk: kunciKk(w),
       })
       agg.wargaPerKode.set(k, daftar)
+    }
+  }
+
+  // Selaraskan total & belumDikunjungi dengan populasi sasaran bila tersedia.
+  for (const [kunci, agg] of perKelurahan) {
+    const targetPop = targetPopulasiPerKunci.get(kunci)
+    if (targetPop !== undefined) {
+      agg.total = Math.max(targetPop, agg.total, agg.dikunjungi)
+      agg.belumDikunjungi = Math.max(0, agg.total - agg.dikunjungi)
     }
   }
 
@@ -425,16 +503,14 @@ export function hitungPrioritasKelurahan({
     })
 }
 
-function normalisasiWilayah(nilai: string): string {
-  return nilai.trim().toLocaleLowerCase('id-ID')
-}
-
 /**
  * Data loader lama (mis. cache router browser saat HMR/deploy berganti bentuk)
  * bisa belum memuat `kelompokKk`; perlakukan sebagai belum ada kelompok
  * daripada gagal render seluruh halaman.
  */
-function kelompokKkAman(baris: BarisPrioritasKelurahan): KelompokKkPrioritas[] {
+export function kelompokKkAman(
+  baris: BarisPrioritasKelurahan,
+): KelompokKkPrioritas[] {
   const kelompok: unknown = baris.kelompokKk
   return Array.isArray(kelompok) ? (kelompok as KelompokKkPrioritas[]) : []
 }
@@ -454,22 +530,14 @@ export function gabungPrioritasKelurahan(
 ): PrioritasKelurahan {
   const target = filterKelurahan.trim()
   const semua = !target || target === 'all'
+  const kunciTarget = semua ? '' : normalisasiWilayah(target)
+  const daftarCocok = semua
+    ? daftar
+    : daftar.filter(
+        (item) => normalisasiWilayah(item.kelurahan) === kunciTarget,
+      )
 
-  if (!semua) {
-    const kunciTarget = normalisasiWilayah(target)
-    const cocok = daftar.find(
-      (item) => normalisasiWilayah(item.kelurahan) === kunciTarget,
-    )
-    if (cocok) {
-      return {
-        ...cocok,
-        prioritas: cocok.prioritas.map((baris) => ({
-          ...baris,
-          warga: [...baris.warga].sort(urutkanWargaPrioritas),
-        })),
-      }
-    }
-
+  if (!semua && daftarCocok.length === 0) {
     // Kelurahan belum punya warga terdata: tetap tampilkan struktur prioritas
     // yang ada agar UI menampilkan 0 warga secara konsisten.
     const metaPerKode = new Map<
@@ -508,6 +576,18 @@ export function gabungPrioritasKelurahan(
     }
   }
 
+  if (!semua && daftarCocok.length === 1) {
+    const cocok = daftarCocok[0]!
+    return {
+      ...cocok,
+      prioritas: cocok.prioritas.map((baris) => ({
+        ...baris,
+        warga: [...baris.warga].sort(urutkanWargaPrioritas),
+        kelompokKk: [...kelompokKkAman(baris)].sort(urutkanKelompokKk),
+      })),
+    }
+  }
+
   let total = 0
   let dikunjungi = 0
   let belumDikunjungi = 0
@@ -526,7 +606,7 @@ export function gabungPrioritasKelurahan(
     }
   >()
 
-  for (const item of daftar) {
+  for (const item of daftarCocok) {
     total += item.total
     dikunjungi += item.dikunjungi
     belumDikunjungi += item.belumDikunjungi
@@ -549,8 +629,7 @@ export function gabungPrioritasKelurahan(
         ada.terdaftar = ada.terdaftar || baris.terdaftar
         ada.jumlah += baris.jumlah
         ada.warga.push(...baris.warga)
-        // Kunci KK memuat kelurahan, jadi deduplikasi ini hanya mengantisipasi
-        // entri kelurahan yang sama muncul lebih dari sekali pada daftar.
+        // Kunci KK memuat kelurahan ternormalisasi, jadi deduplikasi mencegah duplikat bila ada dua bucket ejaan berbeda.
         const kunciAda = new Set(ada.kelompokKk.map((k) => k.kunci))
         for (const kelompok of kelompokKkAman(baris)) {
           if (!kunciAda.has(kelompok.kunci)) ada.kelompokKk.push(kelompok)
@@ -571,13 +650,15 @@ export function gabungPrioritasKelurahan(
         pct: pctOf(agg.jumlah, total),
         warga,
         wargaLainnya: Math.max(0, agg.jumlah - warga.length),
-        kelompokKk: agg.kelompokKk,
+        kelompokKk: [...agg.kelompokKk].sort(urutkanKelompokKk),
       }
     },
   )
 
   return {
-    kelurahan: 'Semua kelurahan',
+    kelurahan: semua
+      ? 'Semua kelurahan'
+      : (daftarCocok[0]?.kelurahan ?? target),
     total,
     dikunjungi,
     belumDikunjungi,
@@ -585,4 +666,21 @@ export function gabungPrioritasKelurahan(
     tanpaPrioritas,
     prioritas,
   }
+}
+
+export function filterKelompokKk(
+  kelompok: readonly KelompokKkPrioritas[],
+  cari: string,
+): KelompokKkPrioritas[] {
+  const kueri = cari.trim().toLocaleLowerCase('id-ID')
+  if (!kueri) return [...kelompok]
+  return kelompok.filter(
+    (k) =>
+      k.namaKk.toLocaleLowerCase('id-ID').includes(kueri) ||
+      k.anggota.some(
+        (a) =>
+          a.nama.toLocaleLowerCase('id-ID').includes(kueri) ||
+          (a.nik ?? '').includes(kueri),
+      ),
+  )
 }

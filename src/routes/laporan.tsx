@@ -1,23 +1,16 @@
-import { Fragment, useCallback, useMemo, useState, useEffect } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
-import { createFileRoute } from '@tanstack/react-router'
+import { useCallback, useMemo, useState } from 'react'
+import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { Skeleton } from '@mantine/core'
 import {
-  getAnggotaSubmit,
   getFormAdaSubmit,
-  getJumlahWargaTerdata,
-  getLaporanKunjunganRumah,
-  getLaporanPrioritas,
+  getLaporanKunjunganData,
   getRiwayatSubmit,
   listKegiatan,
 } from '@/lib/api/server-fns'
+import type { LaporanKunjunganData } from '@/lib/api/server-fns'
 import type { KegiatanRecord } from '@/hooks/survey/use-kegiatan'
-import {
-  JENIS_KEGIATAN,
-  KELS,
-  KODE_FORM_BAWAAN,
-  PAGE_SIZE,
-} from '@/lib/constants'
+import type { BarisRiwayatSubmit } from '@/lib/server/submit.server'
+import { JENIS_KEGIATAN, KELS } from '@/lib/constants'
 import { useFasilitas } from '@/hooks/faskes/use-fasilitas'
 import {
   cn,
@@ -25,17 +18,17 @@ import {
   fmtDate,
   formatAngka,
   formatNamaWilayah,
-  pctOf,
+  normalisasiWilayah,
+  tanggalIsoValid,
 } from '@/lib/utils'
 import { useToast } from '@/providers/toast'
 import { AppShell } from '@/components/layout'
-import { DataTable } from '@/components/shared'
-import { MobileRow, Td, Tr } from '@/components/shared/DataTable'
+import { KelurahanSection } from '@/components/shared'
+import type { SummaryCardData } from '@/components/shared'
 import {
   DateRange,
   KelurahanSelect,
   PageHeader,
-  SectionCard,
   StatCard,
   Input,
   Select,
@@ -43,37 +36,49 @@ import {
   Tab,
 } from '@/components/ui'
 import { requireAuth } from '@/lib/auth/auth'
+import { DaftarKunjunganSection } from '@/components/laporan/DaftarKunjunganSection'
 import { DataSasaranSection } from '@/components/laporan/DataSasaranSection'
 import type { FilterSasaran } from '@/components/laporan/DataSasaranSection'
+import { KegiatanLaporanSection } from '@/components/laporan/KegiatanLaporanSection'
 import { PrioritasSection } from '@/components/laporan/PrioritasSection'
 import { RiwayatSubmitSection } from '@/components/laporan/RiwayatSubmitSection'
-import { AnggotaSubmitDetail } from '@/components/laporan/AnggotaSubmitDetail'
-import type { AnggotaRingkas } from '@/lib/laporan/anggota-submit'
-import { KelStatsGrid } from '@/components/laporan/KelStatsGrid'
 import { KopSection } from '@/components/laporan/KopSection'
 import { KopSurat } from '@/components/laporan/KopSurat'
 import { KopTable } from '@/components/laporan/KopTable'
-import { paginate } from '@/lib/laporan/report-shared'
 
-type TabLaporan = 'kunjungan' | 'kegiatan' | 'riwayat' | 'sasaran' | 'prioritas'
+type TabLaporan = 'kunjungan' | 'kegiatan' | 'riwayat' | 'sasaran'
 
 interface SearchLaporan {
   period?: string
   section?: string
+  dari?: string
+  sampai?: string
   q?: string
   status?: string
   kel?: string
   page?: number
 }
 
+const KUNJUNGAN_KOSONG: LaporanKunjunganData = {
+  kunjunganRumah: [],
+  cakupanKelurahan: [],
+  prioritasKelurahan: [],
+}
+
 function opsiSearch(search: Record<string, unknown>): SearchLaporan {
   const period =
     typeof search.period === 'string' && search.period.trim()
-      ? search.period
+      ? search.period.trim()
       : undefined
   const section =
     typeof search.section === 'string' && search.section.trim()
-      ? search.section
+      ? search.section.trim()
+      : undefined
+  const dari =
+    typeof search.dari === 'string' ? tanggalIsoValid(search.dari) : undefined
+  const sampai =
+    typeof search.sampai === 'string'
+      ? tanggalIsoValid(search.sampai)
       : undefined
   const q =
     typeof search.q === 'string' && search.q.trim() ? search.q : undefined
@@ -82,7 +87,9 @@ function opsiSearch(search: Record<string, unknown>): SearchLaporan {
       ? search.status
       : undefined
   const kel =
-    typeof search.kel === 'string' && search.kel.trim() ? search.kel : undefined
+    typeof search.kel === 'string' && search.kel.trim()
+      ? search.kel.trim()
+      : undefined
   const pageNum =
     typeof search.page === 'number'
       ? search.page
@@ -90,35 +97,115 @@ function opsiSearch(search: Record<string, unknown>): SearchLaporan {
         ? Number(search.page)
         : NaN
   const page = Number.isInteger(pageNum) && pageNum > 0 ? pageNum : undefined
-  return { period, section, q, status, kel, page }
+  return { period, section, dari, sampai, q, status, kel, page }
+}
+
+function rentangDariPeriod(period?: string): { dari: string; sampai: string } {
+  const tahunIni = new Date().getFullYear()
+  const defaultDari = `${tahunIni}-01-01`
+  const defaultSampai = `${tahunIni}-12-31`
+  if (!period) return { dari: defaultDari, sampai: defaultSampai }
+  const [tahun, bulan] = period.split('-').map(Number)
+  if (
+    typeof tahun !== 'number' ||
+    typeof bulan !== 'number' ||
+    !Number.isInteger(tahun) ||
+    !Number.isInteger(bulan) ||
+    bulan < 1 ||
+    bulan > 12
+  ) {
+    return { dari: defaultDari, sampai: defaultSampai }
+  }
+  const bulanStr = bulan.toString().padStart(2, '0')
+  const lastDay = new Date(tahun, bulan, 0).getDate()
+  return {
+    dari: `${tahun}-${bulanStr}-01`,
+    sampai: `${tahun}-${bulanStr}-${lastDay.toString().padStart(2, '0')}`,
+  }
+}
+
+function rentangEfektif(deps: {
+  period?: string
+  dari?: string
+  sampai?: string
+}): { dari: string; sampai: string } {
+  const dasar = rentangDariPeriod(deps.period)
+  return {
+    dari: deps.dari ?? dasar.dari,
+    sampai: deps.sampai ?? dasar.sampai,
+  }
+}
+
+function tabDariSection(nilai?: string): TabLaporan {
+  if (nilai === 'kegiatan') return 'kegiatan'
+  if (nilai === 'riwayat') return 'riwayat'
+  if (nilai === 'sasaran') return 'sasaran'
+  return 'kunjungan'
 }
 
 export const Route = createFileRoute('/laporan')({
   beforeLoad: requireAuth,
   validateSearch: (search: Record<string, unknown>) => opsiSearch(search),
-  loader: async () => {
-    const [
-      kunjunganRumah,
-      kegiatan,
-      riwayatSubmit,
-      formAdaSubmit,
-      wargaTerdata,
-      prioritasKelurahan,
-    ] = await Promise.all([
-      getLaporanKunjunganRumah(),
-      listKegiatan(),
-      getRiwayatSubmit({ data: {} }),
-      getFormAdaSubmit(),
-      getJumlahWargaTerdata(),
-      getLaporanPrioritas(),
-    ])
+  // Hanya muat data tab aktif; rentang tanggal hanya memicu ulang loader saat di tab Kunjungan
+  // sehingga perubahan tanggal pada tab Kegiatan (filter klien) tidak memicu query Kunjungan Rumah.
+  loaderDeps: ({ search }) => {
+    const tab = tabDariSection(search.section)
     return {
-      kunjunganRumah,
-      kegiatan,
-      riwayatSubmit,
-      formAdaSubmit,
-      wargaTerdata,
-      prioritasKelurahan,
+      tab,
+      period: tab === 'kunjungan' ? search.period : undefined,
+      dari: tab === 'kunjungan' ? search.dari : undefined,
+      sampai: tab === 'kunjungan' ? search.sampai : undefined,
+    }
+  },
+  loader: async ({ deps }) => {
+    if (deps.tab === 'kunjungan') {
+      const rentang = rentangEfektif(deps)
+      const kunjunganData = await getLaporanKunjunganData({ data: rentang })
+      return {
+        ...kunjunganData,
+        kegiatan: [] as unknown[],
+        riwayatSubmit: [] as BarisRiwayatSubmit[],
+        formAdaSubmit: [] as Array<{
+          formId: number
+          nama: string
+          jumlahSubmit: number
+        }>,
+      }
+    }
+    if (deps.tab === 'kegiatan') {
+      const kegiatan = await listKegiatan()
+      return {
+        ...KUNJUNGAN_KOSONG,
+        kegiatan,
+        riwayatSubmit: [] as BarisRiwayatSubmit[],
+        formAdaSubmit: [] as Array<{
+          formId: number
+          nama: string
+          jumlahSubmit: number
+        }>,
+      }
+    }
+    if (deps.tab === 'riwayat') {
+      const [riwayatSubmit, formAdaSubmit] = await Promise.all([
+        getRiwayatSubmit({ data: {} }),
+        getFormAdaSubmit(),
+      ])
+      return {
+        ...KUNJUNGAN_KOSONG,
+        kegiatan: [] as unknown[],
+        riwayatSubmit,
+        formAdaSubmit,
+      }
+    }
+    return {
+      ...KUNJUNGAN_KOSONG,
+      kegiatan: [] as unknown[],
+      riwayatSubmit: [] as BarisRiwayatSubmit[],
+      formAdaSubmit: [] as Array<{
+        formId: number
+        nama: string
+        jumlahSubmit: number
+      }>,
     }
   },
   pendingComponent: LaporanPending,
@@ -139,12 +226,13 @@ function LaporanPending() {
 function Laporan() {
   const {
     kunjunganRumah: rows,
+    cakupanKelurahan,
+    prioritasKelurahan,
     kegiatan: kegiatanRaw,
     riwayatSubmit,
     formAdaSubmit,
-    wargaTerdata,
-    prioritasKelurahan,
   } = Route.useLoaderData()
+  const sedangMemuat = useRouterState({ select: (s) => s.isLoading })
   const kegiatanRows = kegiatanRaw as unknown as KegiatanRecord[]
   const { opsi: fasilitas } = useFasilitas()
   const opsiPosyandu = [
@@ -156,54 +244,80 @@ function Laporan() {
   const toast = useToast()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const period = search.period ?? ''
-  const section = search.section ?? ''
 
-  const hasPeriod = period !== ''
-  const tahunIni = new Date().getFullYear()
-  const defaultDari = `${tahunIni}-01-01`
-  const defaultSampai = `${tahunIni}-12-31`
-  const [tahun, bulan] = period.split('-').map(Number)
-  const periodDari =
-    hasPeriod && tahun && bulan
-      ? `${tahun}-${bulan.toString().padStart(2, '0')}-01`
-      : defaultDari
-  const periodSampai =
-    hasPeriod && tahun && bulan
-      ? (() => {
-          const lastDay = new Date(tahun, bulan, 0).getDate()
-          return `${tahun}-${bulan.toString().padStart(2, '0')}-${lastDay.toString().padStart(2, '0')}`
-        })()
-      : defaultSampai
-
-  const tabDariSection = (nilai: string): TabLaporan =>
-    nilai === 'kegiatan'
-      ? 'kegiatan'
-      : nilai === 'riwayat'
-        ? 'riwayat'
-        : nilai === 'sasaran'
-          ? 'sasaran'
-          : nilai === 'prioritas'
-            ? 'prioritas'
-            : 'kunjungan'
-  const [activeTab, setActiveTab] = useState<TabLaporan>(() =>
-    tabDariSection(section),
-  )
-
-  useEffect(() => {
-    if (section) setActiveTab(tabDariSection(section))
-  }, [section])
+  const activeTab = tabDariSection(search.section)
+  const { dari, sampai } = rentangEfektif(search)
+  const rentangTerbalik = Boolean(dari && sampai && dari > sampai)
 
   const pilihTab = (tab: TabLaporan) => {
-    setActiveTab(tab)
     void navigate({
       search: (prev) => ({
-        ...prev,
+        period: prev.period,
+        dari: prev.dari,
+        sampai: prev.sampai,
         section: tab === 'kunjungan' ? undefined : tab,
       }),
       replace: true,
     })
   }
+
+  const ubahRentang = (patch: { dari?: string; sampai?: string }) => {
+    const dasar = rentangDariPeriod(search.period)
+    void navigate({
+      search: (prev) => {
+        const nextDari =
+          patch.dari !== undefined ? patch.dari || undefined : prev.dari
+        const nextSampai =
+          patch.sampai !== undefined ? patch.sampai || undefined : prev.sampai
+        return {
+          ...prev,
+          dari: nextDari === dasar.dari ? undefined : nextDari,
+          sampai: nextSampai === dasar.sampai ? undefined : nextSampai,
+        }
+      },
+      replace: true,
+    })
+  }
+
+  const opsiKelTambahan = useMemo(
+    () => cakupanKelurahan.map((k) => k.name),
+    [cakupanKelurahan],
+  )
+
+  const semuaOpsiKel = useMemo(
+    () => [...KELS, ...opsiKelTambahan],
+    [opsiKelTambahan],
+  )
+
+  const kel = useMemo(() => {
+    if (!search.kel || search.kel === 'all') return 'all'
+    const cocok = semuaOpsiKel.find(
+      (k) => normalisasiWilayah(k) === normalisasiWilayah(search.kel!),
+    )
+    return cocok ?? search.kel
+  }, [search.kel, semuaOpsiKel])
+
+  const ubahKel = useCallback(
+    (nama: string) => {
+      const bersih = nama.trim()
+      const nilai =
+        !bersih || bersih === 'all'
+          ? undefined
+          : (semuaOpsiKel.find(
+              (k) => normalisasiWilayah(k) === normalisasiWilayah(bersih),
+            ) ?? bersih)
+      // Simpan entri riwayat saat masuk/keluar Kelurahan View agar tombol Back browser/HP kembali ke ringkasan /laporan.
+      const gantiAntarKelurahan = Boolean(search.kel && nilai)
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          kel: nilai,
+        }),
+        replace: gantiAntarKelurahan,
+      })
+    },
+    [navigate, search.kel, semuaOpsiKel],
+  )
 
   const sasaranQ = search.q ?? ''
   const sasaranStatus = search.status ?? 'all'
@@ -235,102 +349,72 @@ function Laporan() {
     [navigate, sasaranQ, sasaranStatus, sasaranKel, sasaranPage],
   )
 
-  const [dari, setDari] = useState(periodDari)
-  const [sampai, setSampai] = useState(periodSampai)
-  const [kel, setKel] = useState('all')
-
   const [cari, setCari] = useState('')
-  const [page, setPage] = useState(1)
   const [judul, setJudul] = useState(
     'Laporan Kunjungan Rumah PWS · Kota Pasuruan',
   )
 
-  const [bukaId, setBukaId] = useState<string | null>(null)
-  const [anggotaCache, setAnggotaCache] = useState<
-    Record<string, AnggotaRingkas[]>
-  >({})
-  const [memuatId, setMemuatId] = useState<string | null>(null)
-  const [galatId, setGalatId] = useState<string | null>(null)
-
   const [gJenis, setGJenis] = useState('all')
   const [gPosy, setGPosy] = useState('all')
   const [gCari, setGCari] = useState('')
-  const [gPage, setGPage] = useState(1)
-  const [gJudul, setGJudul] = useState(
-    'Laporan Kegiatan Pemberdayaan · Kota Pasuruan',
-  )
 
   const [ttdNama, setTtdNama] = useState('')
   const [ttdJabatan, setTtdJabatan] = useState('')
 
-  useEffect(() => {
-    if (hasPeriod) {
-      setDari(periodDari)
-      setSampai(periodSampai)
-    }
-  }, [period, periodDari, periodSampai])
-
   const filtered = useMemo(() => {
+    const q = cari.trim().toLowerCase()
     return rows.filter(
       (r) =>
-        r.tanggal >= dari &&
-        r.tanggal <= sampai &&
-        (kel === 'all' || r.kelurahan === kel) &&
-        r.formKode === KODE_FORM_BAWAAN.kunjunganRumah &&
-        (!cari ||
-          r.nama.toLowerCase().includes(cari.toLowerCase()) ||
-          (r.nik ?? '').includes(cari) ||
-          (r.nikKk ?? '').includes(cari) ||
-          r.formNama.toLowerCase().includes(cari.toLowerCase())),
+        (!dari || r.tanggal >= dari) &&
+        (!sampai || r.tanggal <= sampai) &&
+        (kel === 'all' ||
+          normalisasiWilayah(r.kelurahan) === normalisasiWilayah(kel)) &&
+        (!q ||
+          r.nama.toLowerCase().includes(q) ||
+          (r.nik ?? '').includes(q) ||
+          (r.nikKk ?? '').includes(q) ||
+          r.formNama.toLowerCase().includes(q)),
     )
   }, [rows, dari, sampai, kel, cari])
 
-  const namaFormFilter = 'Form Kunjungan Rumah'
-  const normalisasiKelurahan = (nilai: string) =>
-    nilai.trim().toLocaleLowerCase('id-ID')
-  const kelStats = KELS.map((k) => {
-    const sub = filtered.filter(
-      (r) => normalisasiKelurahan(r.kelurahan) === normalisasiKelurahan(k),
-    )
-    return {
-      kel: k,
-      n: sub.length,
-      pct: pctOf(sub.length, filtered.length),
-    }
-  })
-
-  const { maxPage, pageClamped, pageRows, info } = paginate(
-    filtered,
-    page,
-    PAGE_SIZE,
+  const cakupanKelAktif = useMemo(
+    () =>
+      kel === 'all'
+        ? null
+        : (cakupanKelurahan.find(
+            (k) => normalisasiWilayah(k.name) === normalisasiWilayah(kel),
+          ) ?? null),
+    [cakupanKelurahan, kel],
   )
+
+  const labelKelAktif =
+    kel === 'all'
+      ? ''
+      : `Kel. ${formatNamaWilayah(cakupanKelAktif?.name ?? kel)}`
+
+  const totalWargaSasaran = useMemo(
+    () => cakupanKelurahan.reduce((acc, k) => acc + k.total, 0),
+    [cakupanKelurahan],
+  )
+  const totalKelurahanTercakup = useMemo(
+    () => cakupanKelurahan.filter((k) => k.dikunjungi > 0).length,
+    [cakupanKelurahan],
+  )
+
+  const cakupanItems: SummaryCardData[] = useMemo(
+    () =>
+      cakupanKelurahan.map((k) => ({
+        name: k.name,
+        title: `Kelurahan ${formatNamaWilayah(k.name)}`,
+        jiwa: k.total,
+        terlayani: k.dikunjungi,
+        pct: k.pct,
+        sub: k.sub,
+      })),
+    [cakupanKelurahan],
+  )
+
   const kopRows = filtered.slice(0, 60)
-
-  useEffect(() => {
-    setBukaId(null)
-  }, [dari, sampai, kel, cari, page])
-
-  const muatAnggota = async (surveyId: string) => {
-    setMemuatId(surveyId)
-    setGalatId(null)
-    try {
-      const hasil = await getAnggotaSubmit({ data: { surveyId } })
-      setAnggotaCache((cache) => ({ ...cache, [surveyId]: hasil }))
-    } catch {
-      setGalatId(surveyId)
-    } finally {
-      setMemuatId((id) => (id === surveyId ? null : id))
-    }
-  }
-
-  const bukaAnggota = (surveyId: string) => {
-    if (bukaId === surveyId) {
-      setBukaId(null)
-      return
-    }
-    setBukaId(surveyId)
-    if (!anggotaCache[surveyId]) void muatAnggota(surveyId)
-  }
 
   const downloadCsvKunjunganRumah = () => {
     const head = [
@@ -356,108 +440,27 @@ function Laporan() {
   }
 
   const copySummary = () => {
-    const text = [
-      `Laporan Kunjungan Rumah PWS — Kota Pasuruan`,
+    const baris = [
+      'Laporan Kunjungan Rumah PWS — Kota Pasuruan',
+      ...(labelKelAktif ? [labelKelAktif] : []),
       `Periode ${fmtDate(dari)} – ${fmtDate(sampai)}`,
-      `Total ${filtered.length} kunjungan · ${wargaTerdata} warga`,
-      `${kelStats.map((s) => `Kel. ${s.kel}: ${s.n}`).join(' · ')}`,
-    ].join('\n')
-    navigator.clipboard
-      .writeText(text)
-      .then(() => toast('Ringkasan disalin.'))
-      .catch(() => toast('Gagal menyalin ringkasan.'))
-  }
-
-  const filteredKegiatan = useMemo(() => {
-    return kegiatanRows.filter(
-      (r) =>
-        r.tgl >= dari &&
-        r.tgl <= sampai &&
-        (kel === 'all' || r.kel === kel) &&
-        (gJenis === 'all' || r.jenis === gJenis) &&
-        (gPosy === 'all' || r.posy === gPosy) &&
-        (!gCari ||
-          r.nama.toLowerCase().includes(gCari.toLowerCase()) ||
-          r.petugas.toLowerCase().includes(gCari.toLowerCase()) ||
-          r.lokasi.toLowerCase().includes(gCari.toLowerCase())),
-    )
-  }, [kegiatanRows, dari, sampai, kel, gJenis, gPosy, gCari])
-
-  const totalKegiatan = filteredKegiatan.length
-  const totalPeserta = filteredKegiatan.reduce((a, r) => a + r.total, 0)
-  const totalHadir = filteredKegiatan.reduce((a, r) => a + r.hadir, 0)
-  const pctHadir = pctOf(totalHadir, totalPeserta)
-  const gKelStats = KELS.map((k) => {
-    const sub = filteredKegiatan.filter((r) => r.kel === k)
-    return {
-      kel: k,
-      n: sub.length,
-      pct: pctOf(sub.length, totalKegiatan),
-    }
-  })
-  const gJenisStats = JENIS_KEGIATAN.map((j) => {
-    const sub = filteredKegiatan.filter((r) => r.jenis === j)
-    return {
-      jenis: j,
-      n: sub.length,
-      pct: pctOf(sub.length, totalKegiatan),
-    }
-  })
-  const {
-    maxPage: gMaxPage,
-    pageClamped: gPageClamped,
-    pageRows: gPageRows,
-    info: gInfo,
-  } = paginate(filteredKegiatan, gPage, PAGE_SIZE)
-  const gKopRows = filteredKegiatan.slice(0, 60)
-
-  const downloadKegiatanCsv = () => {
-    const head = [
-      'No',
-      'Tanggal',
-      'Jam',
-      'Nama',
-      'Jenis',
-      'Kelurahan',
-      'Posyandu',
-      'Lokasi',
-      'Petugas',
-      'Target',
-      'Hadir',
-      'Total',
-      'Foto',
-      'Deskripsi',
+      kel !== 'all'
+        ? `Total ${filtered.length} kunjungan · ${cakupanKelAktif?.dikunjungi ?? 0} dari ${cakupanKelAktif?.total ?? 0} warga dikunjungi`
+        : `Total ${filtered.length} kunjungan · ${totalWargaSasaran} warga sasaran`,
+      ...(kel === 'all'
+        ? [
+            cakupanKelurahan
+              .map(
+                (s) =>
+                  `Kel. ${formatNamaWilayah(s.name)}: ${s.dikunjungi}/${s.total}`,
+              )
+              .join(' · '),
+          ]
+        : []),
     ]
-    const csvRows = filteredKegiatan.map((r, i) => [
-      i + 1,
-      r.tgl,
-      r.jam,
-      r.nama,
-      r.jenis,
-      r.kel,
-      r.posy,
-      r.lokasi,
-      r.petugas,
-      r.target,
-      r.hadir,
-      r.total,
-      r.foto,
-      r.deskripsi,
-    ])
-    downloadCsv('laporan-kegiatan.csv', head, csvRows)
-    toast('File CSV kegiatan diunduh.')
-  }
-
-  const copyKegiatanSummary = () => {
-    const text = [
-      `Laporan Kegiatan Pemberdayaan · Kota Pasuruan`,
-      `Periode ${fmtDate(dari)} s.d. ${fmtDate(sampai)}`,
-      `Total ${totalKegiatan} kegiatan · ${totalHadir}/${totalPeserta} hadir (${pctHadir}%)`,
-      `${gKelStats.map((s) => `Kel. ${s.kel}: ${s.n}`).join(' · ')}`,
-    ].join('\n')
     navigator.clipboard
-      .writeText(text)
-      .then(() => toast('Ringkasan kegiatan disalin.'))
+      .writeText(baris.join('\n'))
+      .then(() => toast('Ringkasan disalin.'))
       .catch(() => toast('Gagal menyalin ringkasan.'))
   }
 
@@ -502,272 +505,148 @@ function Laporan() {
         >
           Data Sasaran
         </Tab>
-        <Tab
-          role="tab"
-          aria-selected={activeTab === 'prioritas'}
-          active={activeTab === 'prioritas'}
-          onClick={() => pilihTab('prioritas')}
-        >
-          Prioritas
-        </Tab>
       </div>
 
       {activeTab === 'kunjungan' || activeTab === 'kegiatan' ? (
-        <div
-          className="no-print mt-4 flex flex-wrap items-center gap-2.5 max-md:grid max-md:grid-cols-2"
-          data-tour="laporan-filter"
-        >
-          <DateRange
-            dari={dari}
-            sampai={sampai}
-            onDari={setDari}
-            onSampai={setSampai}
-          />
-          <KelurahanSelect
-            value={kel}
-            onChange={setKel}
-            className="max-w-48 max-md:col-span-2 max-md:max-w-none"
-          />
-          {activeTab === 'kunjungan' ? (
-            <Input
-              value={cari}
-              onChange={(e) => setCari(e.target.value)}
-              placeholder="Cari nama atau NIK..."
-              aria-label="Cari nama atau NIK"
-              className="max-w-60 max-md:col-span-2 max-md:max-w-none"
+        <>
+          <div
+            className="no-print mt-4 flex flex-wrap items-center gap-2.5 max-md:grid max-md:grid-cols-2"
+            data-tour="laporan-filter"
+          >
+            <DateRange
+              dari={dari}
+              sampai={sampai}
+              onDari={(v) => ubahRentang({ dari: v })}
+              onSampai={(v) => ubahRentang({ sampai: v })}
             />
-          ) : (
-            <>
-              <Select
-                value={gJenis}
-                onChange={(e) => setGJenis(e.target.value)}
-                aria-label="Filter jenis kegiatan"
-                className="max-w-44 max-md:max-w-none"
-              >
-                <option value="all">Semua jenis</option>
-                {JENIS_KEGIATAN.map((j) => (
-                  <option key={j}>{j}</option>
-                ))}
-              </Select>
-              <Select
-                value={gPosy}
-                onChange={(e) => setGPosy(e.target.value)}
-                aria-label="Filter posyandu"
-                className="max-w-44 max-md:max-w-none"
-              >
-                <option value="all">Semua posyandu</option>
-                {opsiPosyandu.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </Select>
+            <KelurahanSelect
+              value={kel}
+              onChange={ubahKel}
+              opsiTambahan={opsiKelTambahan}
+              className="max-w-48 max-md:col-span-2 max-md:max-w-none"
+            />
+            {activeTab === 'kunjungan' ? (
               <Input
-                value={gCari}
-                onChange={(e) => setGCari(e.target.value)}
-                placeholder="Cari kegiatan atau lokasi..."
-                aria-label="Cari kegiatan"
-                className="max-w-56 max-md:col-span-2 max-md:max-w-none"
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                placeholder="Cari nama atau NIK..."
+                aria-label="Cari nama atau NIK"
+                className="max-w-60 max-md:col-span-2 max-md:max-w-none"
               />
-            </>
-          )}
-        </div>
+            ) : (
+              <>
+                <Select
+                  value={gJenis}
+                  onChange={(e) => setGJenis(e.target.value)}
+                  aria-label="Filter jenis kegiatan"
+                  className="max-w-44 max-md:max-w-none"
+                >
+                  <option value="all">Semua jenis</option>
+                  {JENIS_KEGIATAN.map((j) => (
+                    <option key={j}>{j}</option>
+                  ))}
+                </Select>
+                <Select
+                  value={gPosy}
+                  onChange={(e) => setGPosy(e.target.value)}
+                  aria-label="Filter posyandu"
+                  className="max-w-44 max-md:max-w-none"
+                >
+                  <option value="all">Semua posyandu</option>
+                  {opsiPosyandu.map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </Select>
+                <Input
+                  value={gCari}
+                  onChange={(e) => setGCari(e.target.value)}
+                  placeholder="Cari kegiatan atau lokasi..."
+                  aria-label="Cari kegiatan"
+                  className="max-w-56 max-md:col-span-2 max-md:max-w-none"
+                />
+              </>
+            )}
+          </div>
+          {rentangTerbalik ? (
+            <p
+              role="alert"
+              className="no-print mt-3 rounded-lg border border-warn-border bg-warn-soft px-3.5 py-2 text-xs font-medium text-warn"
+            >
+              Tanggal awal lebih besar dari tanggal akhir. Sesuaikan rentang
+              tanggal untuk melihat data.
+            </p>
+          ) : null}
+        </>
       ) : null}
 
       {activeTab === 'kunjungan' ? (
         <>
-          <div className="no-print mt-5 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0">
-            <StatCard
-              flush
-              caption="Total kunjungan"
-              value={filtered.length}
-              className="max-md:border-b max-md:border-r max-md:border-line"
+          {kel !== 'all' ? (
+            <PrioritasSection
+              data={prioritasKelurahan}
+              kel={kel}
+              cari={cari}
+              memuat={sedangMemuat}
+              onKembali={() => ubahKel('all')}
             />
-            <StatCard
-              flush
-              caption="Warga terdata"
-              value={wargaTerdata}
-              className="max-md:border-b max-md:border-line"
-            />
-            <StatCard
-              flush
-              caption="Kelurahan tercakup"
-              value={kelStats.filter((s) => s.n > 0).length}
-              className="max-md:col-span-2"
-            />
-          </div>
+          ) : (
+            <>
+              <div
+                aria-busy={sedangMemuat}
+                className={cn(
+                  'no-print mt-5 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0',
+                  sedangMemuat && 'opacity-60 transition-opacity',
+                )}
+              >
+                <StatCard
+                  flush
+                  caption="Total kunjungan"
+                  value={filtered.length}
+                  className="max-md:border-b max-md:border-r max-md:border-line"
+                />
+                <StatCard
+                  flush
+                  caption="Warga sasaran"
+                  value={totalWargaSasaran}
+                  className="max-md:border-b max-md:border-line"
+                />
+                <StatCard
+                  flush
+                  caption="Kelurahan tercakup"
+                  value={totalKelurahanTercakup}
+                  className="max-md:col-span-2"
+                />
+              </div>
 
-          <div className="no-print">
-            <KelStatsGrid stats={kelStats} unit="kunjungan" />
-          </div>
+              <div
+                aria-busy={sedangMemuat}
+                className={cn(
+                  'no-print',
+                  sedangMemuat && 'opacity-60 transition-opacity',
+                )}
+              >
+                <KelurahanSection items={cakupanItems} onSelect={ubahKel} />
+              </div>
 
-          <SectionCard
-            className="no-print"
-            title="Daftar Kunjungan"
-            actions={
-              <span className="num text-sm font-medium text-muted">
-                {formatAngka(filtered.length)} catatan
-              </span>
-            }
-          >
-            {filtered.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted">
-                Belum ada kunjungan pada periode ini.
-              </p>
-            ) : (
-              <DataTable
-                flat
-                columns={[
-                  { key: 'no', label: 'No', align: 'right' },
-                  { key: 'tgl', label: 'Tanggal' },
-                  { key: 'nama', label: 'Warga' },
-                  { key: 'wilayah', label: 'Kelurahan' },
-                  { key: 'petugas', label: 'Petugas' },
-                  { key: 'status', label: 'Status' },
-                ]}
-                rows={pageRows}
-                renderRow={(r, i) => {
-                  const bisaBuka =
-                    r.formKode === KODE_FORM_BAWAAN.kunjunganRumah
-                  const buka = bukaId === r.id
-                  return (
-                    <Fragment key={r.id}>
-                      <Tr
-                        hover={bisaBuka}
-                        className={cn(bisaBuka && 'cursor-pointer')}
-                        onClick={bisaBuka ? () => bukaAnggota(r.id) : undefined}
-                        onKeyDown={
-                          bisaBuka
-                            ? (e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault()
-                                  bukaAnggota(r.id)
-                                }
-                              }
-                            : undefined
-                        }
-                        tabIndex={bisaBuka ? 0 : undefined}
-                        aria-expanded={bisaBuka ? buka : undefined}
-                      >
-                        <Td className="num text-right">
-                          <span className="inline-flex items-center justify-end gap-1.5">
-                            {bisaBuka ? (
-                              buka ? (
-                                <ChevronDown size={15} aria-hidden="true" />
-                              ) : (
-                                <ChevronRight size={15} aria-hidden="true" />
-                              )
-                            ) : null}
-                            {(pageClamped - 1) * PAGE_SIZE + i + 1}
-                          </span>
-                        </Td>
-                        <Td className="num whitespace-nowrap">
-                          {fmtDate(r.tanggal)}
-                        </Td>
-                        <Td>
-                          <div className="font-medium text-ink-strong">
-                            {r.nama || 'Tanpa warga'}
-                          </div>
-                          {(r.nikKk ?? r.nik) ? (
-                            <div className="num mt-0.5 text-xs text-muted">
-                              NIK {r.nikKk ?? r.nik}
-                            </div>
-                          ) : null}
-                        </Td>
-                        <Td className="whitespace-nowrap">
-                          Kel. {formatNamaWilayah(r.kelurahan)}
-                        </Td>
-                        <Td className="text-muted">{r.petugas}</Td>
-                        <Td>
-                          <StatusBadge value="Selesai" />
-                        </Td>
-                      </Tr>
-                      {buka ? (
-                        <Tr hover={false} className="bg-surface-warm">
-                          <Td colSpan={6} className="px-4 py-3.5">
-                            <AnggotaSubmitDetail
-                              anggota={anggotaCache[r.id]}
-                              memuat={memuatId === r.id}
-                              galat={galatId === r.id}
-                              onCoba={() => void muatAnggota(r.id)}
-                            />
-                          </Td>
-                        </Tr>
-                      ) : null}
-                    </Fragment>
-                  )
-                }}
-                renderMobileRow={(r) => {
-                  const bisaBuka =
-                    r.formKode === KODE_FORM_BAWAAN.kunjunganRumah
-                  const buka = bukaId === r.id
-                  return (
-                    <MobileRow
-                      key={r.id}
-                      className={cn(bisaBuka && 'cursor-pointer')}
-                      onClick={bisaBuka ? () => bukaAnggota(r.id) : undefined}
-                      onKeyDown={
-                        bisaBuka
-                          ? (e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault()
-                                bukaAnggota(r.id)
-                              }
-                            }
-                          : undefined
-                      }
-                      tabIndex={bisaBuka ? 0 : undefined}
-                      aria-expanded={bisaBuka ? buka : undefined}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-sm font-semibold text-ink-strong">
-                            {r.nama || r.formNama}
-                          </div>
-                          <div className="num mt-0.5 text-xs text-muted">
-                            {fmtDate(r.tanggal)} · {r.petugas}
-                            {r.kelurahan !== '—'
-                              ? ` · Kel. ${formatNamaWilayah(r.kelurahan)}`
-                              : ''}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <StatusBadge value="Selesai" />
-                          {bisaBuka ? (
-                            buka ? (
-                              <ChevronDown size={16} aria-hidden="true" />
-                            ) : (
-                              <ChevronRight size={16} aria-hidden="true" />
-                            )
-                          ) : null}
-                        </div>
-                      </div>
-                      {buka ? (
-                        <div
-                          className="mt-3 border-t border-line-2 pt-3"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <AnggotaSubmitDetail
-                            anggota={anggotaCache[r.id]}
-                            memuat={memuatId === r.id}
-                            galat={galatId === r.id}
-                            onCoba={() => void muatAnggota(r.id)}
-                          />
-                        </div>
-                      ) : null}
-                    </MobileRow>
-                  )
-                }}
-                info={info}
-                page={pageClamped}
-                canPrev={pageClamped > 1}
-                canNext={pageClamped < maxPage}
-                onPrev={() => setPage((p) => Math.max(1, p - 1))}
-                onNext={() => setPage((p) => Math.min(maxPage, p + 1))}
+              <DaftarKunjunganSection
+                rows={filtered}
+                filterKey={`${dari}|${sampai}|${kel}|${cari}`}
+                memuat={sedangMemuat}
               />
-            )}
-          </SectionCard>
+            </>
+          )}
 
           <KopSection
-            title="Cetak & Unduh Laporan"
+            title={
+              labelKelAktif
+                ? `Cetak & Unduh Laporan · ${labelKelAktif}`
+                : 'Cetak & Unduh Laporan'
+            }
+            sub={
+              labelKelAktif
+                ? `Mencetak & mengunduh daftar kunjungan rumah ${labelKelAktif} pada periode terpilih`
+                : undefined
+            }
             judul={judul}
             setJudul={setJudul}
             judulLabel="Judul laporan"
@@ -775,14 +654,14 @@ function Laporan() {
             setTtdNama={setTtdNama}
             ttdJabatan={ttdJabatan}
             setTtdJabatan={setTtdJabatan}
-            countText={`${formatAngka(filtered.length)} baris (maks. 60 ditampilkan pada kop cetak)`}
+            countText={`${formatAngka(filtered.length)} catatan kunjungan rumah (maks. 60 ditampilkan pada kop cetak)`}
             onDownloadCsv={downloadCsvKunjunganRumah}
             onCopySummary={copySummary}
           />
 
           <KopSurat
             judul={judul}
-            subtitle={`Periode ${fmtDate(dari)} s.d. ${fmtDate(sampai)} · ${namaFormFilter} · ${formatAngka(filtered.length)} kunjungan`}
+            subtitle={`${labelKelAktif ? `${labelKelAktif} · ` : ''}Periode ${fmtDate(dari)} s.d. ${fmtDate(sampai)} · Form Kunjungan Rumah · ${formatAngka(filtered.length)} kunjungan`}
             ttdNama={ttdNama}
             ttdJabatan={ttdJabatan}
           >
@@ -818,7 +697,9 @@ function Laporan() {
                     ) : null}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">
-                    Kel. {formatNamaWilayah(r.kelurahan)}
+                    {r.kelurahan && r.kelurahan !== '—'
+                      ? `Kel. ${formatNamaWilayah(r.kelurahan)}`
+                      : '—'}
                   </td>
                   <td className="px-3 py-2 text-muted">{r.petugas}</td>
                   <td className="px-3 py-2">
@@ -832,173 +713,19 @@ function Laporan() {
       ) : null}
 
       {activeTab === 'kegiatan' ? (
-        <>
-          <div className="no-print mt-5 grid grid-cols-4 divide-x divide-line overflow-hidden rounded-[8px] border border-line bg-surface max-md:grid-cols-2 max-md:divide-x-0">
-            <StatCard
-              flush
-              caption="Total kegiatan"
-              value={totalKegiatan}
-              className="max-md:border-b max-md:border-r max-md:border-line"
-            />
-            <StatCard
-              flush
-              caption="Total peserta"
-              value={totalPeserta}
-              className="max-md:border-b max-md:border-line"
-            />
-            <StatCard
-              flush
-              caption="Peserta hadir"
-              value={totalHadir}
-              className="max-md:border-r max-md:border-line"
-            />
-            <StatCard
-              flush
-              caption="Tingkat kehadiran"
-              value={`${pctHadir}%`}
-              progress={pctHadir}
-            />
-          </div>
-
-          <div className="no-print">
-            <KelStatsGrid stats={gKelStats} unit="kegiatan" />
-            {gJenisStats.some((s) => s.n > 0) ? (
-              <p className="num mt-3 text-xs text-muted">
-                {gJenisStats
-                  .filter((s) => s.n > 0)
-                  .map((s) => `${s.jenis}: ${s.n}`)
-                  .join(' · ')}
-              </p>
-            ) : null}
-          </div>
-
-          <SectionCard className="no-print" title="Daftar Kegiatan">
-            <DataTable
-              flat
-              columns={[
-                { key: 'no', label: 'No', align: 'right' },
-                { key: 'tgl', label: 'Tanggal' },
-                { key: 'nama', label: 'Kegiatan' },
-                { key: 'wilayah', label: 'Lokasi' },
-                { key: 'petugas', label: 'Petugas' },
-                { key: 'peserta', label: 'Hadir', align: 'right' },
-              ]}
-              rows={gPageRows}
-              emptyMessage="Belum ada kegiatan pada periode ini."
-              renderRow={(r, i) => (
-                <Tr key={i}>
-                  <Td className="num text-right">
-                    {(gPageClamped - 1) * PAGE_SIZE + i + 1}
-                  </Td>
-                  <Td className="num whitespace-nowrap">
-                    {fmtDate(r.tgl)}{' '}
-                    {r.jam ? <span className="text-muted">{r.jam}</span> : null}
-                  </Td>
-                  <Td>
-                    <div className="font-medium text-ink-strong">{r.nama}</div>
-                    <div className="mt-0.5 text-xs text-muted">{r.jenis}</div>
-                  </Td>
-                  <Td>
-                    <div>
-                      Kel. {formatNamaWilayah(r.kel)}{' '}
-                      {r.posy ? `· ${r.posy}` : ''}
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted">{r.lokasi}</div>
-                  </Td>
-                  <Td className="text-muted">{r.petugas}</Td>
-                  <Td className="num whitespace-nowrap text-right">
-                    <div className="font-medium text-ink-strong">
-                      {r.hadir}/{r.total}
-                    </div>
-                    <div className="text-xs text-muted">{r.foto} foto</div>
-                  </Td>
-                </Tr>
-              )}
-              renderMobileRow={(r, i) => (
-                <MobileRow key={i}>
-                  <div className="text-sm font-semibold text-ink-strong">
-                    {r.nama}
-                  </div>
-                  <div className="num mt-0.5 text-xs text-muted">
-                    {r.jenis} · {fmtDate(r.tgl)} {r.jam}
-                  </div>
-                  <div className="mt-1 text-xs text-muted">
-                    Kel. {formatNamaWilayah(r.kel)}{' '}
-                    {r.posy ? `· ${r.posy}` : ''} · {r.lokasi}
-                  </div>
-                  <div className="num mt-1.5 flex items-center justify-between gap-2 text-xs text-muted">
-                    <span>{r.petugas}</span>
-                    <span>
-                      {r.hadir}/{r.total} hadir · {r.foto} foto
-                    </span>
-                  </div>
-                </MobileRow>
-              )}
-              info={gInfo}
-              page={gPageClamped}
-              canPrev={gPageClamped > 1}
-              canNext={gPageClamped < gMaxPage}
-              onPrev={() => setGPage((p) => Math.max(1, p - 1))}
-              onNext={() => setGPage((p) => Math.min(gMaxPage, p + 1))}
-            />
-          </SectionCard>
-
-          <KopSection
-            title="Cetak & Unduh Laporan Kegiatan"
-            judul={gJudul}
-            setJudul={setGJudul}
-            judulLabel="Judul laporan kegiatan"
-            ttdNama={ttdNama}
-            setTtdNama={setTtdNama}
-            ttdJabatan={ttdJabatan}
-            setTtdJabatan={setTtdJabatan}
-            countText={`${formatAngka(filteredKegiatan.length)} kegiatan`}
-            csvLabel="Unduh CSV"
-            onDownloadCsv={downloadKegiatanCsv}
-            onCopySummary={copyKegiatanSummary}
-          />
-
-          <KopSurat
-            judul={gJudul}
-            subtitle={`Periode ${fmtDate(dari)} s.d. ${fmtDate(sampai)} · ${filteredKegiatan.length} kegiatan · ${totalHadir}/${totalPeserta} hadir (${pctHadir}%)`}
-            ttdNama={ttdNama}
-            ttdJabatan={ttdJabatan}
-          >
-            <KopTable
-              headers={[
-                'No',
-                'Tanggal',
-                'Kegiatan',
-                'Lokasi',
-                'Petugas',
-                'Hadir',
-              ]}
-              colSpan={6}
-              emptyMessage="Belum ada kegiatan pada periode ini."
-              rows={gKopRows}
-              renderRow={(r, i) => (
-                <tr key={i} className="border-b border-line-2 last:border-none">
-                  <td className="num px-3 py-2 text-right">{i + 1}</td>
-                  <td className="num whitespace-nowrap px-3 py-2">
-                    {fmtDate(r.tgl)} {r.jam ? `· ${r.jam}` : ''}
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="font-medium text-ink-strong">{r.nama}</div>
-                    <div className="text-xs text-muted">{r.jenis}</div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2">
-                    Kel. {formatNamaWilayah(r.kel)}{' '}
-                    {r.posy ? `· ${r.posy}` : ''} · {r.lokasi}
-                  </td>
-                  <td className="px-3 py-2 text-muted">{r.petugas}</td>
-                  <td className="num whitespace-nowrap px-3 py-2 text-right">
-                    {r.hadir}/{r.total}
-                  </td>
-                </tr>
-              )}
-            />
-          </KopSurat>
-        </>
+        <KegiatanLaporanSection
+          rows={kegiatanRows}
+          dari={dari}
+          sampai={sampai}
+          kel={kel}
+          jenis={gJenis}
+          posy={gPosy}
+          cari={gCari}
+          ttdNama={ttdNama}
+          setTtdNama={setTtdNama}
+          ttdJabatan={ttdJabatan}
+          setTtdJabatan={setTtdJabatan}
+        />
       ) : null}
 
       {activeTab === 'riwayat' ? (
@@ -1020,14 +747,6 @@ function Laporan() {
           kel={sasaranKel}
           page={sasaranPage}
           onFilterChange={ubahFilterSasaran}
-        />
-      ) : null}
-
-      {activeTab === 'prioritas' ? (
-        <PrioritasSection
-          data={prioritasKelurahan}
-          kel={kel}
-          onKelChange={setKel}
         />
       ) : null}
     </AppShell>

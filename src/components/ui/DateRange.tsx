@@ -22,6 +22,7 @@ export function DateRange({
       <Input
         type="date"
         value={dari}
+        max={sampai || undefined}
         onChange={(e) => onDari(e.target.value)}
         aria-label="Tanggal awal"
         className={className ?? KELAS}
@@ -29,6 +30,7 @@ export function DateRange({
       <Input
         type="date"
         value={sampai}
+        min={dari || undefined}
         onChange={(e) => onSampai(e.target.value)}
         aria-label="Tanggal akhir"
         className={className ?? KELAS}

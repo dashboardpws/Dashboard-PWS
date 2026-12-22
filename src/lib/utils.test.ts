@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { escapeCsvCell, formatNamaSection, pesanError } from '@/lib/utils'
+import {
+  escapeCsvCell,
+  formatNamaSection,
+  formatPersenRingkas,
+  normalisasiWilayah,
+  pesanError,
+  tanggalIsoValid,
+} from '@/lib/utils'
 
 describe('pesanError', () => {
   it('memprioritaskan properti pesan di atas Error.message', () => {
@@ -57,5 +64,32 @@ describe('formatNamaSection', () => {
       'Pemeriksaan Lanjutan',
     )
     expect(formatNamaSection('Data Tambahan')).toBe('Data Tambahan')
+  })
+})
+
+describe('normalisasiWilayah', () => {
+  it('menyamakan huruf besar/kecil, spasi, dan apostrof', () => {
+    expect(normalisasiWilayah("  Tamba'an ")).toBe('tambaan')
+    expect(normalisasiWilayah('TAMBA’AN')).toBe('tambaan')
+    expect(normalisasiWilayah('Tambaan')).toBe('tambaan')
+  })
+})
+
+describe('tanggalIsoValid', () => {
+  it('menerima tanggal kalender valid dan menolak tanggal mustahil', () => {
+    expect(tanggalIsoValid('2026-02-28')).toBe('2026-02-28')
+    expect(tanggalIsoValid('2024-02-29')).toBe('2024-02-29')
+    expect(tanggalIsoValid('2026-02-29')).toBeUndefined()
+    expect(tanggalIsoValid('2026-02-31')).toBeUndefined()
+    expect(tanggalIsoValid('2026-13-01')).toBeUndefined()
+    expect(tanggalIsoValid('')).toBeUndefined()
+  })
+})
+
+describe('formatPersenRingkas', () => {
+  it('menampilkan 0,1% untuk nilai non-nol yang membulat ke 0%', () => {
+    expect(formatPersenRingkas(1, 5000)).toBe('0,1%')
+    expect(formatPersenRingkas(0, 5000)).toBe('0%')
+    expect(formatPersenRingkas(1, 4)).toBe('25%')
   })
 })
