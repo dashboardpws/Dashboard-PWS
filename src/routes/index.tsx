@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { Skeleton } from '@mantine/core'
 import { Plus } from 'lucide-react'
 import { getDashboardData } from '@/lib/api/server-fns'
@@ -25,7 +25,6 @@ import {
 import { paginate } from '@/lib/laporan/report-shared'
 import { useKunjunganRumahTrend } from '@/hooks/dashboard/use-kunjungan-rumah-trend'
 import { KunjunganRumahTrendChart } from '@/components/dashboard/KunjunganRumahTrendChart'
-import { PrioritasKelurahanDrawer } from '@/components/dashboard/PrioritasKelurahanDrawer'
 import { buildWarnings, computePeriod } from '@/lib/dashboard/warning'
 
 export const Route = createFileRoute('/')({
@@ -54,6 +53,7 @@ function DashboardPending() {
 
 function Dashboard() {
   const data = Route.useLoaderData()
+  const navigate = useNavigate()
   const { data: trendData, loading: trendLoading } = useKunjunganRumahTrend()
 
   const [statusF, setStatusF] = useState('all')
@@ -61,17 +61,6 @@ function Dashboard() {
   const [sortKey, setSortKey] = useState<string | null>('tgl')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(1)
-  const [kelurahanDipilih, setKelurahanDipilih] = useState<string | null>(null)
-
-  const prioritasTerpilih = useMemo(
-    () =>
-      kelurahanDipilih
-        ? (data.prioritasKelurahan.find(
-            (item) => item.kelurahan === kelurahanDipilih,
-          ) ?? null)
-        : null,
-    [data.prioritasKelurahan, kelurahanDipilih],
-  )
 
   const items: SummaryCardData[] = useMemo(
     () =>
@@ -165,16 +154,13 @@ function Dashboard() {
 
       <KelurahanSection
         items={items}
-        onSelect={(name) => setKelurahanDipilih(name)}
+        onSelect={(name) =>
+          void navigate({
+            to: '/laporan',
+            search: { kel: name },
+          })
+        }
       />
-
-      {kelurahanDipilih ? (
-        <PrioritasKelurahanDrawer
-          kelurahan={kelurahanDipilih}
-          data={prioritasTerpilih}
-          onClose={() => setKelurahanDipilih(null)}
-        />
-      ) : null}
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
         <PerluPerhatian

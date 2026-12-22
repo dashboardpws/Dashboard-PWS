@@ -50,8 +50,9 @@ export interface BarisIsianForm {
 
 // Format tanggal lewat to_char karena driver postgres mengembalikan Date, sedangkan UI memakai string YYYY-MM-DD.
 export async function querySurveysWithWarga(
-  limit = 500,
+  limit: number | null = 500,
   nik?: string,
+  opsi?: { dari?: string; sampai?: string; formKode?: string },
 ): Promise<BarisIsianForm[]> {
   const filterNik = nik
     ? sql`AND (
@@ -73,6 +74,16 @@ export async function querySurveysWithWarga(
         )
       )`
     : sql``
+  const filterDari = opsi?.dari
+    ? sql`AND s."tanggal" >= ${opsi.dari}::date`
+    : sql``
+  const filterSampai = opsi?.sampai
+    ? sql`AND s."tanggal" <= ${opsi.sampai}::date`
+    : sql``
+  const filterFormKode = opsi?.formKode
+    ? sql`AND f.kode = ${opsi.formKode}`
+    : sql``
+  const klausaLimit = limit && limit > 0 ? sql`LIMIT ${limit}` : sql``
   const rows = await db.execute(sql`
         SELECT
             s.id                                   AS "id",
@@ -92,9 +103,9 @@ export async function querySurveysWithWarga(
         LEFT JOIN warga_sudah_diperiksa w ON w.nik = s."wargaNik"
         ${joinNikKk}
         LEFT JOIN users u ON u.id = s."petugasId"
-        WHERE TRUE ${filterNik}
+        WHERE TRUE ${filterNik} ${filterFormKode} ${filterDari} ${filterSampai}
         ORDER BY s."tanggal" DESC
-        LIMIT ${limit}
+        ${klausaLimit}
     `)
   return rows as unknown as BarisIsianForm[]
 }

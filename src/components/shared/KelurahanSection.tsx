@@ -2,7 +2,12 @@ import type { ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ProgressBar } from '@/components/ui/ProgressBar'
-import { cn, formatAngka, formatNamaWilayah } from '@/lib/utils'
+import {
+  cn,
+  formatAngka,
+  formatNamaWilayah,
+  formatPersenRingkas,
+} from '@/lib/utils'
 
 export interface SummaryCardData {
   name: string
@@ -65,11 +70,7 @@ export function KelurahanSection({
                     Kel. {namaRapi}
                   </span>
                   <span className="num text-2xl font-semibold leading-none tracking-[-0.02em] text-ink-strong">
-                    {d.pct === 0 && d.terlayani > 0 && d.jiwa > 0
-                      ? `${Math.max(0.1, (d.terlayani / d.jiwa) * 100)
-                          .toFixed(1)
-                          .replace('.', ',')}%`
-                      : `${d.pct}%`}
+                    {formatPersenRingkas(d.terlayani, d.jiwa, d.pct)}
                   </span>
                 </div>
                 <ProgressBar

@@ -1,37 +1,39 @@
 import { useCallback, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useRouter } from '@tanstack/react-router'
-import { usePrioritas } from '@/hooks/prioritas/use-prioritas'
+import { setPrioritasProgramAktif } from '@/lib/api/server-fns'
 import { prioritasSistem } from '@/lib/prioritas/prioritas'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/providers/auth'
 import { useToast } from '@/providers/toast'
 
 export function useTogglePrioritasAktif() {
   const router = useRouter()
   const toast = useToast()
-  const { setAktif } = usePrioritas()
   const [pendingKode, setPendingKode] = useState<string | null>(null)
 
   const toggle = useCallback(
-    async (kode: string, nama: string, aktif: boolean) => {
+    async (kode: string, nama: string, aktif: boolean): Promise<boolean> => {
       setPendingKode(kode)
       try {
-        await setAktif(kode, aktif)
+        await setPrioritasProgramAktif({ data: { kode, aktif } })
         await router.invalidate()
         toast(
           aktif
-            ? `Prioritas "${nama}" diaktifkan.`
-            : `Prioritas "${nama}" dinonaktifkan.`,
+            ? `Prioritas "${nama}" diaktifkan untuk semua pengguna.`
+            : `Prioritas "${nama}" dinonaktifkan untuk semua pengguna.`,
         )
+        return true
       } catch (e: unknown) {
         toast(
           e instanceof Error ? e.message : 'Gagal mengubah status prioritas.',
         )
+        return false
       } finally {
         setPendingKode(null)
       }
     },
-    [router, setAktif, toast],
+    [router, toast],
   )
 
   return { pendingKode, toggle }
@@ -57,22 +59,24 @@ export function PrioritasAktifToggle({
   onToggle,
   className,
 }: PrioritasAktifToggleProps) {
-  if (!terdaftar || prioritasSistem(kode)) return null
+  const { user } = useAuth()
+  // Endpoint `setPrioritasProgramAktif` khusus admin; sembunyikan tombol dari kader agar tidak memicu galat 403.
+  if (!user?.isAdmin || !terdaftar || prioritasSistem(kode)) return null
 
-  const label = aktif
-    ? `Nonaktifkan prioritas ${nama}`
-    : `Aktifkan prioritas ${nama}`
+  const judulTooltip = aktif
+    ? `Nonaktifkan prioritas ${nama} untuk semua pengguna`
+    : `Aktifkan prioritas ${nama} untuk semua pengguna`
 
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={() => onToggle(!aktif)}
-      aria-label={label}
-      aria-pressed={!aktif}
-      title={label}
+      aria-label={`Status global prioritas ${nama}`}
+      aria-pressed={aktif}
+      title={judulTooltip}
       className={cn(
-        'inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-50',
         aktif
           ? 'border-control text-ink hover:bg-surface-2'
           : 'border-line bg-surface text-muted hover:border-control hover:text-ink',

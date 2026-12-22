@@ -131,6 +131,20 @@ export function pctOf(bagian: number, total: number): number {
   return total > 0 ? Math.round((bagian / total) * 100) : 0
 }
 
+// Tampilkan 0,1% (bukan 0%) untuk proporsi non-nol yang sangat kecil agar cakupan awal tetap terbaca.
+export function formatPersenRingkas(
+  bagian: number,
+  total: number,
+  pct = pctOf(bagian, total),
+): string {
+  if (pct === 0 && bagian > 0 && total > 0) {
+    return `${Math.max(0.1, (bagian / total) * 100)
+      .toFixed(1)
+      .replace('.', ',')}%`
+  }
+  return `${pct}%`
+}
+
 export const CARD_SHELL = 'rounded-[8px] border border-line bg-surface'
 
 export function formatNamaWilayah(nama: string): string {
@@ -143,6 +157,32 @@ export function formatNamaWilayah(nama: string): string {
       /(^|[\s-])(\p{L})/gu,
       (_, sep: string, ch: string) => sep + ch.toUpperCase(),
     )
+}
+
+// Abaikan apostrof agar "Tambaan" di dropdown cocok dengan "Tamba'an" dari basis data.
+export function normalisasiWilayah(nilai: string): string {
+  return nilai.trim().toLocaleLowerCase('id-ID').replace(/['’`]/g, '')
+}
+
+const POLA_TANGGAL_ISO = /^(\d{4})-(\d{2})-(\d{2})$/
+
+// Validasi kalender penuh (bukan sekadar regex) agar tanggal mustahil seperti 2026-02-31 tidak melempar galat cast ::date di PostgreSQL.
+export function tanggalIsoValid(nilai?: string): string | undefined {
+  if (!nilai) return undefined
+  const cocok = POLA_TANGGAL_ISO.exec(nilai.trim())
+  if (!cocok) return undefined
+  const tahun = Number(cocok[1])
+  const bulan = Number(cocok[2])
+  const hari = Number(cocok[3])
+  const dt = new Date(Date.UTC(tahun, bulan - 1, hari))
+  if (
+    dt.getUTCFullYear() !== tahun ||
+    dt.getUTCMonth() + 1 !== bulan ||
+    dt.getUTCDate() !== hari
+  ) {
+    return undefined
+  }
+  return `${cocok[1]}-${cocok[2]}-${cocok[3]}`
 }
 
 const LABEL_SECTION_BAWAAN: Record<string, string> = {
