@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { db } from '../src/lib/server/db.server'
 import { pastikanDatabaseUji } from '../src/lib/uji/validasi-database-uji'
-import { dataWargaTable, surveys } from '../src/lib/schema/schema'
+import { wargaSudahDiperiksaTable, surveys } from '../src/lib/schema/schema'
 import { HASIL_KUNJUNGAN_RUMAH, KODE_FORM_BAWAAN } from '../src/lib/constants'
 import { ambilDefinisiVersi } from '../src/lib/server/form-builder/definisi-versi.server.ts'
 import { buildFormVersion } from '../src/lib/server/form-builder/build.server.ts'
@@ -20,7 +20,7 @@ import {
 import { querySurveysWithWarga } from '../src/lib/server/submit.server'
 import {
   querySurveyStatsByNik,
-  queryWargaList,
+  queryWargaSudahDiperiksa,
 } from '../src/lib/server/sasaran.server'
 
 const NIK_DUMMY = '9000000000000901'
@@ -63,7 +63,9 @@ async function pulihkanVersiKunjunganRumah(
 
 async function bersihkanSisaDummy(): Promise<void> {
   await db.delete(surveys).where(eq(surveys.wargaNik, NIK_DUMMY))
-  await db.delete(dataWargaTable).where(eq(dataWargaTable.nik, NIK_DUMMY))
+  await db
+    .delete(wargaSudahDiperiksaTable)
+    .where(eq(wargaSudahDiperiksaTable.nik, NIK_DUMMY))
 }
 
 async function main(): Promise<void> {
@@ -73,7 +75,7 @@ async function main(): Promise<void> {
   const [petugas] = await listPetugasOpsi(null)
   if (!petugas) throw new Error('Tidak ada petugas aktif di database uji.')
 
-  await db.insert(dataWargaTable).values({
+  await db.insert(wargaSudahDiperiksaTable).values({
     nik: NIK_DUMMY,
     nama_art: 'UJI COBA DUMMY',
     nama_kk: 'UJI COBA DUMMY',
@@ -189,7 +191,7 @@ async function main(): Promise<void> {
     }
     console.log('OK dibaca balik: NIK dan petugas utuh.')
 
-    const warga = await queryWargaList()
+    const warga = await queryWargaSudahDiperiksa()
     if (!warga.some((w) => w.nik === NIK_DUMMY)) {
       throw new Error('Warga dummy tidak muncul di Data Sasaran.')
     }

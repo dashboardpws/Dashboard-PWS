@@ -20,8 +20,10 @@ import {
   pendidikanEnum,
 } from './type-enum'
 
-export const dataWargaImport = pgTable.withRLS(
-  'data_warga_import',
+// Daftar sasaran impor (termasuk warga yang belum diperiksa).
+// Warga yang sudah diperiksa masuk ke `wargaSudahDiperiksaTable`.
+export const wargaSasaranImportTable = pgTable.withRLS(
+  'warga_sasaran_import',
   {
     rawId: varchar('raw_id').primaryKey(),
     publicId: uuid('public_id').notNull().defaultRandom(),
@@ -64,7 +66,7 @@ export const riwayatKsImport = pgTable.withRLS(
   {
     rawId: varchar('raw_id')
       .primaryKey()
-      .references(() => dataWargaImport.rawId, {
+      .references(() => wargaSasaranImportTable.rawId, {
         onUpdate: 'cascade',
         onDelete: 'cascade',
       }),

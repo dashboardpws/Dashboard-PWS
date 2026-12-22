@@ -35,7 +35,7 @@ import {
   querySasaranWarga,
   querySurveyStatsByNik,
   queryRiwayatKRTerbaru,
-  queryWargaList,
+  queryWargaSudahDiperiksa,
   queryWargaImportUntukCakupan,
   queryJumlahWargaTerdata,
   queryRiwayatKsUntukNik,
@@ -325,7 +325,7 @@ export const getDashboardData = createServerFn({ method: 'GET' })
       prioritasKunjungan,
       daftarPrioritas,
     ] = await Promise.all([
-      queryWargaList(),
+      queryWargaSudahDiperiksa(),
       queryWargaImportUntukCakupan(),
       querySurveyStatsByNik(),
       querySurveysWithWarga(50),
@@ -375,7 +375,7 @@ export const getLaporanPrioritas = createServerFn({ method: 'GET' })
   .handler(async (): Promise<PrioritasKelurahan[]> => {
     const [warga, stats, prioritasKunjungan, daftarPrioritas] =
       await Promise.all([
-        queryWargaList(),
+        queryWargaSudahDiperiksa(),
         querySurveyStatsByNik(),
         queryKunjunganPrioritas().catch(() => []),
         queryPrioritas().catch(() => []),

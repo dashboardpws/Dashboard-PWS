@@ -89,7 +89,7 @@ export async function querySurveysWithWarga(
         FROM surveys s
         INNER JOIN form_versions fv ON fv.id = s."formVersionId"
         INNER JOIN forms f ON f.id = fv."formId"
-        LEFT JOIN data_warga w ON w.nik = s."wargaNik"
+        LEFT JOIN warga_sudah_diperiksa w ON w.nik = s."wargaNik"
         ${joinNikKk}
         LEFT JOIN users u ON u.id = s."petugasId"
         WHERE TRUE ${filterNik}
@@ -153,7 +153,7 @@ export async function queryRiwayatSubmit(params: {
         FROM surveys s
         INNER JOIN form_versions fv ON fv.id = s."formVersionId"
         INNER JOIN forms f ON f.id = fv."formId"
-        LEFT JOIN data_warga w ON w.nik = s."wargaNik"
+        LEFT JOIN warga_sudah_diperiksa w ON w.nik = s."wargaNik"
         ${joinNikKk}
         LEFT JOIN users u ON u.id = s."petugasId"
         WHERE TRUE
@@ -263,7 +263,7 @@ export async function queryRingkasanSubmit(
         FROM surveys s
         INNER JOIN form_versions fv ON fv.id = s."formVersionId"
         INNER JOIN forms f ON f.id = fv."formId"
-        LEFT JOIN data_warga w ON w.nik = s."wargaNik"
+        LEFT JOIN warga_sudah_diperiksa w ON w.nik = s."wargaNik"
         ${joinNikKk}
         LEFT JOIN users u ON u.id = s."petugasId"
         WHERE s.id = ${surveyId}

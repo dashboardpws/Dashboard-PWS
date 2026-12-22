@@ -1,7 +1,7 @@
 import { eq, inArray, sql } from 'drizzle-orm'
 import { db } from '../src/lib/server/db.server'
 import {
-  dataWargaTable,
+  wargaSudahDiperiksaTable,
   fasilitasKesehatan,
   surveys,
   users,
@@ -51,8 +51,8 @@ async function utama(): Promise<void> {
   }
 
   await db
-    .delete(dataWargaTable)
-    .where(inArray(dataWargaTable.nik, [...NIK_DUMMY]))
+    .delete(wargaSudahDiperiksaTable)
+    .where(inArray(wargaSudahDiperiksaTable.nik, [...NIK_DUMMY]))
   await db.delete(users)
 
   const penggunaBaru = await db
@@ -71,7 +71,7 @@ async function utama(): Promise<void> {
   const idKader = idPengguna.get('Kader Uji Melati')
   if (!idPetugas || !idKader) throw new Error('Akun uji gagal dibuat.')
 
-  await db.insert(dataWargaTable).values([
+  await db.insert(wargaSudahDiperiksaTable).values([
     {
       nik: NIK_DUMMY[0],
       nama_art: 'WARGA UJI SATU',
@@ -116,8 +116,8 @@ async function utama(): Promise<void> {
 
   const [cekWarga] = await db
     .select({ n: sql<number>`count(*)::int` })
-    .from(dataWargaTable)
-    .where(inArray(dataWargaTable.nik, [...NIK_DUMMY]))
+    .from(wargaSudahDiperiksaTable)
+    .where(inArray(wargaSudahDiperiksaTable.nik, [...NIK_DUMMY]))
   console.log(`OK akun uji: ${penggunaBaru.length} akun.`)
   console.log(
     `OK warga dummy: ${cekWarga?.n ?? 0} baris (${NIK_DUMMY.join(', ')}).`,

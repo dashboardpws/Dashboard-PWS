@@ -33,8 +33,10 @@ import type { FormDefinition } from '@/lib/form-builder/form-schema'
 // Semua tabel memakai pgTable.withRLS tanpa policy permissive agar jalur PostgREST
 // anon/authenticated ditolak, sementara server terkoneksi sebagai table owner (melewati RLS).
 
-export const dataWargaTable = pgTable.withRLS(
-  'data_warga',
+// HANYA memuat warga yang sudah pernah diperiksa/dikunjungi.
+// Untuk populasi sasaran penuh termasuk yang belum diperiksa, lihat `wargaSasaranImportTable`.
+export const wargaSudahDiperiksaTable = pgTable.withRLS(
+  'warga_sudah_diperiksa',
   {
     nik: varchar({ length: 16 }).notNull().primaryKey(),
     publicId: uuid('public_id').notNull().defaultRandom(),
@@ -197,7 +199,9 @@ export const surveys = pgTable.withRLS(
       .notNull()
       .references(() => formVersions.id),
     // Nullable untuk form non-warga; wajib/tidaknya dijaga backend lewat forms.subjekWargaWajib.
-    wargaNik: varchar({ length: 16 }).references(() => dataWargaTable.nik),
+    wargaNik: varchar({ length: 16 }).references(
+      () => wargaSudahDiperiksaTable.nik,
+    ),
     petugasId: uuid()
       .notNull()
       .references(() => users.id),

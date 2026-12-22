@@ -1,7 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm'
 import { db } from '@/lib/server/db.server'
 import {
-  dataWargaTable,
+  wargaSudahDiperiksaTable,
   formVersions,
   forms,
   surveys,
@@ -541,9 +541,9 @@ export async function simpanFormulir(
     }
     pastikan(validasiNik(nikDiminta))
     const [warga] = await db
-      .select({ nik: dataWargaTable.nik })
-      .from(dataWargaTable)
-      .where(eq(dataWargaTable.nik, nikDiminta))
+      .select({ nik: wargaSudahDiperiksaTable.nik })
+      .from(wargaSudahDiperiksaTable)
+      .where(eq(wargaSudahDiperiksaTable.nik, nikDiminta))
       .limit(1)
     if (!warga) {
       tolak(

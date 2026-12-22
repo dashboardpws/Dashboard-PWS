@@ -3,7 +3,7 @@ import { db } from '@/lib/server/db.server'
 import { listPetugasOpsi } from '@/lib/server/petugas/user-registry.server'
 import {
   fasilitasKesehatan,
-  dataWargaTable,
+  wargaSudahDiperiksaTable,
   wilayahKerja,
 } from '@/lib/schema/schema'
 import { riwayatKsImport } from '@/lib/schema/data-import'
@@ -88,17 +88,17 @@ async function opsiWarga(key: string): Promise<OpsiDinamis[]> {
   }
 
   const kolomWarga = {
-    kelurahan: dataWargaTable.kelurahan,
-    kecamatan: dataWargaTable.kecamatan,
-    nama_art: dataWargaTable.nama_art,
-    alamat: dataWargaTable.alamat,
+    kelurahan: wargaSudahDiperiksaTable.kelurahan,
+    kecamatan: wargaSudahDiperiksaTable.kecamatan,
+    nama_art: wargaSudahDiperiksaTable.nama_art,
+    alamat: wargaSudahDiperiksaTable.alamat,
   }[key]
 
   if (!kolomWarga) return []
 
   const baris = await db
     .selectDistinct({ nilai: kolomWarga })
-    .from(dataWargaTable)
+    .from(wargaSudahDiperiksaTable)
     .orderBy(kolomWarga)
     .limit(BATAS_NILAI_DISTINCT)
 

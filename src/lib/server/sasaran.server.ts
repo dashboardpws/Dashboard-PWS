@@ -19,8 +19,11 @@ import {
   kePekerjaan,
   keStatusKawin,
 } from '@/lib/kunjungan-rumah/sasaran/warga-row'
-import { dataWargaTable } from '@/lib/schema/schema'
-import { dataWargaImport, riwayatKsImport } from '@/lib/schema/data-import'
+import { wargaSudahDiperiksaTable } from '@/lib/schema/schema'
+import {
+  wargaSasaranImportTable,
+  riwayatKsImport,
+} from '@/lib/schema/data-import'
 import { refSasaranValid } from '@/lib/sasaran/ref'
 import { db } from './db.server'
 import { asc, count, eq, getColumns, ilike, or, sql } from 'drizzle-orm'
@@ -34,45 +37,45 @@ import { SASARAN_DEF_BY_KEY } from '@/lib/kunjungan-rumah/template/kunjungan-rum
 import type { SasaranKey } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-form'
 
 const KOLOM_SASARAN_IMPORT = {
-  rawId: dataWargaImport.rawId,
-  jumlahArt: dataWargaImport.jumlahArt,
-  nik: dataWargaImport.nik,
-  namaArt: dataWargaImport.namaArt,
-  namaKk: dataWargaImport.namaKk,
-  hubunganKeluarga: dataWargaImport.hubunganKeluarga,
-  tglLahir: dataWargaImport.tglLahir,
-  jenisKelamin: dataWargaImport.jenisKelamin,
-  statusKawin: dataWargaImport.statusKawin,
-  agama: dataWargaImport.agama,
-  pendidikan: dataWargaImport.pendidikan,
-  pekerjaan: dataWargaImport.pekerjaan,
-  alamat: dataWargaImport.alamat,
-  rt: dataWargaImport.rt,
-  rw: dataWargaImport.rw,
-  kecamatan: dataWargaImport.kecamatan,
-  kelurahan: dataWargaImport.kelurahan,
-  kabKota: dataWargaImport.kabKota,
-  provinsi: dataWargaImport.provinsi,
+  rawId: wargaSasaranImportTable.rawId,
+  jumlahArt: wargaSasaranImportTable.jumlahArt,
+  nik: wargaSasaranImportTable.nik,
+  namaArt: wargaSasaranImportTable.namaArt,
+  namaKk: wargaSasaranImportTable.namaKk,
+  hubunganKeluarga: wargaSasaranImportTable.hubunganKeluarga,
+  tglLahir: wargaSasaranImportTable.tglLahir,
+  jenisKelamin: wargaSasaranImportTable.jenisKelamin,
+  statusKawin: wargaSasaranImportTable.statusKawin,
+  agama: wargaSasaranImportTable.agama,
+  pendidikan: wargaSasaranImportTable.pendidikan,
+  pekerjaan: wargaSasaranImportTable.pekerjaan,
+  alamat: wargaSasaranImportTable.alamat,
+  rt: wargaSasaranImportTable.rt,
+  rw: wargaSasaranImportTable.rw,
+  kecamatan: wargaSasaranImportTable.kecamatan,
+  kelurahan: wargaSasaranImportTable.kelurahan,
+  kabKota: wargaSasaranImportTable.kabKota,
+  provinsi: wargaSasaranImportTable.provinsi,
 }
 
 const KOLOM_SASARAN_WARGA = {
-  rawId: dataWargaTable.nik,
-  nik: dataWargaTable.nik,
-  namaArt: dataWargaTable.nama_art,
-  namaKk: dataWargaTable.nama_kk,
-  hubunganKeluarga: dataWargaTable.hubungan_keluarga,
-  tglLahir: dataWargaTable.tgl_lahir,
-  jenisKelamin: dataWargaTable.jenis_kelamin,
-  statusKawin: dataWargaTable.status_kawin,
-  agama: dataWargaTable.agama,
-  pendidikan: dataWargaTable.pendidikan,
-  pekerjaan: dataWargaTable.pekerjaan,
-  alamat: dataWargaTable.alamat,
-  rt: dataWargaTable.rt,
-  rw: dataWargaTable.rw,
-  kecamatan: dataWargaTable.kecamatan,
-  kelurahan: dataWargaTable.kelurahan,
-  kabKota: dataWargaTable.kota,
+  rawId: wargaSudahDiperiksaTable.nik,
+  nik: wargaSudahDiperiksaTable.nik,
+  namaArt: wargaSudahDiperiksaTable.nama_art,
+  namaKk: wargaSudahDiperiksaTable.nama_kk,
+  hubunganKeluarga: wargaSudahDiperiksaTable.hubungan_keluarga,
+  tglLahir: wargaSudahDiperiksaTable.tgl_lahir,
+  jenisKelamin: wargaSudahDiperiksaTable.jenis_kelamin,
+  statusKawin: wargaSudahDiperiksaTable.status_kawin,
+  agama: wargaSudahDiperiksaTable.agama,
+  pendidikan: wargaSudahDiperiksaTable.pendidikan,
+  pekerjaan: wargaSudahDiperiksaTable.pekerjaan,
+  alamat: wargaSudahDiperiksaTable.alamat,
+  rt: wargaSudahDiperiksaTable.rt,
+  rw: wargaSudahDiperiksaTable.rw,
+  kecamatan: wargaSudahDiperiksaTable.kecamatan,
+  kelurahan: wargaSudahDiperiksaTable.kelurahan,
+  kabKota: wargaSudahDiperiksaTable.kota,
 }
 
 type BarisImportSasaran = {
@@ -147,27 +150,27 @@ export async function querySasaranWarga(
   const [barisWarga, barisImport] = await Promise.all([
     db
       .select(KOLOM_SASARAN_WARGA)
-      .from(dataWargaTable)
+      .from(wargaSudahDiperiksaTable)
       .where(
         or(
-          ilike(dataWargaTable.nik, pola),
-          ilike(dataWargaTable.nama_art, pola),
-          ilike(dataWargaTable.nama_kk, pola),
+          ilike(wargaSudahDiperiksaTable.nik, pola),
+          ilike(wargaSudahDiperiksaTable.nama_art, pola),
+          ilike(wargaSudahDiperiksaTable.nama_kk, pola),
         ),
       )
-      .orderBy(asc(dataWargaTable.nik))
+      .orderBy(asc(wargaSudahDiperiksaTable.nik))
       .limit(30),
     db
       .select(KOLOM_SASARAN_IMPORT)
-      .from(dataWargaImport)
+      .from(wargaSasaranImportTable)
       .where(
         or(
-          ilike(dataWargaImport.nik, pola),
-          ilike(dataWargaImport.namaArt, pola),
-          ilike(dataWargaImport.namaKk, pola),
+          ilike(wargaSasaranImportTable.nik, pola),
+          ilike(wargaSasaranImportTable.namaArt, pola),
+          ilike(wargaSasaranImportTable.namaKk, pola),
         ),
       )
-      .orderBy(asc(dataWargaImport.rawId))
+      .orderBy(asc(wargaSasaranImportTable.rawId))
       .limit(30),
   ])
   const warga = barisWarga.map(normalkanSasaran)
@@ -209,12 +212,16 @@ export async function queryAnggotaKeluarga(kunci: {
   const [barisWarga, barisImport] = await Promise.all([
     db
       .select(KOLOM_SASARAN_WARGA)
-      .from(dataWargaTable)
-      .where(syarat(dataWargaTable.nama_kk, dataWargaTable.nik)),
+      .from(wargaSudahDiperiksaTable)
+      .where(
+        syarat(wargaSudahDiperiksaTable.nama_kk, wargaSudahDiperiksaTable.nik),
+      ),
     db
       .select(KOLOM_SASARAN_IMPORT)
-      .from(dataWargaImport)
-      .where(syarat(dataWargaImport.namaKk, dataWargaImport.nik)),
+      .from(wargaSasaranImportTable)
+      .where(
+        syarat(wargaSasaranImportTable.namaKk, wargaSasaranImportTable.nik),
+      ),
   ])
   const warga = barisWarga.map(normalkanSasaran)
   const nikWarga = new Set(
@@ -250,8 +257,8 @@ export async function queryAnggotaKeluarga(kunci: {
 async function importUntukNik(nik: string): Promise<SasaranSuggestion | null> {
   const [row] = await db
     .select(KOLOM_SASARAN_IMPORT)
-    .from(dataWargaImport)
-    .where(eq(dataWargaImport.nik, nik))
+    .from(wargaSasaranImportTable)
+    .where(eq(wargaSasaranImportTable.nik, nik))
     .limit(1)
   return row ? normalkanSasaran(row) : null
 }
@@ -262,8 +269,8 @@ async function saranDasarUntukNik(
   const [[row], imported] = await Promise.all([
     db
       .select(KOLOM_SASARAN_WARGA)
-      .from(dataWargaTable)
-      .where(eq(dataWargaTable.nik, nik))
+      .from(wargaSudahDiperiksaTable)
+      .where(eq(wargaSudahDiperiksaTable.nik, nik))
       .limit(1),
     importUntukNik(nik),
   ])
@@ -467,10 +474,10 @@ export async function simpanWargaSasaran(
 ): Promise<void> {
   for (const warga of baris) {
     await tx
-      .insert(dataWargaTable)
+      .insert(wargaSudahDiperiksaTable)
       .values(warga)
       .onConflictDoUpdate({
-        target: dataWargaTable.nik,
+        target: wargaSudahDiperiksaTable.nik,
         set: {
           nama_art: warga.nama_art,
           nama_kk: warga.nama_kk,
@@ -547,8 +554,8 @@ export async function barisWargaKeluargaDariPayload(
   return [...baris.values()]
 }
 
-export async function queryWargaList() {
-  return await db.query.dataWargaTable.findMany({
+export async function queryWargaSudahDiperiksa() {
+  return await db.query.wargaSudahDiperiksaTable.findMany({
     columns: {
       nik: true,
       publicId: true,
@@ -570,14 +577,16 @@ export async function queryWargaList() {
 export async function queryWargaImportUntukCakupan() {
   return await db
     .select({
-      nik: dataWargaImport.nik,
-      kelurahan: dataWargaImport.kelurahan,
+      nik: wargaSasaranImportTable.nik,
+      kelurahan: wargaSasaranImportTable.kelurahan,
     })
-    .from(dataWargaImport)
+    .from(wargaSasaranImportTable)
 }
 
 export async function queryJumlahWargaTerdata(): Promise<number> {
-  const [hasil] = await db.select({ total: count() }).from(dataWargaTable)
+  const [hasil] = await db
+    .select({ total: count() })
+    .from(wargaSudahDiperiksaTable)
   return hasil?.total ?? 0
 }
 
@@ -697,10 +706,10 @@ export async function querySasaranListPaged(
                 u."rt", u."rw", u."alamat", u."tgl_lahir", u."jenis_kelamin"
             FROM (
                 SELECT ${SELECT_GABUNGAN_WARGA}
-                FROM data_warga
+                FROM warga_sudah_diperiksa
                 UNION ALL
                 SELECT ${SELECT_GABUNGAN_IMPORT}
-                FROM data_warga_import
+                FROM warga_sasaran_import
             ) u
             ORDER BY u."nik_tampil", u."prioritas"
         )
@@ -747,11 +756,11 @@ export async function querySasaranByRef(
   if (!refSasaranValid(cari)) return null
   const rows = await db.execute(sql`
         SELECT ${SELECT_GABUNGAN_WARGA}
-        FROM data_warga
+        FROM warga_sudah_diperiksa
         WHERE public_id = ${cari}::uuid
         UNION ALL
         SELECT ${SELECT_GABUNGAN_IMPORT}
-        FROM data_warga_import
+        FROM warga_sasaran_import
         WHERE public_id = ${cari}::uuid
         ORDER BY "prioritas"
         LIMIT 1
@@ -823,12 +832,18 @@ export async function queryRiwayatKsUntukWarga(kunci: {
 
   const syarat = rawId
     ? eq(riwayatKsImport.rawId, rawId)
-    : or(eq(dataWargaImport.nik, nik), eq(dataWargaImport.rawId, nik))
+    : or(
+        eq(wargaSasaranImportTable.nik, nik),
+        eq(wargaSasaranImportTable.rawId, nik),
+      )
 
   const [nilai] = await db
     .select(KOLOM_RIWAYAT_KS)
     .from(riwayatKsImport)
-    .leftJoin(dataWargaImport, eq(dataWargaImport.rawId, riwayatKsImport.rawId))
+    .leftJoin(
+      wargaSasaranImportTable,
+      eq(wargaSasaranImportTable.rawId, riwayatKsImport.rawId),
+    )
     .where(syarat)
     .limit(1)
   return nilai ? { ada: true, nilai } : { ada: false, nilai: {} }
@@ -839,17 +854,20 @@ export async function queryRiwayatKsUntukNik(
 ): Promise<RiwayatSasaran> {
   const [row] = await db
     .select(KOLOM_RIWAYAT_KS)
-    .from(dataWargaImport)
-    .leftJoin(riwayatKsImport, eq(riwayatKsImport.rawId, dataWargaImport.rawId))
+    .from(wargaSasaranImportTable)
+    .leftJoin(
+      riwayatKsImport,
+      eq(riwayatKsImport.rawId, wargaSasaranImportTable.rawId),
+    )
     .where(
       or(
-        eq(dataWargaImport.nik, nik),
-        eq(dataWargaImport.rawId, nik),
+        eq(wargaSasaranImportTable.nik, nik),
+        eq(wargaSasaranImportTable.rawId, nik),
         // Cocok dengan NIK sementara yang dibentuk `SELECT_GABUNGAN_IMPORT`.
-        sql`lpad(regexp_replace(${dataWargaImport.rawId}, '[^0-9]', '', 'g'), 16, '0') = ${nik}`,
+        sql`lpad(regexp_replace(${wargaSasaranImportTable.rawId}, '[^0-9]', '', 'g'), 16, '0') = ${nik}`,
       ),
     )
-    .orderBy(asc(dataWargaImport.rawId))
+    .orderBy(asc(wargaSasaranImportTable.rawId))
     .limit(1)
   return row ?? {}
 }
