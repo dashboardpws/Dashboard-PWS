@@ -28,10 +28,7 @@ import { refSasaranValid } from '@/lib/sasaran/ref'
 import { db } from './db.server'
 import { asc, eq, getColumns, ilike, or, sql } from 'drizzle-orm'
 import { isValidNik } from '@/lib/utils'
-import {
-  buildPenilaianMapFromSubmission,
-  getMemberKey,
-} from '@/lib/kunjungan-rumah/penilaian-riwayat'
+import { buildPenilaianMapFromSubmission } from '@/lib/kunjungan-rumah/penilaian-riwayat'
 import type { PenilaianRiwayat } from '@/lib/kunjungan-rumah/penilaian-riwayat'
 import { SASARAN_DEF_BY_KEY } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-form'
 import type { SasaranKey } from '@/lib/kunjungan-rumah/template/kunjungan-rumah-form'
@@ -223,12 +220,29 @@ export async function queryAnggotaKeluarga(kunci: {
         syarat(wargaSasaranImportTable.namaKk, wargaSasaranImportTable.nik),
       ),
   ])
-  const warga = barisWarga.map(normalkanSasaran)
+  const cocokWilayah = (row: SasaranSuggestion) => {
+    const cocok = (
+      a: string | null | undefined,
+      b: string | null | undefined,
+    ) => {
+      const kiri = a?.trim().toLocaleLowerCase('id-ID') ?? ''
+      const kanan = b?.trim().toLocaleLowerCase('id-ID') ?? ''
+      return !kiri || !kanan || kiri === kanan
+    }
+    return (
+      cocok(row.kelurahan, kunci.kelurahan) &&
+      cocok(row.kecamatan, kunci.kecamatan) &&
+      cocok(row.rt, kunci.rt) &&
+      cocok(row.rw, kunci.rw)
+    )
+  }
+  const warga = barisWarga.map(normalkanSasaran).filter(cocokWilayah)
   const nikWarga = new Set(
     warga.map((r) => r.nik).filter((n) => n.length === 16),
   )
   const importSisa = barisImport
     .map(normalkanSasaran)
+    .filter(cocokWilayah)
     .filter((r) => !r.nik || r.nik.length !== 16 || !nikWarga.has(r.nik))
 
   const semua = [...warga, ...importSisa]
@@ -247,11 +261,15 @@ export async function queryAnggotaKeluarga(kunci: {
   })
 
   const terbaru = await anggotaSubmissionTerbaru(kunci)
-  return gabungkanDenganSubmissionTerbaru(terurut, terbaru).sort((a, b) => {
-    const aKepala = a.namaKk && a.namaArt === a.namaKk ? 0 : 1
-    const bKepala = b.namaKk && b.namaArt === b.namaKk ? 0 : 1
-    return aKepala - bKepala || a.namaArt.localeCompare(b.namaArt)
-  })
+  // Daftar dari kunjungan terbaru mewakili kondisi keluarga saat itu; menggabungkannya
+  // dengan semua baris lama bisa menghidupkan kembali anggota yang sudah tidak serumah.
+  if (terbaru !== null)
+    return terbaru.sort((a, b) => {
+      const aKepala = a.namaKk && a.namaArt === a.namaKk ? 0 : 1
+      const bKepala = b.namaKk && b.namaArt === b.namaKk ? 0 : 1
+      return aKepala - bKepala || a.namaArt.localeCompare(b.namaArt)
+    })
+  return terurut
 }
 
 async function importUntukNik(nik: string): Promise<SasaranSuggestion | null> {
@@ -378,16 +396,17 @@ export async function queryRiwayatKRTerbaru(
 
 async function anggotaSubmissionTerbaru(
   kunci: Parameters<typeof payloadSubmissionTerbaru>[0],
-): Promise<SasaranSuggestion[]> {
+): Promise<SasaranSuggestion[] | null> {
   const hasil = await payloadSubmissionTerbaru(kunci)
-  if (!hasil) return []
+  if (!hasil) return null
   const rec = hasil.payload
   const info = (rec.info ?? {}) as Record<string, unknown>
   const anggota = Array.isArray(rec.anggota)
     ? rec.anggota
     : Array.isArray(rec.anggotaKeluarga)
       ? rec.anggotaKeluarga
-      : []
+      : null
+  if (!anggota) return null
   return anggota.flatMap((item): SasaranSuggestion[] => {
     if (!item || typeof item !== 'object') return []
     const a = item as Record<string, unknown>
@@ -416,37 +435,6 @@ async function anggotaSubmissionTerbaru(
       }),
     ]
   })
-}
-
-function gabungkanDenganSubmissionTerbaru(
-  awal: SasaranSuggestion[],
-  terbaru: SasaranSuggestion[],
-): SasaranSuggestion[] {
-  const kunci = (warga: SasaranSuggestion) =>
-    getMemberKey({
-      nik: warga.nik,
-      nama: warga.namaArt,
-      tglLahir: warga.tglLahir,
-      hubunganKeluarga: warga.hubunganKeluarga,
-    }) ?? `name_household:${warga.namaArt}|${warga.namaKk}`
-  const hasil = new Map(awal.map((warga) => [kunci(warga), warga]))
-  for (const warga of terbaru) {
-    const key = kunci(warga)
-    const sebelumnya = hasil.get(key)
-    hasil.set(key, {
-      ...(sebelumnya ?? warga),
-      ...Object.fromEntries(
-        Object.entries(warga).filter(
-          ([namaKolom, value]) =>
-            namaKolom !== 'rawId' &&
-            namaKolom !== 'jumlahArt' &&
-            value !== null &&
-            value !== '',
-        ),
-      ),
-    })
-  }
-  return [...hasil.values()]
 }
 
 const LABEL_KOLOM_WARGA: Record<string, string> = {

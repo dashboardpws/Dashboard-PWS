@@ -98,6 +98,7 @@ import {
 } from '@/lib/server/survey/form-runtime.server'
 import type { SimpanFormulirInput } from '@/lib/server/survey/form-runtime.server'
 import { KODE_FORM_BAWAAN } from '@/lib/constants'
+import { FORM_BUILDER_AKTIF } from '@/lib/features'
 import type { KunjunganRumahDashboardPageInput } from '@/lib/kunjungan-rumah/dashboard'
 import {
   listPrioritasProgram as queryPrioritas,
@@ -164,6 +165,10 @@ export const authAdminSession = createMiddleware({ type: 'function' }).server(
     return next({ context: { sessionToken, profile: session.profile } })
   },
 )
+
+function pastikanFormBuilderAktif() {
+  if (!FORM_BUILDER_AKTIF) throw new Error('Form Builder sedang dinonaktifkan.')
+}
 
 export const listSurveyors = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
@@ -685,69 +690,84 @@ export const listKaderUntukRekap = createServerFn({ method: 'GET' })
 
 export const listFormBuilder = createServerFn({ method: 'GET' })
   .middleware([authAdminSession])
-  .handler(async () => await listFormBaru())
+  .handler(async () => {
+    pastikanFormBuilderAktif()
+    return await listFormBaru()
+  })
 
 export const ambilEditorForm = createServerFn({ method: 'GET' })
   .middleware([authAdminSession])
   .validator((data: { formVersionId: string }) => data)
-  .handler(async ({ data }) => await ambilDefinisiVersi(data.formVersionId))
+  .handler(async ({ data }) => {
+    pastikanFormBuilderAktif()
+    return await ambilDefinisiVersi(data.formVersionId)
+  })
 
 export const daftarVersiBuilder = createServerFn({ method: 'GET' })
   .middleware([authAdminSession])
   .validator((data: { formId: number }) => data)
-  .handler(async ({ data }) => await daftarVersiForm(data.formId))
+  .handler(async ({ data }) => {
+    pastikanFormBuilderAktif()
+    return await daftarVersiForm(data.formId)
+  })
 
 export const buatFormBuilder = createServerFn({ method: 'POST' })
   .middleware([authAdminSession])
   .validator((data: { nama: string; deskripsi?: string }) => data)
-  .handler(
-    async ({ data, context }) =>
-      await buatFormBaru({
-        nama: data.nama,
-        deskripsi: data.deskripsi,
-        actorId: context.profile.id,
-      }),
-  )
+  .handler(async ({ data, context }) => {
+    pastikanFormBuilderAktif()
+    return await buatFormBaru({
+      nama: data.nama,
+      deskripsi: data.deskripsi,
+      actorId: context.profile.id,
+    })
+  })
 
 export const buatDraftBuilder = createServerFn({ method: 'POST' })
   .middleware([authAdminSession])
   .validator((data: { formId: number; dariVersiId?: string }) => data)
-  .handler(
-    async ({ data }) =>
-      await buatDraftBerikutnya(data.formId, { dariVersiId: data.dariVersiId }),
-  )
+  .handler(async ({ data }) => {
+    pastikanFormBuilderAktif()
+    return await buatDraftBerikutnya(data.formId, {
+      dariVersiId: data.dariVersiId,
+    })
+  })
 
 export const terbitkanVersiBuilder = createServerFn({ method: 'POST' })
   .middleware([authAdminSession])
   .validator((data: { formVersionId: string }) => data)
-  .handler(
-    async ({ data, context }) =>
-      await terbitkanVersiForm(data.formVersionId, {
-        actorId: context.profile.id,
-      }),
-  )
+  .handler(async ({ data, context }) => {
+    pastikanFormBuilderAktif()
+    return await terbitkanVersiForm(data.formVersionId, {
+      actorId: context.profile.id,
+    })
+  })
 
 export const ringkasanHapusDraftBuilder = createServerFn({ method: 'GET' })
   .middleware([authAdminSession])
   .validator((data: { formVersionId: string }) => data)
-  .handler(
-    async ({ data }) => await ringkasanHapusDraftVersiForm(data.formVersionId),
-  )
+  .handler(async ({ data }) => {
+    pastikanFormBuilderAktif()
+    return await ringkasanHapusDraftVersiForm(data.formVersionId)
+  })
 
 export const hapusDraftBuilder = createServerFn({ method: 'POST' })
   .middleware([authAdminSession])
   .validator((data: { formVersionId: string }) => data)
-  .handler(
-    async ({ data, context }) =>
-      await hapusDraftVersiForm(data.formVersionId, {
-        actorId: context.profile.id,
-      }),
-  )
+  .handler(async ({ data, context }) => {
+    pastikanFormBuilderAktif()
+    return await hapusDraftVersiForm(data.formVersionId, {
+      actorId: context.profile.id,
+    })
+  })
 
 export const ringkasanHapusFormBuilder = createServerFn({ method: 'GET' })
   .middleware([authAdminSession])
   .validator((data: { formId: number }) => data)
-  .handler(async ({ data }) => await ringkasanHapusForm(data.formId))
+  .handler(async ({ data }) => {
+    pastikanFormBuilderAktif()
+    return await ringkasanHapusForm(data.formId)
+  })
 
 export const hapusFormBuilder = createServerFn({ method: 'POST' })
   .middleware([authAdminSession])
@@ -758,20 +778,21 @@ export const hapusFormBuilder = createServerFn({ method: 'POST' })
       konfirmasiNama?: string | null
     }) => data,
   )
-  .handler(
-    async ({ data, context }) =>
-      await hapusForm({
-        formId: data.formId,
-        hapusPermanent: data.hapusPermanent,
-        konfirmasiNama: data.konfirmasiNama ?? null,
-        actorId: context.profile.id,
-      }),
-  )
+  .handler(async ({ data, context }) => {
+    pastikanFormBuilderAktif()
+    return await hapusForm({
+      formId: data.formId,
+      hapusPermanent: data.hapusPermanent,
+      konfirmasiNama: data.konfirmasiNama ?? null,
+      actorId: context.profile.id,
+    })
+  })
 
 export const buildFormBuilder = createServerFn({ method: 'POST' })
   .middleware([authAdminSession])
   .validator((data: BuildFormVersionInput) => data)
   .handler(async ({ data, context }): Promise<BuildFormVersionResult> => {
+    pastikanFormBuilderAktif()
     // Timpa actorId dari sisi server agar klien tidak bisa memalsukan jejak audit.
     return await buildFormVersion({ ...data, actorId: context.profile.id })
   })

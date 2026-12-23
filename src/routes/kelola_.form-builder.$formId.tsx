@@ -1,11 +1,15 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { AppShell } from '@/components/layout'
 import { FormBuilderSection } from '@/components/kelola/FormBuilderSection'
 import { DetailHeader } from '@/components/shared'
 import { requireAdmin } from '@/lib/auth/auth'
+import { FORM_BUILDER_AKTIF } from '@/lib/features'
 
 export const Route = createFileRoute('/kelola_/form-builder/$formId')({
-  beforeLoad: requireAdmin,
+  beforeLoad: async () => {
+    await requireAdmin()
+    if (!FORM_BUILDER_AKTIF) throw redirect({ to: '/kelola' })
+  },
   component: FormBuilderPage,
 })
 
