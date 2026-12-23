@@ -13,6 +13,7 @@ import { FormBuilderSection } from '@/components/kelola/FormBuilderSection'
 import { UserSection } from '@/components/kelola/UserSection'
 import { PrioritasSection } from '@/components/kelola/PrioritasSection'
 import { FasilitasSection } from '@/components/kelola/FasilitasSection'
+import { FORM_BUILDER_AKTIF } from '@/lib/features'
 
 export const Route = createFileRoute('/kelola')({
   beforeLoad: requireAdmin,
@@ -35,7 +36,9 @@ function Kelola() {
     loading: templateLoading,
   } = useKunjunganRumahTemplates()
 
-  const [tab, setTab] = useState<KelolaTab>('form-builder')
+  const [tab, setTab] = useState<KelolaTab>(
+    FORM_BUILDER_AKTIF ? 'form-builder' : 'priority',
+  )
 
   const activeFieldCount =
     templates.keluargaInfo.filter((f) => f.active).length +
@@ -90,20 +93,24 @@ function Kelola() {
         aria-label="Menu kelola"
         className="mt-6 flex gap-1 overflow-x-auto border-b border-line"
       >
-        {TABS.map((t) => (
-          <Tab
-            key={t.key}
-            active={tab === t.key}
-            onClick={() => setTab(t.key)}
-            role="tab"
-            aria-selected={tab === t.key}
-          >
-            {t.label}
-          </Tab>
-        ))}
+        {TABS.filter((t) => FORM_BUILDER_AKTIF || t.key !== 'form-builder').map(
+          (t) => (
+            <Tab
+              key={t.key}
+              active={tab === t.key}
+              onClick={() => setTab(t.key)}
+              role="tab"
+              aria-selected={tab === t.key}
+            >
+              {t.label}
+            </Tab>
+          ),
+        )}
       </div>
 
-      {tab === 'form-builder' ? <FormBuilderSection /> : null}
+      {FORM_BUILDER_AKTIF && tab === 'form-builder' ? (
+        <FormBuilderSection />
+      ) : null}
       {tab === 'priority' ? <PrioritasSection /> : null}
       {tab === 'facility' ? (
         <FasilitasSection onChanged={() => void refreshRegistry()} />

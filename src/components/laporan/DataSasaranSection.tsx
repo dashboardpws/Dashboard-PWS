@@ -25,7 +25,7 @@ import {
   StatusBadge,
 } from '@/components/ui'
 
-const DEBOUNCE_MS = 500
+const DEBOUNCE_MS = 800
 const CACHE_VALID_MS = 5 * 60 * 1000
 
 export interface FilterSasaran {
@@ -63,13 +63,18 @@ export function DataSasaranSection({
   onFilterChange,
 }: DataSasaranSectionProps) {
   const [queryDraft, setQueryDraft] = useState(q)
-  useEffect(() => setQueryDraft(q), [q])
+  const queryUrlTerakhir = useRef(q)
+  useEffect(() => {
+    if (q === queryUrlTerakhir.current) return
+    queryUrlTerakhir.current = q
+    setQueryDraft(q)
+  }, [q])
   useEffect(() => {
     if (queryDraft === q) return
-    const timer = setTimeout(
-      () => onFilterChange({ q: queryDraft }),
-      DEBOUNCE_MS,
-    )
+    const timer = setTimeout(() => {
+      queryUrlTerakhir.current = queryDraft
+      onFilterChange({ q: queryDraft })
+    }, DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [queryDraft, q, onFilterChange])
 
@@ -233,7 +238,7 @@ export function DataSasaranSection({
         <div className="mt-4 rounded-[8px] border border-danger-border bg-danger-soft p-5 text-center text-sm text-danger">
           {error}
         </div>
-      ) : loading ? (
+      ) : loading && rows.length === 0 ? (
         <div className="mt-4 rounded-[8px] border border-line bg-surface p-8 text-center text-sm text-muted">
           Memuat data warga...
         </div>
