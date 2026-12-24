@@ -9,6 +9,7 @@ import {
   simpanCacheDaftarSasaran,
 } from '@/lib/sasaran/cache-daftar'
 import { PAGE_SIZE } from '@/lib/constants'
+import { useAuth } from '@/providers/auth'
 import {
   downloadCsv,
   fmtDate,
@@ -62,6 +63,7 @@ export function DataSasaranSection({
   page: pageIn,
   onFilterChange,
 }: DataSasaranSectionProps) {
+  const { user } = useAuth()
   const [queryDraft, setQueryDraft] = useState(q)
   const queryUrlTerakhir = useRef(q)
   useEffect(() => {
@@ -201,11 +203,13 @@ export function DataSasaranSection({
           <option>Sudah</option>
           <option>Belum</option>
         </Select>
-        <KelurahanSelect
-          value={kel}
-          onChange={(k) => onFilterChange({ kel: k })}
-          className="max-w-48 max-md:max-w-none"
-        />
+        {user?.isAdmin ? (
+          <KelurahanSelect
+            value={kel}
+            onChange={(k) => onFilterChange({ kel: k })}
+            className="max-w-48 max-md:max-w-none"
+          />
+        ) : null}
         {adaFilter ? (
           <Button
             size="sm"

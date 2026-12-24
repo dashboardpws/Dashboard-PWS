@@ -45,6 +45,7 @@ import { RiwayatSubmitSection } from '@/components/laporan/RiwayatSubmitSection'
 import { KopSection } from '@/components/laporan/KopSection'
 import { KopSurat } from '@/components/laporan/KopSurat'
 import { KopTable } from '@/components/laporan/KopTable'
+import { useAuth } from '@/providers/auth'
 
 type TabLaporan = 'kunjungan' | 'kegiatan' | 'riwayat' | 'sasaran'
 
@@ -224,6 +225,7 @@ function LaporanPending() {
 }
 
 function Laporan() {
+  const { user } = useAuth()
   const {
     kunjunganRumah: rows,
     cakupanKelurahan,
@@ -290,12 +292,13 @@ function Laporan() {
   )
 
   const kel = useMemo(() => {
+    if (!user?.isAdmin) return user?.wilayah?.kelurahan ?? 'all'
     if (!search.kel || search.kel === 'all') return 'all'
     const cocok = semuaOpsiKel.find(
       (k) => normalisasiWilayah(k) === normalisasiWilayah(search.kel!),
     )
     return cocok ?? search.kel
-  }, [search.kel, semuaOpsiKel])
+  }, [search.kel, semuaOpsiKel, user])
 
   const ubahKel = useCallback(
     (nama: string) => {
@@ -321,7 +324,9 @@ function Laporan() {
 
   const sasaranQ = search.q ?? ''
   const sasaranStatus = search.status ?? 'all'
-  const sasaranKel = search.kel ?? 'all'
+  const sasaranKel = user?.isAdmin
+    ? (search.kel ?? 'all')
+    : (user?.wilayah?.kelurahan ?? 'all')
   const sasaranPage = search.page ?? 1
 
   const ubahFilterSasaran = useCallback(
@@ -519,12 +524,19 @@ function Laporan() {
               onDari={(v) => ubahRentang({ dari: v })}
               onSampai={(v) => ubahRentang({ sampai: v })}
             />
-            <KelurahanSelect
-              value={kel}
-              onChange={ubahKel}
-              opsiTambahan={opsiKelTambahan}
-              className="max-w-48 max-md:col-span-2 max-md:max-w-none"
-            />
+            {user?.isAdmin ? (
+              <KelurahanSelect
+                value={kel}
+                onChange={ubahKel}
+                opsiTambahan={opsiKelTambahan}
+                className="max-w-48 max-md:col-span-2 max-md:max-w-none"
+              />
+            ) : (
+              <span className="inline-flex min-h-10 items-center rounded-[6px] border border-line bg-surface-2 px-3 text-sm text-ink">
+                Wilayah tugas: Kel.{' '}
+                {formatNamaWilayah(user?.wilayah?.kelurahan ?? '')}
+              </span>
+            )}
             {activeTab === 'kunjungan' ? (
               <Input
                 value={cari}

@@ -3,6 +3,7 @@ import {
   keStaff,
   setPenggunaAktif,
   simpanPengguna,
+  wilayahUntukPengguna,
 } from './user-registry.server'
 
 const dbMock = vi.hoisted(() => ({
@@ -40,6 +41,40 @@ describe('keStaff', () => {
       posy: 'Melati 1',
       on: true,
     })
+  })
+})
+
+describe('wilayah akun kader', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('mengambil wilayah dari fasilitas yang ditetapkan ke akun', async () => {
+    const limit = vi
+      .fn()
+      .mockResolvedValue([{ kelurahan: 'Ngemplak', kecamatan: 'Panggungrejo' }])
+    const where = vi.fn(() => ({ limit }))
+    const innerJoinWilayah = vi.fn(() => ({ where }))
+    const innerJoinFaskes = vi.fn(() => ({ innerJoin: innerJoinWilayah }))
+    dbMock.select.mockReturnValue({
+      from: () => ({ innerJoin: innerJoinFaskes }),
+    })
+
+    await expect(wilayahUntukPengguna('kader-1')).resolves.toEqual({
+      kelurahan: 'Ngemplak',
+      kecamatan: 'Panggungrejo',
+    })
+  })
+
+  it('menolak akun kader yang belum diberi wilayah kerja', async () => {
+    const limit = vi.fn().mockResolvedValue([])
+    const innerJoinWilayah = vi.fn(() => ({ where: () => ({ limit }) }))
+    const innerJoinFaskes = vi.fn(() => ({ innerJoin: innerJoinWilayah }))
+    dbMock.select.mockReturnValue({
+      from: () => ({ innerJoin: innerJoinFaskes }),
+    })
+
+    await expect(wilayahUntukPengguna('kader-1')).rejects.toThrow(
+      'Akun kader belum memiliki wilayah kerja.',
+    )
   })
 })
 

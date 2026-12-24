@@ -51,6 +51,7 @@ import {
   queryRiwayatSubmit,
   queryRingkasanSubmit,
   querySurveysWithWarga,
+  surveyDalamWilayah,
 } from '@/lib/server/submit.server'
 import type {
   BarisIsianForm,
@@ -139,7 +140,13 @@ export const getSessionToken = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const sessionToken = getCookie('session')
     if (!sessionToken) throw new Error('Unauthorized')
-    return await touchSession(sessionToken, { bypassCache: data.fresh })
+    const session = await touchSession(sessionToken, {
+      bypassCache: data.fresh,
+    })
+    const wilayah = session.profile.isAdmin
+      ? null
+      : await wilayahUntukPengguna(session.profile.id)
+    return { ...session, wilayah }
   })
 
 export const logoutSession = createServerFn({ method: 'POST' }).handler(
@@ -342,7 +349,7 @@ export const getSasaranDetail = createServerFn({ method: 'GET' })
 
 export const getDashboardData = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
-  .handler(async (): Promise<DashboardData> => {
+  .handler(async ({ context }): Promise<DashboardData> => {
     // Jangan gagalkan seluruh dashboard jika form kunjungan belum di-seed.
     const [
       warga,
@@ -352,11 +359,20 @@ export const getDashboardData = createServerFn({ method: 'GET' })
       prioritasKunjungan,
       daftarPrioritas,
     ] = await Promise.all([
-      queryWargaSudahDiperiksa(),
-      queryWargaImportUntukCakupan(),
-      querySurveyStatsByNik(),
-      querySurveysWithWarga(50),
-      queryKunjunganPrioritas().catch(() => []),
+      queryWargaSudahDiperiksa(context.wilayah?.kelurahan),
+      queryWargaImportUntukCakupan(context.wilayah?.kelurahan),
+      querySurveyStatsByNik(
+        undefined,
+        true,
+        undefined,
+        context.wilayah?.kelurahan,
+      ),
+      querySurveysWithWarga(50, undefined, {
+        kelurahan: context.wilayah?.kelurahan,
+      }),
+      queryKunjunganPrioritas(undefined, context.wilayah?.kelurahan).catch(
+        () => [],
+      ),
       queryPrioritas().catch(() => []),
     ])
     const visited = new Set(stats.map((s) => s.nik))
@@ -399,7 +415,7 @@ export interface LaporanKunjunganData {
 export const getLaporanKunjunganData = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
   .validator((data?: { dari?: string; sampai?: string }) => data ?? {})
-  .handler(async ({ data }): Promise<LaporanKunjunganData> => {
+  .handler(async ({ data, context }): Promise<LaporanKunjunganData> => {
     const dari = tanggalIsoValid(data.dari)
     const sampai = tanggalIsoValid(data.sampai)
     const rentangTerbalik = Boolean(dari && sampai && dari > sampai)
@@ -416,15 +432,25 @@ export const getLaporanKunjunganData = createServerFn({ method: 'GET' })
     ] = await Promise.all([
       rentangTerbalik
         ? Promise.resolve<SurveyRow[]>([])
-        : querySurveysWithWarga(null, undefined, opsiKr),
-      queryWargaSudahDiperiksa(),
-      queryWargaImportUntukCakupan(),
+        : querySurveysWithWarga(null, undefined, {
+            ...opsiKr,
+            kelurahan: context.wilayah?.kelurahan,
+          }),
+      queryWargaSudahDiperiksa(context.wilayah?.kelurahan),
+      queryWargaImportUntukCakupan(context.wilayah?.kelurahan),
       rentangTerbalik
         ? Promise.resolve<
             Array<{ nik: string; total: number; terakhir: string | null }>
           >([])
-        : querySurveyStatsByNik(undefined, true, opsiKr),
-      rentangTerbalik ? Promise.resolve([]) : queryKunjunganPrioritas(rentang),
+        : querySurveyStatsByNik(
+            undefined,
+            true,
+            opsiKr,
+            context.wilayah?.kelurahan,
+          ),
+      rentangTerbalik
+        ? Promise.resolve([])
+        : queryKunjunganPrioritas(rentang, context.wilayah?.kelurahan),
       queryPrioritas(),
     ])
 
@@ -455,7 +481,9 @@ export const getLaporanKunjunganData = createServerFn({ method: 'GET' })
 
 export const getNotifikasiData = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
-  .handler(async (): Promise<NotifikasiData> => ambilNotifikasiData())
+  .handler(async ({ context }): Promise<NotifikasiData> =>
+    ambilNotifikasiData(context.wilayah?.kelurahan),
+  )
 
 export const simpanPushSubscriptionFn = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
@@ -475,19 +503,22 @@ export const getRiwayatSubmit = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
   .validator((data: { formId?: number | null; limit?: number }) => data)
   .handler(
-    async ({ data }): Promise<BarisRiwayatSubmit[]> =>
+    async ({ data, context }): Promise<BarisRiwayatSubmit[]> =>
       await queryRiwayatSubmit({
         formId: data.formId ?? null,
         limit: data.limit ?? 200,
+        kelurahan: context.wilayah?.kelurahan,
       }),
   )
 
 export const getFormAdaSubmit = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
   .handler(
-    async (): Promise<
+    async ({
+      context,
+    }): Promise<
       Array<{ formId: number; nama: string; jumlahSubmit: number }>
-    > => await queryFormAdaSubmit(),
+    > => await queryFormAdaSubmit(context.wilayah?.kelurahan),
   )
 
 export const getDetailSubmit = createServerFn({ method: 'GET' })
@@ -496,10 +527,16 @@ export const getDetailSubmit = createServerFn({ method: 'GET' })
   .handler(
     async ({
       data,
+      context,
     }): Promise<{
       answers: BarisJawabanSubmit[]
       row: BarisIsianForm | null
     }> => {
+      if (
+        context.wilayah &&
+        !(await surveyDalamWilayah(data.surveyId, context.wilayah.kelurahan))
+      )
+        throw new Error('Submit berada di luar wilayah kerja akun ini.')
       const answers = await queryJawabanSubmit(data.surveyId)
       return { answers, row: await queryRingkasanSubmit(data.surveyId) }
     },
@@ -508,10 +545,14 @@ export const getDetailSubmit = createServerFn({ method: 'GET' })
 export const getAnggotaSubmit = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
   .validator((data: { surveyId: string }) => data)
-  .handler(
-    async ({ data }): Promise<AnggotaRingkas[]> =>
-      await queryAnggotaSubmit(data.surveyId),
-  )
+  .handler(async ({ data, context }): Promise<AnggotaRingkas[]> => {
+    if (
+      context.wilayah &&
+      !(await surveyDalamWilayah(data.surveyId, context.wilayah.kelurahan))
+    )
+      throw new Error('Submit berada di luar wilayah kerja akun ini.')
+    return await queryAnggotaSubmit(data.surveyId)
+  })
 
 export const getKunjunganRumahTemplate = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
@@ -709,7 +750,9 @@ export const getFotoUrls = createServerFn({ method: 'POST' })
 
 export const listKegiatan = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
-  .handler(async () => await listKegiatanV2())
+  .handler(
+    async ({ context }) => await listKegiatanV2(context.wilayah?.kelurahan),
+  )
 
 export const getKunjunganRumahMonthlyStats = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
@@ -743,7 +786,18 @@ export const getKunjunganRumahDashboardPage = createServerFn({
 export const saveKegiatan = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: { record: Record<string, unknown> }) => data)
-  .handler(async ({ data }) => await simpanKegiatan(data.record))
+  .handler(
+    async ({ data, context }) =>
+      await simpanKegiatan(
+        data.record,
+        context.wilayah
+          ? {
+              kelurahan: context.wilayah.kelurahan,
+              actorId: context.profile.id,
+            }
+          : undefined,
+      ),
+  )
 
 export const listUserRegistry = createServerFn({ method: 'GET' })
   .middleware([authAdminSession])
@@ -955,7 +1009,12 @@ export const ambilFormulir = createServerFn({ method: 'GET' })
 export const simpanFormulir = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: Omit<SimpanFormulirInput, 'actorId'>) => data)
-  .handler(
-    async ({ data, context }) =>
-      await simpanFormulirRuntime({ ...data, actorId: context.profile.id }),
-  )
+  .handler(async ({ data, context }) => {
+    if (context.wilayah && data.wargaNik)
+      await pastikanNIKDalamWilayah([data.wargaNik], context.wilayah.kelurahan)
+    return await simpanFormulirRuntime({
+      ...data,
+      petugasId: context.wilayah ? context.profile.id : data.petugasId,
+      actorId: context.profile.id,
+    })
+  })

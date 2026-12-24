@@ -295,6 +295,11 @@ export function Sidebar({
               ) : null}
             </div>
             <div className="truncate text-[11px] text-muted">{user.email}</div>
+            {!user.isAdmin && user.wilayah ? (
+              <div className="mt-1 truncate text-[11px] font-medium text-ink">
+                Wilayah tugas: Kel. {user.wilayah.kelurahan}
+              </div>
+            ) : null}
           </div>
         ) : null}
 

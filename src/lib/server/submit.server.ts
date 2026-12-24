@@ -8,6 +8,30 @@ import { ringkasAnggota } from '@/lib/laporan/anggota-submit'
 import { opsiEnum } from '@/lib/service/form-builder/sumber-opsi'
 import type { AnggotaRingkas } from '@/lib/laporan/anggota-submit'
 
+function kondisiWilayahSubmit(kelurahan?: string) {
+  return kelurahan
+    ? sql`AND (
+        EXISTS (SELECT 1 FROM warga_sudah_diperiksa scope_w WHERE scope_w.nik = s."wargaNik" AND replace(upper(btrim(scope_w."kelurahan")), '''', '') = replace(upper(btrim(${kelurahan})), '''', ''))
+        OR (NOT EXISTS (SELECT 1 FROM warga_sudah_diperiksa scope_w WHERE scope_w.nik = s."wargaNik") AND EXISTS (
+          SELECT 1 FROM users scope_u
+          JOIN fasilitas_kesehatan scope_f ON scope_f.id = scope_u."fasKesId"
+          JOIN wilayah_kerja scope_k ON scope_k.id = scope_f."wilayahKerjaId"
+          WHERE scope_u.id = s."petugasId"
+            AND replace(upper(btrim(scope_k.kelurahan)), '''', '') = replace(upper(btrim(${kelurahan})), '''', '')
+        ))
+      )`
+    : sql``
+}
+
+export async function surveyDalamWilayah(surveyId: string, kelurahan: string) {
+  const rows = await db.execute(sql`
+    SELECT s.id FROM surveys s
+    WHERE s.id = ${surveyId} ${kondisiWilayahSubmit(kelurahan)}
+    LIMIT 1
+  `)
+  return rows.length > 0
+}
+
 // warga_sudah_diperiksa tidak menyimpan NIK KK; turunkan dari anggota record_legacy (butuh alias s = surveys).
 const joinNikKk = sql`
         LEFT JOIN LATERAL (
@@ -89,7 +113,7 @@ export async function querySurveysWithWarga(
     ? sql`AND f.kode = ${opsi.formKode}`
     : sql``
   const filterKelurahan = opsi?.kelurahan
-    ? sql`AND replace(upper(btrim(w."kelurahan")), '''', '') = replace(upper(btrim(${opsi.kelurahan})), '''', '')`
+    ? kondisiWilayahSubmit(opsi.kelurahan)
     : sql``
   const klausaLimit = limit && limit > 0 ? sql`LIMIT ${limit}` : sql``
   const rows = await db.execute(sql`
@@ -151,6 +175,7 @@ export interface BarisJawabanSubmit {
 export async function queryRiwayatSubmit(params: {
   limit?: number
   formId?: number | null
+  kelurahan?: string
 }): Promise<BarisRiwayatSubmit[]> {
   const limit = params.limit ?? 200
   const filterForm = params.formId ? sql`AND f.id = ${params.formId}` : sql``
@@ -177,6 +202,7 @@ export async function queryRiwayatSubmit(params: {
         LEFT JOIN users u ON u.id = s."petugasId"
         WHERE TRUE
         ${filterForm}
+        ${kondisiWilayahSubmit(params.kelurahan)}
         ORDER BY s."createdAt" DESC
         LIMIT ${limit}
     `)
@@ -311,14 +337,15 @@ export async function queryAnggotaSubmit(
   return ringkasAnggota(payload)
 }
 
-export async function queryFormAdaSubmit(): Promise<
-  Array<{ formId: number; nama: string; jumlahSubmit: number }>
-> {
+export async function queryFormAdaSubmit(
+  kelurahan?: string,
+): Promise<Array<{ formId: number; nama: string; jumlahSubmit: number }>> {
   const rows = await db.execute(sql`
         SELECT f.id AS "formId", f.nama AS "nama", COUNT(s.id)::int AS "jumlahSubmit"
         FROM surveys s
         INNER JOIN form_versions fv ON fv.id = s."formVersionId"
         INNER JOIN forms f ON f.id = fv."formId"
+        WHERE TRUE ${kondisiWilayahSubmit(kelurahan)}
         GROUP BY f.id, f.nama
         ORDER BY f.nama
     `)

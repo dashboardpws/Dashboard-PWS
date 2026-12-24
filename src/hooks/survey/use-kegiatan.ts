@@ -39,7 +39,7 @@ export interface KegiatanRecord extends KegiatanFieldState {
 
 const REQUIRED = ['nama', 'petugas', 'tgl', 'kel', 'lokasi'] as const
 
-export function useKegiatan() {
+export function useKegiatan(defaultKelurahan?: string) {
   const [jenis, setJenis] = useState<string>(JENIS_KEGIATAN[0])
   const [peserta, setPeserta] = useState<Peserta[]>([])
   const [fotos, setFotos] = useState<Foto[]>([])
@@ -62,7 +62,7 @@ export function useKegiatan() {
     tgl: '2026-02-14',
     jam: '09:00',
     target: '',
-    kel: '',
+    kel: defaultKelurahan ?? '',
     posy: '',
     lokasi: '',
     deskripsi: '',

@@ -12,6 +12,8 @@ export interface PesertaPanelProps {
   onAdd: (nama: string, kel: string, hadir: boolean) => void
   onToggle?: (index: number, hadir: boolean) => void
   onRemove?: (index: number) => void
+  defaultKelurahan?: string
+  lockKelurahan?: boolean
 }
 
 export function PesertaPanel({
@@ -19,9 +21,11 @@ export function PesertaPanel({
   onAdd,
   onToggle,
   onRemove,
+  defaultKelurahan,
+  lockKelurahan = false,
 }: PesertaPanelProps) {
   const [nama, setNama] = useState('')
-  const [kel, setKel] = useState<string>(KELS[0])
+  const [kel, setKel] = useState<string>(defaultKelurahan ?? KELS[0])
   const [hadir, setHadir] = useState(false)
 
   const submit = () => {
@@ -84,9 +88,15 @@ export function PesertaPanel({
         <Select
           value={kel}
           onChange={(e) => setKel(e.target.value)}
+          disabled={lockKelurahan}
           className="py-2 text-xs"
         >
-          {KELS.map((k) => (
+          {[
+            ...new Set([
+              ...(defaultKelurahan ? [defaultKelurahan] : []),
+              ...KELS,
+            ]),
+          ].map((k) => (
             <option key={k} value={k}>
               {k}
             </option>

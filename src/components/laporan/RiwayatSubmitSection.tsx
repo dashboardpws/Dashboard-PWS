@@ -17,6 +17,7 @@ import { formatNilaiJawaban } from '@/lib/survey/format-jawaban'
 import { daftarFotoJawaban } from '@/lib/survey/foto-jawaban'
 import { fmtDate, formatAngka } from '@/lib/utils'
 import { PAGE_SIZE } from '@/lib/constants'
+import { useAuth } from '@/providers/auth'
 
 type BarisRiwayat = BarisRiwayatSubmit
 
@@ -176,6 +177,7 @@ export function RiwayatSubmitSection({
   defaultSampai,
   defaultKel,
 }: Props) {
+  const { user } = useAuth()
   const [formId, setFormId] = useState<number | 'all'>('all')
   const [cari, setCari] = useState('')
   const [page, setPage] = useState(1)
@@ -257,11 +259,13 @@ export function RiwayatSubmitSection({
           onDari={setDari}
           onSampai={setSampai}
         />
-        <KelurahanSelect
-          value={kel}
-          onChange={setKel}
-          className="max-w-48 max-md:max-w-none"
-        />
+        {user?.isAdmin ? (
+          <KelurahanSelect
+            value={kel}
+            onChange={setKel}
+            className="max-w-48 max-md:max-w-none"
+          />
+        ) : null}
         <Select
           value={String(formId)}
           onChange={(e) => {

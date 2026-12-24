@@ -45,12 +45,27 @@ export type JsonRecord = Record<string, unknown>
 
 function kondisiWilayahPetugas(kelurahan?: string) {
   return kelurahan
-    ? sql`exists (
+    ? sql`(
+        exists (
+          select 1 from survey_entries area_entry
+          where area_entry."surveyId" = ${surveys.id}
+            and nullif(btrim(area_entry.value->'info'->>'kelurahan'), '') is not null
+            and replace(upper(btrim(area_entry.value->'info'->>'kelurahan')), '''', '') = replace(upper(btrim(${kelurahan})), '''', '')
+        )
+        or (
+          not exists (
+            select 1 from survey_entries area_entry
+            where area_entry."surveyId" = ${surveys.id}
+              and nullif(btrim(area_entry.value->'info'->>'kelurahan'), '') is not null
+          )
+          and exists (
         select 1 from users wilayah_user
         join fasilitas_kesehatan wilayah_fas on wilayah_fas.id = wilayah_user."fasKesId"
         join wilayah_kerja wilayah on wilayah.id = wilayah_fas."wilayahKerjaId"
         where wilayah_user.id = ${surveys.petugasId}
           and replace(upper(btrim(wilayah.kelurahan)), '''', '') = replace(upper(btrim(${kelurahan})), '''', '')
+          )
+        )
       )`
     : undefined
 }
@@ -381,14 +396,19 @@ function kondisiStatus(status: KunjunganRumahDashboardStatus) {
 }
 
 // Ambil potongan jsonb yang dibutuhkan rekap prioritas saja agar tidak memuat foto dan isian panjang.
-export async function queryKunjunganPrioritas(rentang?: {
-  dari?: string
-  sampai?: string
-}): Promise<KunjunganPrioritas[]> {
+export async function queryKunjunganPrioritas(
+  rentang?: {
+    dari?: string
+    sampai?: string
+  },
+  kelurahan?: string,
+): Promise<KunjunganPrioritas[]> {
   const fields = await fieldVersiKunjunganRumah()
   if (fields.length === 0) return []
 
   const kondisi = [pasanganVersiField(fields)]
+  const kondisiWilayah = kondisiWilayahPetugas(kelurahan)
+  if (kondisiWilayah) kondisi.push(kondisiWilayah)
   if (rentang?.dari) kondisi.push(gte(surveys.tanggal, rentang.dari))
   if (rentang?.sampai) kondisi.push(lte(surveys.tanggal, rentang.sampai))
 

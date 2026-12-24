@@ -26,6 +26,7 @@ import { paginate } from '@/lib/laporan/report-shared'
 import { useKunjunganRumahTrend } from '@/hooks/dashboard/use-kunjungan-rumah-trend'
 import { KunjunganRumahTrendChart } from '@/components/dashboard/KunjunganRumahTrendChart'
 import { buildWarnings, computePeriod } from '@/lib/dashboard/warning'
+import { useAuth } from '@/providers/auth'
 
 export const Route = createFileRoute('/')({
   beforeLoad: requireAuth,
@@ -53,11 +54,14 @@ function DashboardPending() {
 
 function Dashboard() {
   const data = Route.useLoaderData()
+  const { user } = useAuth()
   const navigate = useNavigate()
   const { data: trendData, loading: trendLoading } = useKunjunganRumahTrend()
 
   const [statusF, setStatusF] = useState('all')
-  const [wilayahF, setWilayahF] = useState('all')
+  const [wilayahF, setWilayahF] = useState(
+    user?.isAdmin ? 'all' : (user?.wilayah?.kelurahan ?? 'all'),
+  )
   const [sortKey, setSortKey] = useState<string | null>('tgl')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(1)
@@ -165,7 +169,9 @@ function Dashboard() {
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
         <PerluPerhatian
           warnings={warnings}
-          regions={data.kelurahan.map((k) => k.name)}
+          regions={
+            user?.isAdmin ? data.kelurahan.map((k) => k.name) : undefined
+          }
           region={wilayahF}
           onRegionChange={setWilayahF}
           limit={4}

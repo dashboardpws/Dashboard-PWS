@@ -586,33 +586,43 @@ export async function pastikanNIKDalamWilayah(
   }
 }
 
-export async function queryWargaSudahDiperiksa() {
-  return await db.query.wargaSudahDiperiksaTable.findMany({
-    columns: {
-      nik: true,
-      publicId: true,
-      nama_art: true,
-      nama_kk: true,
-      kelurahan: true,
-      kecamatan: true,
-      kota: true,
-      rt: true,
-      rw: true,
-      alamat: true,
-      tgl_lahir: true,
-      jenis_kelamin: true,
-    },
-    orderBy: (t) => [asc(t.nama_art)],
-  })
+export async function queryWargaSudahDiperiksa(kelurahan?: string) {
+  return await db
+    .select({
+      nik: wargaSudahDiperiksaTable.nik,
+      publicId: wargaSudahDiperiksaTable.publicId,
+      nama_art: wargaSudahDiperiksaTable.nama_art,
+      nama_kk: wargaSudahDiperiksaTable.nama_kk,
+      kelurahan: wargaSudahDiperiksaTable.kelurahan,
+      kecamatan: wargaSudahDiperiksaTable.kecamatan,
+      kota: wargaSudahDiperiksaTable.kota,
+      rt: wargaSudahDiperiksaTable.rt,
+      rw: wargaSudahDiperiksaTable.rw,
+      alamat: wargaSudahDiperiksaTable.alamat,
+      tgl_lahir: wargaSudahDiperiksaTable.tgl_lahir,
+      jenis_kelamin: wargaSudahDiperiksaTable.jenis_kelamin,
+    })
+    .from(wargaSudahDiperiksaTable)
+    .where(
+      kelurahan
+        ? sql`replace(upper(btrim(${wargaSudahDiperiksaTable.kelurahan})), '''', '') = replace(upper(btrim(${kelurahan})), '''', '')`
+        : undefined,
+    )
+    .orderBy(asc(wargaSudahDiperiksaTable.nama_art))
 }
 
-export async function queryWargaImportUntukCakupan() {
+export async function queryWargaImportUntukCakupan(kelurahan?: string) {
   return await db
     .select({
       nik: wargaSasaranImportTable.nik,
       kelurahan: wargaSasaranImportTable.kelurahan,
     })
     .from(wargaSasaranImportTable)
+    .where(
+      kelurahan
+        ? sql`replace(upper(btrim(${wargaSasaranImportTable.kelurahan})), '''', '') = replace(upper(btrim(${kelurahan})), '''', '')`
+        : undefined,
+    )
 }
 
 export type BarisWargaGabungan = {
@@ -915,6 +925,7 @@ export async function querySurveyStatsByNik(
   niks?: string[],
   termasukAnggota = true,
   rentang?: { dari?: string; sampai?: string; formKode?: string },
+  kelurahan?: string,
 ): Promise<Array<{ nik: string; total: number; terakhir: string | null }>> {
   if (niks && niks.length === 0) return []
   const filterNik = niks
@@ -934,6 +945,12 @@ export async function querySurveyStatsByNik(
     : sql``
   const filterSampai = rentang?.sampai
     ? sql`AND s."tanggal" <= ${rentang.sampai}::date`
+    : sql``
+  const filterWilayahUtama = kelurahan
+    ? sql`AND EXISTS (SELECT 1 FROM warga_sudah_diperiksa scope_w WHERE scope_w.nik = s."wargaNik" AND replace(upper(btrim(scope_w."kelurahan")), '''', '') = replace(upper(btrim(${kelurahan})), '''', ''))`
+    : sql``
+  const filterWilayahAnggota = kelurahan
+    ? sql`AND replace(upper(btrim(e.value->'info'->>'kelurahan')), '''', '') = replace(upper(btrim(${kelurahan})), '''', '')`
     : sql``
   const joinForm = rentang?.formKode
     ? sql`JOIN form_versions fv ON fv.id = s."formVersionId"
@@ -964,14 +981,15 @@ export async function querySurveyStatsByNik(
             ${filterNik}
             ${filterForm}
             ${filterDari}
-            ${filterSampai}`
+            ${filterSampai}
+            ${filterWilayahAnggota}`
     : sql``
   const rows = await db.execute(sql`
         WITH kunjungan AS (
           SELECT s."wargaNik" AS nik, s."tanggal"
           FROM surveys s
           ${joinForm}
-          WHERE s."wargaNik" IS NOT NULL ${filterWargaNik} ${filterForm} ${filterDari} ${filterSampai}
+          WHERE s."wargaNik" IS NOT NULL ${filterWargaNik} ${filterForm} ${filterDari} ${filterSampai} ${filterWilayahUtama}
           ${kunjunganAnggota}
         )
         SELECT nik, COUNT(*)::int AS total, MAX("tanggal")::text AS terakhir

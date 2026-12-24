@@ -6,6 +6,7 @@ export interface AuthUser {
   email: string
   name: string
   isAdmin: boolean
+  wilayah?: { kelurahan: string; kecamatan: string } | null
 }
 
 export interface AuthContext {
@@ -15,7 +16,7 @@ export interface AuthContext {
 async function ambilProfil(fresh = false): Promise<AuthUser> {
   try {
     const session = await getSessionToken({ data: { fresh } })
-    return session.profile
+    return { ...session.profile, wilayah: session.wilayah }
   } catch {
     throw redirect({ to: '/login' })
   }
