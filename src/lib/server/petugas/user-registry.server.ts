@@ -42,8 +42,29 @@ export async function listPengguna(): Promise<BarisPengguna[]> {
     .orderBy(users.nama)
 }
 
+export async function wilayahUntukPengguna(
+  userId: string,
+): Promise<{ kelurahan: string; kecamatan: string }> {
+  const [row] = await db
+    .select({
+      kelurahan: wilayahKerja.kelurahan,
+      kecamatan: wilayahKerja.kecamatan,
+    })
+    .from(users)
+    .innerJoin(fasilitasKesehatan, eq(users.fasKesId, fasilitasKesehatan.id))
+    .innerJoin(
+      wilayahKerja,
+      eq(fasilitasKesehatan.wilayahKerjaId, wilayahKerja.id),
+    )
+    .where(eq(users.id, userId))
+    .limit(1)
+  if (!row) throw new Error('Akun kader belum memiliki wilayah kerja.')
+  return row
+}
+
 export async function listKaderAktif(
   fasKesId?: number | null,
+  kelurahan?: string,
 ): Promise<Staff[]> {
   const baris = await listPengguna()
   return baris
@@ -54,6 +75,13 @@ export async function listKaderAktif(
     .filter(
       (u) =>
         fasKesId === null || fasKesId === undefined || u.fasKesId === fasKesId,
+    )
+    .filter(
+      (u) =>
+        !kelurahan ||
+        (u.kel ?? '').localeCompare(kelurahan, 'id', {
+          sensitivity: 'base',
+        }) === 0,
     )
     .map((u) => keStaff(u))
 }
@@ -69,6 +97,7 @@ export function keStaff(u: BarisPengguna): Staff {
 
 export async function listPetugasOpsi(
   fasKesId?: number | null,
+  kelurahan?: string,
 ): Promise<OpsiPetugas[]> {
   const baris = await listPengguna()
   return baris
@@ -76,6 +105,13 @@ export async function listPetugasOpsi(
     .filter(
       (u) =>
         fasKesId === null || fasKesId === undefined || u.fasKesId === fasKesId,
+    )
+    .filter(
+      (u) =>
+        !kelurahan ||
+        (u.kel ?? '').localeCompare(kelurahan, 'id', {
+          sensitivity: 'base',
+        }) === 0,
     )
     .map((u) => ({ id: u.id, nama: u.nama, fasKes: u.fasKes! }))
 }

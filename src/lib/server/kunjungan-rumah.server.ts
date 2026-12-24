@@ -43,6 +43,27 @@ import type { KunjunganPrioritas } from '@/lib/dashboard/prioritas-kelurahan'
 
 export type JsonRecord = Record<string, unknown>
 
+function kondisiWilayahPetugas(kelurahan?: string) {
+  return kelurahan
+    ? sql`exists (
+        select 1 from users wilayah_user
+        join fasilitas_kesehatan wilayah_fas on wilayah_fas.id = wilayah_user."fasKesId"
+        join wilayah_kerja wilayah on wilayah.id = wilayah_fas."wilayahKerjaId"
+        where wilayah_user.id = ${surveys.petugasId}
+          and replace(upper(btrim(wilayah.kelurahan)), '''', '') = replace(upper(btrim(${kelurahan})), '''', '')
+      )`
+    : undefined
+}
+
+export async function kunjunganDalamWilayah(id: string, kelurahan: string) {
+  const [row] = await db
+    .select({ id: surveys.id })
+    .from(surveys)
+    .where(and(eq(surveys.id, id), kondisiWilayahPetugas(kelurahan)))
+    .limit(1)
+  return Boolean(row)
+}
+
 function asJsonRecord(v: unknown): JsonRecord {
   if (!v || typeof v !== 'object' || Array.isArray(v))
     throw new Error('Payload tidak valid')
@@ -251,7 +272,7 @@ function headerDariPayload(rec: JsonRecord): {
   }
 }
 
-export async function listKunjunganRumahRecords() {
+export async function listKunjunganRumahRecords(kelurahan?: string) {
   const versionIds = await semuaVersiKunjunganRumah()
   if (!versionIds) return []
   const fieldIds = (
@@ -271,6 +292,7 @@ export async function listKunjunganRumahRecords() {
       and(
         inArray(surveys.formVersionId, versionIds),
         inArray(surveyEntries.fieldId, fieldIds),
+        kondisiWilayahPetugas(kelurahan),
       ),
     )
     .orderBy(desc(surveys.createdAt))
@@ -396,9 +418,9 @@ export async function queryKunjunganPrioritas(rentang?: {
   }))
 }
 
-export async function queryKunjunganRumahMonthlyStats(): Promise<
-  MonthlyKunjunganRumahStat[]
-> {
+export async function queryKunjunganRumahMonthlyStats(
+  kelurahan?: string,
+): Promise<MonthlyKunjunganRumahStat[]> {
   const fields = await fieldVersiKunjunganRumah()
   if (fields.length === 0) return []
 
@@ -420,6 +442,7 @@ export async function queryKunjunganRumahMonthlyStats(): Promise<
         pasanganVersiField(fields),
         gte(surveys.tanggal, startDate),
         lt(surveys.tanggal, endDate),
+        kondisiWilayahPetugas(kelurahan),
       ),
     )
     .groupBy(month, posyandu)
@@ -448,6 +471,7 @@ export async function queryKunjunganRumahMonthlyStats(): Promise<
 
 export async function queryKunjunganRumahDashboardPage(
   input: KunjunganRumahDashboardPageInput,
+  kelurahan?: string,
 ): Promise<KunjunganRumahDashboardPage> {
   const fields = await fieldVersiKunjunganRumah()
   if (fields.length === 0) {
@@ -465,6 +489,7 @@ export async function queryKunjunganRumahDashboardPage(
     pasanganVersiField(fields),
     gte(surveys.tanggal, start),
     lt(surveys.tanggal, end),
+    kondisiWilayahPetugas(kelurahan),
   ]
   const summaryWhere = and(...baseConditions)
 

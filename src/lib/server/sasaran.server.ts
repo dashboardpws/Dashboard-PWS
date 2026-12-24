@@ -26,7 +26,7 @@ import {
 } from '@/lib/schema/data-import'
 import { refSasaranValid } from '@/lib/sasaran/ref'
 import { db } from './db.server'
-import { asc, eq, getColumns, ilike, or, sql } from 'drizzle-orm'
+import { and, asc, eq, getColumns, ilike, inArray, or, sql } from 'drizzle-orm'
 import { isValidNik } from '@/lib/utils'
 import { buildPenilaianMapFromSubmission } from '@/lib/kunjungan-rumah/penilaian-riwayat'
 import type { PenilaianRiwayat } from '@/lib/kunjungan-rumah/penilaian-riwayat'
@@ -140,6 +140,7 @@ function normalkanSasaran(row: BarisImportSasaran): SasaranSuggestion {
 
 export async function querySasaranWarga(
   q: string,
+  kelurahan?: string,
 ): Promise<SasaranSuggestion[]> {
   const cari = q.trim()
   if (cari.length < 3) return []
@@ -149,10 +150,15 @@ export async function querySasaranWarga(
       .select(KOLOM_SASARAN_WARGA)
       .from(wargaSudahDiperiksaTable)
       .where(
-        or(
-          ilike(wargaSudahDiperiksaTable.nik, pola),
-          ilike(wargaSudahDiperiksaTable.nama_art, pola),
-          ilike(wargaSudahDiperiksaTable.nama_kk, pola),
+        and(
+          or(
+            ilike(wargaSudahDiperiksaTable.nik, pola),
+            ilike(wargaSudahDiperiksaTable.nama_art, pola),
+            ilike(wargaSudahDiperiksaTable.nama_kk, pola),
+          ),
+          kelurahan
+            ? sql`replace(upper(btrim(${wargaSudahDiperiksaTable.kelurahan})), '''', '') = replace(upper(btrim(${kelurahan})), '''', '')`
+            : undefined,
         ),
       )
       .orderBy(asc(wargaSudahDiperiksaTable.nik))
@@ -161,10 +167,15 @@ export async function querySasaranWarga(
       .select(KOLOM_SASARAN_IMPORT)
       .from(wargaSasaranImportTable)
       .where(
-        or(
-          ilike(wargaSasaranImportTable.nik, pola),
-          ilike(wargaSasaranImportTable.namaArt, pola),
-          ilike(wargaSasaranImportTable.namaKk, pola),
+        and(
+          or(
+            ilike(wargaSasaranImportTable.nik, pola),
+            ilike(wargaSasaranImportTable.namaArt, pola),
+            ilike(wargaSasaranImportTable.namaKk, pola),
+          ),
+          kelurahan
+            ? sql`replace(upper(btrim(${wargaSasaranImportTable.kelurahan})), '''', '') = replace(upper(btrim(${kelurahan})), '''', '')`
+            : undefined,
         ),
       )
       .orderBy(asc(wargaSasaranImportTable.rawId))
@@ -542,6 +553,39 @@ export async function barisWargaKeluargaDariPayload(
   return [...baris.values()]
 }
 
+export async function pastikanNIKDalamWilayah(
+  niks: string[],
+  kelurahan: string,
+): Promise<void> {
+  const valid = [...new Set(niks.map((nik) => nik.trim()).filter(isValidNik))]
+  if (valid.length === 0) throw new Error('NIK sasaran tidak valid.')
+  const [warga, impor] = await Promise.all([
+    db
+      .select({
+        nik: wargaSudahDiperiksaTable.nik,
+        kelurahan: wargaSudahDiperiksaTable.kelurahan,
+      })
+      .from(wargaSudahDiperiksaTable)
+      .where(inArray(wargaSudahDiperiksaTable.nik, valid)),
+    db
+      .select({
+        nik: wargaSasaranImportTable.nik,
+        kelurahan: wargaSasaranImportTable.kelurahan,
+      })
+      .from(wargaSasaranImportTable)
+      .where(inArray(wargaSasaranImportTable.nik, valid)),
+  ])
+  const cocok = (value: string | null) =>
+    (value ?? '')
+      .trim()
+      .localeCompare(kelurahan.trim(), 'id', { sensitivity: 'base' }) === 0
+  if ([...warga, ...impor].some((row) => !cocok(row.kelurahan))) {
+    throw new Error(
+      'NIK sasaran atau anggota keluarga berada di luar wilayah kerja akun ini.',
+    )
+  }
+}
+
 export async function queryWargaSudahDiperiksa() {
   return await db.query.wargaSudahDiperiksaTable.findMany({
     columns: {
@@ -806,6 +850,7 @@ const { rawId: _rawIdRiwayat, ...KOLOM_RIWAYAT_KS } =
 export async function queryRiwayatKsUntukWarga(kunci: {
   rawId: string
   nik: string
+  kelurahan?: string
 }): Promise<{ ada: boolean; nilai: RiwayatSasaran }> {
   const rawId = kunci.rawId.trim()
   const nik = kunci.nik.trim()
@@ -825,13 +870,21 @@ export async function queryRiwayatKsUntukWarga(kunci: {
       wargaSasaranImportTable,
       eq(wargaSasaranImportTable.rawId, riwayatKsImport.rawId),
     )
-    .where(syarat)
+    .where(
+      and(
+        syarat,
+        kunci.kelurahan
+          ? sql`replace(upper(btrim(${wargaSasaranImportTable.kelurahan})), '''', '') = replace(upper(btrim(${kunci.kelurahan})), '''', '')`
+          : undefined,
+      ),
+    )
     .limit(1)
   return nilai ? { ada: true, nilai } : { ada: false, nilai: {} }
 }
 
 export async function queryRiwayatKsUntukNik(
   nik: string,
+  kelurahan?: string,
 ): Promise<RiwayatSasaran> {
   const [row] = await db
     .select(KOLOM_RIWAYAT_KS)
@@ -841,11 +894,16 @@ export async function queryRiwayatKsUntukNik(
       eq(riwayatKsImport.rawId, wargaSasaranImportTable.rawId),
     )
     .where(
-      or(
-        eq(wargaSasaranImportTable.nik, nik),
-        eq(wargaSasaranImportTable.rawId, nik),
-        // Cocok dengan NIK sementara yang dibentuk `SELECT_GABUNGAN_IMPORT`.
-        sql`lpad(regexp_replace(${wargaSasaranImportTable.rawId}, '[^0-9]', '', 'g'), 16, '0') = ${nik}`,
+      and(
+        or(
+          eq(wargaSasaranImportTable.nik, nik),
+          eq(wargaSasaranImportTable.rawId, nik),
+          // Cocok dengan NIK sementara yang dibentuk `SELECT_GABUNGAN_IMPORT`.
+          sql`lpad(regexp_replace(${wargaSasaranImportTable.rawId}, '[^0-9]', '', 'g'), 16, '0') = ${nik}`,
+        ),
+        kelurahan
+          ? sql`replace(upper(btrim(${wargaSasaranImportTable.kelurahan})), '''', '') = replace(upper(btrim(${kelurahan})), '''', '')`
+          : undefined,
       ),
     )
     .orderBy(asc(wargaSasaranImportTable.rawId))

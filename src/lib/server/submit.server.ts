@@ -52,7 +52,12 @@ export interface BarisIsianForm {
 export async function querySurveysWithWarga(
   limit: number | null = 500,
   nik?: string,
-  opsi?: { dari?: string; sampai?: string; formKode?: string },
+  opsi?: {
+    dari?: string
+    sampai?: string
+    formKode?: string
+    kelurahan?: string
+  },
 ): Promise<BarisIsianForm[]> {
   const filterNik = nik
     ? sql`AND (
@@ -83,6 +88,9 @@ export async function querySurveysWithWarga(
   const filterFormKode = opsi?.formKode
     ? sql`AND f.kode = ${opsi.formKode}`
     : sql``
+  const filterKelurahan = opsi?.kelurahan
+    ? sql`AND replace(upper(btrim(w."kelurahan")), '''', '') = replace(upper(btrim(${opsi.kelurahan})), '''', '')`
+    : sql``
   const klausaLimit = limit && limit > 0 ? sql`LIMIT ${limit}` : sql``
   const rows = await db.execute(sql`
         SELECT
@@ -103,7 +111,7 @@ export async function querySurveysWithWarga(
         LEFT JOIN warga_sudah_diperiksa w ON w.nik = s."wargaNik"
         ${joinNikKk}
         LEFT JOIN users u ON u.id = s."petugasId"
-        WHERE TRUE ${filterNik} ${filterFormKode} ${filterDari} ${filterSampai}
+        WHERE TRUE ${filterNik} ${filterFormKode} ${filterDari} ${filterSampai} ${filterKelurahan}
         ORDER BY s."tanggal" DESC
         ${klausaLimit}
     `)
