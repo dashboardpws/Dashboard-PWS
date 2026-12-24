@@ -32,6 +32,7 @@ import {
 } from '@/components/ui'
 import type { Step } from '@/components/ui'
 import { requireAuth } from '@/lib/auth/auth'
+import { useAuth } from '@/providers/auth'
 
 export const Route = createFileRoute('/kegiatan')({
   beforeLoad: requireAuth,
@@ -39,7 +40,8 @@ export const Route = createFileRoute('/kegiatan')({
 })
 
 function Kegiatan() {
-  const k = useKegiatan()
+  const { user } = useAuth()
+  const k = useKegiatan(user?.isAdmin ? undefined : user?.wilayah?.kelurahan)
   const toast = useToast()
   const { records, loading: recordsLoading, saveRecord } = useKegiatanRecords()
   const { opsi: fasilitas } = useFasilitas()
@@ -211,10 +213,17 @@ function Kegiatan() {
         >
           <Select
             value={k.fields.kel}
+            disabled={!user?.isAdmin}
             onChange={(e) => k.setField('kel', e.target.value)}
             invalid={!!k.invalid.kel}
           >
             <option value="">Pilih kelurahan</option>
+            {user?.wilayah?.kelurahan &&
+            !KELS.includes(user.wilayah.kelurahan as (typeof KELS)[number]) ? (
+              <option value={user.wilayah.kelurahan}>
+                {user.wilayah.kelurahan}
+              </option>
+            ) : null}
             {KELS.map((x) => (
               <option key={x}>{x}</option>
             ))}
@@ -269,6 +278,10 @@ function Kegiatan() {
               onAdd={k.addPeserta}
               onToggle={k.togglePeserta}
               onRemove={k.removePeserta}
+              defaultKelurahan={
+                user?.isAdmin ? undefined : user?.wilayah?.kelurahan
+              }
+              lockKelurahan={!user?.isAdmin}
             />
             {k.pesertaEmpty ? (
               <span className="text-[13px] font-medium text-danger">

@@ -7,14 +7,16 @@ import {
 import { queryKelurahanStats } from '@/lib/server/dashboard.server'
 import { listKunjunganRumahRecords } from '@/lib/server/kunjungan-rumah.server'
 
-export async function ambilNotifikasiData(): Promise<NotifikasiData> {
-  const [kelurahan, records] = await Promise.all([
-    queryKelurahanStats(),
-    listKunjunganRumahRecords(),
+export async function ambilNotifikasiData(
+  kelurahan?: string,
+): Promise<NotifikasiData> {
+  const [statsKelurahan, records] = await Promise.all([
+    queryKelurahanStats(kelurahan),
+    listKunjunganRumahRecords(kelurahan),
   ])
   const visits = keVisitRecord(records)
   return {
-    regions: kelurahan.map((k) => ({
+    regions: statsKelurahan.map((k) => ({
       name: k.name,
       total: k.total,
       dikunjungi: k.dikunjungi,
@@ -22,7 +24,7 @@ export async function ambilNotifikasiData(): Promise<NotifikasiData> {
     jadwal: deriveJadwal(visits),
     tindakLanjut: deriveTindakLanjutDari(visits),
     ringkasan: {
-      warga: kelurahan.reduce((a, k) => a + k.total, 0),
+      warga: statsKelurahan.reduce((a, k) => a + k.total, 0),
       kunjungan: records.length,
     },
   }

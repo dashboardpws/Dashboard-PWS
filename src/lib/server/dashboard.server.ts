@@ -61,10 +61,12 @@ export function kelurahanStatDari(
   }))
 }
 
-export async function queryKelurahanStats(): Promise<KelurahanStat[]> {
+export async function queryKelurahanStats(
+  kelurahan?: string,
+): Promise<KelurahanStat[]> {
   const [wargaImport, stats] = await Promise.all([
-    queryWargaImportUntukCakupan(),
-    querySurveyStatsByNik(),
+    queryWargaImportUntukCakupan(kelurahan),
+    querySurveyStatsByNik(undefined, true, undefined, kelurahan),
   ])
   return kelurahanStatDari(wargaImport, stats)
 }

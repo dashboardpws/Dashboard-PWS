@@ -162,6 +162,7 @@ interface Props {
   dispatch: React.Dispatch<KunjunganRumahAction>
   onWargaSelected?: (row: SasaranSuggestion) => void
   fasilitas: OpsiFasilitas[]
+  wilayah?: string
 }
 
 export function KeluargaInfoSection({
@@ -170,6 +171,7 @@ export function KeluargaInfoSection({
   dispatch,
   onWargaSelected,
   fasilitas,
+  wilayah,
 }: Props) {
   const keluargaInfoFields = useMemo(
     () =>
@@ -434,7 +436,15 @@ export function KeluargaInfoSection({
             hint={f.hint}
             errorId={errorId}
           >
-            {f.kind === 'date' ? (
+            {f.id === 'kelurahan' && wilayah ? (
+              <Select
+                value={wilayah}
+                disabled
+                aria-label="Kelurahan wilayah kerja"
+              >
+                <option value={wilayah}>{wilayah}</option>
+              </Select>
+            ) : f.kind === 'date' ? (
               <Input
                 type="date"
                 value={val}

@@ -27,6 +27,7 @@ import { HistorySection } from './HistorySection'
 import { usePrioritas } from '@/hooks/prioritas/use-prioritas'
 import { useFasilitas } from '@/hooks/faskes/use-fasilitas'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/providers/auth'
 
 interface Props {
   record?: KunjunganRumahRecord | null
@@ -78,6 +79,7 @@ function buildBlocks(
 }
 
 export function KunjunganRumahFormScene({ record }: Props) {
+  const { user } = useAuth()
   const { prioritas } = usePrioritas()
   const { opsi: opsiFasilitas } = useFasilitas()
   const {
@@ -107,6 +109,12 @@ export function KunjunganRumahFormScene({ record }: Props) {
   const [saved, setSaved] = useState<KunjunganRumahRecord | null>(null)
   const [fotoErr, setFotoErr] = useState('')
   const [mobileStep, setMobileStep] = useState(0)
+
+  useEffect(() => {
+    const kelurahan = user?.isAdmin ? null : user?.wilayah?.kelurahan
+    if (kelurahan && state.info.kelurahan !== kelurahan)
+      dispatch({ type: 'SET_FIELD', key: 'kelurahan', value: kelurahan })
+  }, [dispatch, state.info.kelurahan, user])
 
   const handleFiles = async (files: File[]) => {
     const { added, skipped } = await addFotos(files)
@@ -332,6 +340,9 @@ export function KunjunganRumahFormScene({ record }: Props) {
                         dispatch={dispatch}
                         onWargaSelected={handleWargaSelected}
                         fasilitas={opsiFasilitas}
+                        wilayah={
+                          user?.isAdmin ? undefined : user?.wilayah?.kelurahan
+                        }
                       />
                     )
                   if (section.kind === 'anggota')

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { db } from '@/lib/server/db.server'
 import {
   formVersions,
@@ -151,8 +151,15 @@ export interface KegiatanBaca extends KegiatanSimpan {
   petugasId: string
 }
 
-export async function simpanKegiatan(payload: unknown): Promise<KegiatanBaca> {
-  const rec = asJsonRecord(payload)
+export async function simpanKegiatan(
+  payload: unknown,
+  scope?: { kelurahan: string; actorId: string },
+): Promise<KegiatanBaca> {
+  const rec = { ...asJsonRecord(payload) }
+  if (scope) {
+    rec.kel = scope.kelurahan
+    rec.petugas = scope.actorId
+  }
 
   for (const k of FIELD_WAJIB) {
     if (teks(rec[k]).trim() === '') {
@@ -173,7 +180,11 @@ export async function simpanKegiatan(payload: unknown): Promise<KegiatanBaca> {
     ? (rec.peserta as unknown[]).flatMap((p) => {
         const o = asJsonRecord(p)
         return [
-          { nama: teks(o.nama), kel: teks(o.kel), hadir: o.hadir === true },
+          {
+            nama: teks(o.nama),
+            kel: scope?.kelurahan ?? teks(o.kel),
+            hadir: o.hadir === true,
+          },
         ]
       })
     : []
@@ -238,7 +249,9 @@ export async function simpanKegiatan(payload: unknown): Promise<KegiatanBaca> {
   }
 }
 
-export async function listKegiatan(): Promise<KegiatanBaca[]> {
+export async function listKegiatan(
+  kelurahan?: string,
+): Promise<KegiatanBaca[]> {
   const v = await cariVersiKegiatan()
   const kebalikan = new Map<string, string>()
   for (const [nama, id] of v.fieldIdByNama) kebalikan.set(id, nama)
@@ -253,7 +266,19 @@ export async function listKegiatan(): Promise<KegiatanBaca[]> {
     })
     .from(surveys)
     .innerJoin(surveyEntries, eq(surveyEntries.surveyId, surveys.id))
-    .where(eq(surveys.formVersionId, v.formVersionId))
+    .where(
+      and(
+        eq(surveys.formVersionId, v.formVersionId),
+        kelurahan
+          ? sql`exists (
+              select 1 from survey_entries scope_entry
+              where scope_entry."surveyId" = ${surveys.id}
+                and scope_entry."fieldId" = ${wajibAda(v, PETA_FIELD.kel!)}
+                and replace(upper(btrim(scope_entry.value #>> '{}')), '''', '') = replace(upper(btrim(${kelurahan})), '''', '')
+            )`
+          : undefined,
+      ),
+    )
     .orderBy(surveys.tanggal)
 
   const petugasIds = [...new Set(baris.map((b) => b.petugasId))]
@@ -352,5 +377,14 @@ export async function listKegiatan(): Promise<KegiatanBaca[]> {
     }
   }
 
-  return [...perSurvey.values()]
+  const hasil = [...perSurvey.values()]
+  if (!kelurahan) return hasil
+  return hasil.map((row) => ({
+    ...row,
+    peserta: row.peserta.filter(
+      (peserta) =>
+        peserta.kel.localeCompare(kelurahan, 'id', { sensitivity: 'base' }) ===
+        0,
+    ),
+  }))
 }

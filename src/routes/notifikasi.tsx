@@ -24,6 +24,7 @@ import { JadwalTerlewatList } from '@/components/notifikasi/JadwalTerlewatList'
 import { NotifikasiList } from '@/components/notifikasi/NotifikasiList'
 import { useNotifikasi } from '@/hooks/notifikasi/use-notifikasi'
 import type { FilterNotifikasi } from '@/lib/notifikasi/types'
+import { useAuth } from '@/providers/auth'
 
 export const Route = createFileRoute('/notifikasi')({
   beforeLoad: requireAuth,
@@ -31,6 +32,7 @@ export const Route = createFileRoute('/notifikasi')({
 })
 
 function Notifikasi() {
+  const { user } = useAuth()
   const [severity, setSeverity] = useState(FILTER_SEMUA)
   const [type, setType] = useState(FILTER_SEMUA)
   const [region, setRegion] = useState(FILTER_SEMUA)
@@ -169,19 +171,21 @@ function Notifikasi() {
               ))}
             </Select>
 
-            <Select
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-              aria-label="Filter kelurahan"
-              className="min-h-10! w-auto! py-1.5! text-sm! max-md:col-span-2 max-md:w-full!"
-            >
-              <option value={FILTER_SEMUA}>Semua kelurahan</option>
-              {regions.map((r) => (
-                <option key={r} value={r}>
-                  Kel. {formatNamaWilayah(r)}
-                </option>
-              ))}
-            </Select>
+            {user?.isAdmin ? (
+              <Select
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                aria-label="Filter kelurahan"
+                className="min-h-10! w-auto! py-1.5! text-sm! max-md:col-span-2 max-md:w-full!"
+              >
+                <option value={FILTER_SEMUA}>Semua kelurahan</option>
+                {regions.map((r) => (
+                  <option key={r} value={r}>
+                    Kel. {formatNamaWilayah(r)}
+                  </option>
+                ))}
+              </Select>
+            ) : null}
 
             {adaFilter ? (
               <Button size="sm" variant="default" onClick={handleResetFilter}>
