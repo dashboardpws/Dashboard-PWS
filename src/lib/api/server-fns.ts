@@ -10,6 +10,7 @@ import {
   getKunjunganRumahRecord,
   getKunjunganRumahTemplateRows,
   listKunjunganRumahRecords,
+  kunjunganDalamWilayah,
   queryKunjunganPrioritas,
   queryKunjunganRumahDashboardPage,
   queryKunjunganRumahMonthlyStats,
@@ -26,6 +27,7 @@ import {
   listPetugasOpsi,
   simpanPengguna,
   setPenggunaAktif,
+  wilayahUntukPengguna,
 } from '@/lib/server/petugas/user-registry.server'
 import {
   queryAnggotaKeluarga,
@@ -39,6 +41,7 @@ import {
   queryWargaImportUntukCakupan,
   queryRiwayatKsUntukNik,
   ringkasPemeriksaanSasaran,
+  pastikanNIKDalamWilayah,
 } from '@/lib/server/sasaran.server'
 import { getMemberKey } from '@/lib/kunjungan-rumah/penilaian-riwayat'
 import {
@@ -151,7 +154,12 @@ export const authSessionToken = createMiddleware({ type: 'function' }).server(
     const sessionToken = getCookie('session')
     if (!sessionToken) throw new Error('Unauthorized')
     const session = await touchSession(sessionToken)
-    return next({ context: { sessionToken, profile: session.profile } })
+    const wilayah = session.profile.isAdmin
+      ? null
+      : await wilayahUntukPengguna(session.profile.id)
+    return next({
+      context: { sessionToken, profile: session.profile, wilayah },
+    })
   },
 )
 
@@ -226,13 +234,13 @@ export const getSasaranList = createServerFn({ method: 'GET' })
       all?: boolean
     }) => data,
   )
-  .handler(async ({ data }): Promise<SasaranListResult> => {
+  .handler(async ({ data, context }): Promise<SasaranListResult> => {
     const q = data.q ?? ''
     const status = (data.status ?? 'all') as 'all' | 'Sudah' | 'Belum'
     const result = await querySasaranListPaged({
       q,
       status,
-      kel: data.kel ?? 'all',
+      kel: context.wilayah?.kelurahan ?? data.kel ?? 'all',
       page: data.page ?? 1,
       pageSize: 10,
       all: data.all ?? false,
@@ -269,6 +277,7 @@ export const getSasaranDetail = createServerFn({ method: 'GET' })
   .handler(
     async ({
       data,
+      context,
     }): Promise<{
       warga: SasaranDetailRow | null
       surveys: SurveyRow[]
@@ -279,6 +288,14 @@ export const getSasaranDetail = createServerFn({ method: 'GET' })
       }
     }> => {
       const found = await querySasaranByRef(data.ref)
+      if (
+        found &&
+        context.wilayah &&
+        found.kelurahan.localeCompare(context.wilayah.kelurahan, 'id', {
+          sensitivity: 'base',
+        }) !== 0
+      )
+        throw new Error('Data sasaran berada di luar wilayah kerja akun ini.')
       if (!found)
         return {
           warga: null,
@@ -287,8 +304,13 @@ export const getSasaranDetail = createServerFn({ method: 'GET' })
         }
 
       const [surveys, riwayat, riwayatKR] = await Promise.all([
-        querySurveysWithWarga(500, found.nik),
-        queryRiwayatKsUntukNik(found.rawId ? found.rawId : found.nik),
+        querySurveysWithWarga(500, found.nik, {
+          kelurahan: context.wilayah?.kelurahan,
+        }),
+        queryRiwayatKsUntukNik(
+          found.rawId ? found.rawId : found.nik,
+          context.wilayah?.kelurahan,
+        ),
         queryRiwayatKRTerbaru({
           nik: found.nikValid ? found.nik : '',
           namaKk: found.nama_kk,
@@ -502,17 +524,28 @@ export const getKunjunganRumahTemplate = createServerFn({ method: 'GET' })
 
 export const listKunjunganRumah = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
-  .handler(async () => await listKunjunganRumahRecords())
+  .handler(async ({ context }) => {
+    return await listKunjunganRumahRecords(context.wilayah?.kelurahan)
+  })
 
 export const cariSasaranWarga = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: { q: string }) => data)
-  .handler(async ({ data }) => await querySasaranWarga(data.q))
+  .handler(
+    async ({ data, context }) =>
+      await querySasaranWarga(data.q, context.wilayah?.kelurahan),
+  )
 
 export const cariRiwayatKs = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: { rawId: string; nik: string }) => data)
-  .handler(async ({ data }) => await queryRiwayatKsUntukWarga(data))
+  .handler(
+    async ({ data, context }) =>
+      await queryRiwayatKsUntukWarga({
+        ...data,
+        kelurahan: context.wilayah?.kelurahan,
+      }),
+  )
 
 export const cariAnggotaKeluarga = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
@@ -526,7 +559,22 @@ export const cariAnggotaKeluarga = createServerFn({ method: 'POST' })
       rw?: string | null
     }) => data,
   )
-  .handler(async ({ data }) => await queryAnggotaKeluarga(data))
+  .handler(async ({ data, context }) => {
+    const rows = await queryAnggotaKeluarga({
+      ...data,
+      kelurahan: context.wilayah?.kelurahan ?? data.kelurahan,
+    })
+    return context.wilayah
+      ? rows.filter(
+          (r) =>
+            (r.kelurahan ?? '').localeCompare(
+              context.wilayah!.kelurahan,
+              'id',
+              { sensitivity: 'base' },
+            ) === 0,
+        )
+      : rows
+  })
 
 export const cariPenilaianKunjunganRumahTerakhir = createServerFn({
   method: 'POST',
@@ -542,29 +590,102 @@ export const cariPenilaianKunjunganRumahTerakhir = createServerFn({
       rw?: string | null
     }) => data,
   )
-  .handler(async ({ data }) => await queryRiwayatKRTerbaru(data))
+  .handler(
+    async ({ data, context }) =>
+      await queryRiwayatKRTerbaru({
+        ...data,
+        kelurahan: context.wilayah?.kelurahan ?? data.kelurahan,
+      }),
+  )
 
 export const getKunjunganRumah = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
   .validator((data: { id: string }) => data)
-  .handler(async ({ data }) => await getKunjunganRumahRecord(data.id))
+  .handler(async ({ data, context }) => {
+    const record = await getKunjunganRumahRecord(data.id)
+    if (
+      record &&
+      context.wilayah &&
+      !(await kunjunganDalamWilayah(data.id, context.wilayah.kelurahan))
+    )
+      throw new Error('Kunjungan berada di luar wilayah kerja akun ini.')
+    return record
+  })
 
 export const saveKunjunganRumah = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: { record: Record<string, unknown> }) => data)
-  .handler(async ({ data }) => await saveKunjunganRumahRecord(data.record))
+  .handler(async ({ data, context }) => {
+    if (context.wilayah) {
+      const info =
+        data.record.info && typeof data.record.info === 'object'
+          ? (data.record.info as Record<string, unknown>)
+          : {}
+      data.record.info = {
+        ...info,
+        kelurahan: context.wilayah.kelurahan,
+        petugasId: context.profile.id,
+      }
+      const anggota = Array.isArray(data.record.anggota)
+        ? (data.record.anggota as Array<Record<string, unknown>>)
+        : Array.isArray(data.record.anggotaKeluarga)
+          ? (data.record.anggotaKeluarga as Array<Record<string, unknown>>)
+          : []
+      await pastikanNIKDalamWilayah(
+        [
+          typeof info.nik === 'string' ? info.nik : '',
+          ...anggota.map((a) => (typeof a.nik === 'string' ? a.nik : '')),
+        ],
+        context.wilayah.kelurahan,
+      )
+    }
+    return await saveKunjunganRumahRecord(data.record)
+  })
 
 export const updateKunjunganRumah = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: { id: string; record: Record<string, unknown> }) => data)
-  .handler(
-    async ({ data }) => await updateKunjunganRumahRecord(data.id, data.record),
-  )
+  .handler(async ({ data, context }) => {
+    if (
+      context.wilayah &&
+      !(await kunjunganDalamWilayah(data.id, context.wilayah.kelurahan))
+    )
+      throw new Error('Kunjungan berada di luar wilayah kerja akun ini.')
+    if (context.wilayah) {
+      const info =
+        data.record.info && typeof data.record.info === 'object'
+          ? (data.record.info as Record<string, unknown>)
+          : {}
+      data.record.info = {
+        ...info,
+        kelurahan: context.wilayah.kelurahan,
+        petugasId: context.profile.id,
+      }
+      const anggota = Array.isArray(data.record.anggota)
+        ? (data.record.anggota as Array<Record<string, unknown>>)
+        : Array.isArray(data.record.anggotaKeluarga)
+          ? (data.record.anggotaKeluarga as Array<Record<string, unknown>>)
+          : []
+      await pastikanNIKDalamWilayah(
+        [
+          typeof info.nik === 'string' ? info.nik : '',
+          ...anggota.map((a) => (typeof a.nik === 'string' ? a.nik : '')),
+        ],
+        context.wilayah.kelurahan,
+      )
+    }
+    return await updateKunjunganRumahRecord(data.id, data.record)
+  })
 
 export const removeKunjunganRumah = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
   .validator((data: { id: string }) => data)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    if (
+      context.wilayah &&
+      !(await kunjunganDalamWilayah(data.id, context.wilayah.kelurahan))
+    )
+      throw new Error('Kunjungan berada di luar wilayah kerja akun ini.')
     await removeKunjunganRumahRecord(data.id)
   })
 
@@ -592,7 +713,10 @@ export const listKegiatan = createServerFn({ method: 'GET' })
 
 export const getKunjunganRumahMonthlyStats = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
-  .handler(async () => await queryKunjunganRumahMonthlyStats())
+  .handler(
+    async ({ context }) =>
+      await queryKunjunganRumahMonthlyStats(context.wilayah?.kelurahan),
+  )
 
 export const getKunjunganRumahDashboardPage = createServerFn({
   method: 'GET',
@@ -611,7 +735,10 @@ export const getKunjunganRumahDashboardPage = createServerFn({
       throw new Error('Status kunjungan tidak valid')
     return data
   })
-  .handler(async ({ data }) => await queryKunjunganRumahDashboardPage(data))
+  .handler(
+    async ({ data, context }) =>
+      await queryKunjunganRumahDashboardPage(data, context.wilayah?.kelurahan),
+  )
 
 export const saveKegiatan = createServerFn({ method: 'POST' })
   .middleware([authSessionToken])
@@ -681,12 +808,24 @@ export const hapusFasilitas = createServerFn({ method: 'POST' })
 export const listPetugasAktif = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
   .validator((data: { fasKesId?: number | null }) => data)
-  .handler(async ({ data }) => await listPetugasOpsi(data.fasKesId ?? null))
+  .handler(
+    async ({ data, context }) =>
+      await listPetugasOpsi(
+        context.wilayah ? null : (data.fasKesId ?? null),
+        context.wilayah?.kelurahan,
+      ),
+  )
 
 export const listKaderUntukRekap = createServerFn({ method: 'GET' })
   .middleware([authSessionToken])
   .validator((data: { fasKesId?: number | null }) => data)
-  .handler(async ({ data }) => await listKaderAktif(data.fasKesId ?? null))
+  .handler(
+    async ({ data, context }) =>
+      await listKaderAktif(
+        context.wilayah ? null : (data.fasKesId ?? null),
+        context.wilayah?.kelurahan,
+      ),
+  )
 
 export const listFormBuilder = createServerFn({ method: 'GET' })
   .middleware([authAdminSession])
