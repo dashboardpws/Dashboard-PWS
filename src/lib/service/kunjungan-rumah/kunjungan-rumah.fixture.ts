@@ -41,6 +41,7 @@ export function validInput(): ValidateInput {
         statusKawin: 'Kawin',
         pendidikan: 'SMA',
         pekerjaan: 'Buruh',
+        hadir: false,
       },
     ],
     penilaian: [

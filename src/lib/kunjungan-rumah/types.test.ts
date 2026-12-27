@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { sanitizeRecord } from './types'
 
 describe('sanitizeRecord', () => {
+  it('membaca hadir yang hilang sebagai false dan mempertahankan nilai boolean', () => {
+    const rec = sanitizeRecord({
+      id: 'r-hadir',
+      waktuSimpan: '2026-01-01T00:00:00.000Z',
+      info: {},
+      anggota: [{ id: 'lama' }, { id: 'hadir', hadir: true }],
+    })
+
+    expect(rec?.anggota.map((m) => m.hadir)).toEqual([false, true])
+  })
+
   it('mengisi default field yang hilang dari record versi lama', () => {
     const rec = sanitizeRecord({
       id: 'r1',

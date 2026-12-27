@@ -10,7 +10,8 @@ export interface AnggotaKeluarga {
   statusKawin: string
   pendidikan: string
   pekerjaan: string
-  [key: string]: string
+  hadir: boolean
+  [key: string]: string | boolean
 }
 
 export interface PenilaianForm {

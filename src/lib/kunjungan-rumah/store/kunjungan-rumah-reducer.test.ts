@@ -42,6 +42,7 @@ const anggota: AnggotaKeluarga = {
   statusKawin: 'Kawin',
   pendidikan: 'SMA',
   pekerjaan: 'Buruh',
+  hadir: false,
 }
 
 const anggotaLain: AnggotaKeluarga = {
@@ -134,6 +135,24 @@ describe('cascade hapus anggota', () => {
     expect(sesudah.anggota.map((a) => a.id)).toEqual(['a2'])
     expect(sesudah.penilaian.map((p) => p.id)).toEqual(['p2'])
     expect(sesudah.penilaianTersimpan.map((p) => p.id)).toEqual(['c2'])
+  })
+})
+
+describe('kehadiran anggota', () => {
+  it('mengubah kehadiran hanya pada anggota dengan id yang dipilih', () => {
+    const state: KunjunganRumahState = {
+      ...stateDenganIsi(),
+      anggota: [anggota, anggotaLain],
+    }
+
+    const sesudah = kunjunganRumahReducer(state, {
+      type: 'SET_ANGGOTA_HADIR',
+      id: 'a2',
+      hadir: true,
+    })
+
+    expect(sesudah.anggota.map((m) => m.hadir)).toEqual([false, true])
+    expect(sesudah.penilaian).toEqual(state.penilaian)
   })
 })
 
