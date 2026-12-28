@@ -24,7 +24,6 @@ import { DetailKunjunganRumahSubmit } from './DetailKunjunganRumahSubmit'
 import { formatNilaiJawaban } from '@/lib/survey/format-jawaban'
 import { daftarFotoJawaban } from '@/lib/survey/foto-jawaban'
 import { fmtDate, formatAngka } from '@/lib/utils'
-import { PAGE_SIZE } from '@/lib/constants'
 import { useAuth } from '@/providers/auth'
 
 type BarisRiwayat = BarisRiwayatSubmit
