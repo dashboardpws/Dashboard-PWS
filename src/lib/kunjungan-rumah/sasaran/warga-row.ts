@@ -250,13 +250,20 @@ export function barisDataWargaDariForm(input: {
       fallback?.jenis_kelamin ??
       null,
     // Tetap baca kk?.agama lebih dulu agar field agama buatan Form Builder langsung terpakai.
-    agama: keAgama(kk?.agama || suggestion?.agama) ?? fallback?.agama ?? null,
+    agama:
+      keAgama(typeof kk?.agama === 'string' ? kk.agama : suggestion?.agama) ??
+      fallback?.agama ??
+      null,
     pendidikan:
       kePendidikan(kk?.pendidikan || suggestion?.pendidikan) ??
       fallback?.pendidikan ??
       null,
     pekerjaan:
-      kePekerjaan(kk?.pekerjaan || suggestion?.pekerjaan) ??
+      kePekerjaan(
+        typeof kk?.pekerjaan === 'string'
+          ? kk.pekerjaan
+          : suggestion?.pekerjaan,
+      ) ??
       fallback?.pekerjaan ??
       null,
   }

@@ -98,6 +98,7 @@ const anggota = (id: string, tglLahir: string): AnggotaKeluarga => ({
   statusKawin: '',
   pendidikan: '',
   pekerjaan: '',
+  hadir: false,
 })
 
 const staff = (nama: string, kel: string, posy: string): Staff => ({

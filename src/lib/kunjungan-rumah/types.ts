@@ -150,7 +150,14 @@ export function sanitizeRecord(raw: unknown): KunjunganRumahRecord | null {
     waktuSimpan: o.waktuSimpan,
     info: makeInfo(o.info),
     sanitasi: makeSanitasi(o.sanitasi),
-    anggota: Array.isArray(o.anggota) ? (o.anggota as AnggotaKeluarga[]) : [],
+    anggota: Array.isArray(o.anggota)
+      ? o.anggota
+          .filter(
+            (m): m is Record<string, unknown> =>
+              !!m && typeof m === 'object' && !Array.isArray(m),
+          )
+          .map((m) => ({ ...m, hadir: m.hadir === true }) as AnggotaKeluarga)
+      : [],
     penilaian,
     masalah: Array.isArray(o.masalah) ? (o.masalah as MasalahTindak[]) : [],
     hasil: typeof o.hasil === 'string' ? o.hasil : '',

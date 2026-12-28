@@ -77,6 +77,7 @@ const EMPTY_ANGGOTA: Omit<AnggotaKeluarga, 'id'> = {
   statusKawin: '',
   pendidikan: '',
   pekerjaan: '',
+  hadir: false,
 }
 
 function emptyPenilaian(
@@ -249,8 +250,9 @@ export type KunjunganRumahAction =
       type: 'UPDATE_ANGGOTA'
       id: string
       key: keyof AnggotaKeluarga | string
-      value: string
+      value: string | boolean
     }
+  | { type: 'SET_ANGGOTA_HADIR'; id: string; hadir: boolean }
   | { type: 'REMOVE_ANGGOTA'; id: string }
   | {
       type: 'ADD_PENILAIAN'
@@ -363,6 +365,13 @@ export function kunjunganRumahReducer(
         masalah,
       }
     }
+    case 'SET_ANGGOTA_HADIR':
+      return {
+        ...state,
+        anggota: state.anggota.map((m) =>
+          m.id === action.id ? { ...m, hadir: action.hadir } : m,
+        ),
+      }
     case 'REMOVE_ANGGOTA':
       return {
         ...state,
@@ -609,7 +618,12 @@ export function kunjunganRumahReducer(
           )
         : [
             ...state.anggota,
-            { ...EMPTY_ANGGOTA, ...isiAnggota, id: createRecordId() },
+            {
+              ...EMPTY_ANGGOTA,
+              ...isiAnggota,
+              id: createRecordId(),
+              hadir: false,
+            },
           ]
 
       return {
@@ -652,7 +666,7 @@ export function kunjunganRumahReducer(
         ...initialKunjunganRumahState(),
         info: { ...r.info },
         sanitasi: { ...r.sanitasi },
-        anggota: r.anggota.map((m) => ({ ...m })),
+        anggota: r.anggota.map((m) => ({ ...m, hadir: m.hadir === true })),
         penilaian: r.penilaian.map((p) => ({
           ...p,
           values: { ...p.values },
@@ -704,6 +718,7 @@ export function kunjunganRumahReducer(
             statusKawin: 'Kawin',
             pendidikan: 'SMA',
             pekerjaan: 'Buruh',
+            hadir: false,
           },
           {
             id: 'demo-a2',
@@ -714,6 +729,7 @@ export function kunjunganRumahReducer(
             hubKK: 'Istri',
             statusKawin: 'Kawin',
             pendidikan: 'SMP',
+            hadir: false,
             pekerjaan: 'IRT',
           },
         ],
@@ -807,6 +823,7 @@ export function kunjunganRumahReducer(
             pendidikan: row.pendidikan ? opsiPendidikan(row.pendidikan) : '',
             pekerjaan: opsiPekerjaan(row.pekerjaan),
             agama: row.agama || '',
+            hadir: false,
           },
         ]
       })

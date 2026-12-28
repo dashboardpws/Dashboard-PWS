@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { ChipGroup } from '@/components/ui/ChipGroup'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { FormField } from '@/components/ui/FormField'
 import type {
   KunjunganRumahAction,
@@ -79,7 +80,7 @@ export function AnggotaSection({ state, templates, dispatch }: Props) {
                 </div>
                 <div className="grid grid-cols-4 gap-x-3 gap-y-4 max-md:grid-cols-2 max-sm:grid-cols-1">
                   {anggotaFields.map((f) => {
-                    const val = m[f.id] ?? ''
+                    const val = String(m[f.id] ?? '')
                     const invalid = !!state.invalid[`${f.id}:${m.id}`]
                     const errorId = `${f.id}:${m.id}-error`
                     if (f.id === 'nik') {
@@ -201,6 +202,20 @@ export function AnggotaSection({ state, templates, dispatch }: Props) {
                     )
                   })}
                 </div>
+
+                <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-ink">
+                  <Checkbox
+                    checked={m.hadir === true}
+                    onChange={(e) =>
+                      dispatch({
+                        type: 'SET_ANGGOTA_HADIR',
+                        id: m.id,
+                        hadir: e.target.checked,
+                      })
+                    }
+                  />
+                  Hadir saat kunjungan
+                </label>
 
                 <div className="mt-4 border-t border-line pt-3.5">
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-sm font-medium text-ink">

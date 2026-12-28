@@ -68,6 +68,7 @@ const kk: AnggotaKeluarga = {
   statusKawin: 'Kawin',
   pendidikan: 'Tidak sekolah',
   pekerjaan: 'Tidak bekerja',
+  hadir: false,
 }
 
 describe('normalisasi enum', () => {
