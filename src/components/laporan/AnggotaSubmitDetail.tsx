@@ -65,6 +65,15 @@ export function AnggotaSubmitDetail({ anggota, memuat, galat, onCoba }: Props) {
               >
                 <td className="px-2.5 py-2 font-medium text-ink-strong">
                   {a.nama || '—'}
+                  <span
+                    className={`ml-2 inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                      a.hadir
+                        ? 'border-accent-border bg-accent-light text-accent'
+                        : 'border-line bg-surface text-muted'
+                    }`}
+                  >
+                    {a.hadir ? 'Hadir' : 'Tidak hadir'}
+                  </span>
                 </td>
                 <td className="num whitespace-nowrap px-2.5 py-2 text-muted">
                   {a.nik || '—'}

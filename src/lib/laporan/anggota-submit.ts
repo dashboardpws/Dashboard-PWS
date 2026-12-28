@@ -4,6 +4,7 @@ export interface AnggotaRingkas {
   tglLahir: string
   jk: string
   hubKK: string
+  hadir: boolean
 }
 
 function teks(nilai: unknown): string {
@@ -29,7 +30,10 @@ export function ringkasAnggota(payload: unknown): AnggotaRingkas[] {
       tglLahir: teks(b.tglLahir),
       jk: teks(b.jk),
       hubKK: teks(b.hubKK),
+      hadir: b.hadir === true,
     }
-    return Object.values(anggota).some((v) => v !== '') ? [anggota] : []
+    return Object.values(anggota).some((v) => typeof v === 'string' && v !== '')
+      ? [anggota]
+      : []
   })
 }

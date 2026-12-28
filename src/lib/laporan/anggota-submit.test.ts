@@ -12,6 +12,7 @@ describe('ringkasAnggota', () => {
             tglLahir: '1990-01-02',
             jk: 'P',
             hubKK: 'Kepala Keluarga',
+            hadir: true,
             pekerjaan: 'Swasta',
           },
         ],
@@ -23,6 +24,7 @@ describe('ringkasAnggota', () => {
         tglLahir: '1990-01-02',
         jk: 'P',
         hubKK: 'Kepala Keluarga',
+        hadir: true,
       },
     ])
 
@@ -39,6 +41,7 @@ describe('ringkasAnggota', () => {
         tglLahir: '2015-05-06',
         jk: '',
         hubKK: '',
+        hadir: false,
       },
     ])
 
@@ -60,5 +63,21 @@ describe('ringkasAnggota', () => {
     expect(ringkasAnggota(null)).toEqual([])
     expect(ringkasAnggota('bukan record')).toEqual([])
     expect(ringkasAnggota({ anggota: 'bukan array' })).toEqual([])
+  })
+
+  it('memperlakukan hadir yang hilang atau bukan boolean true sebagai tidak hadir', () => {
+    expect(
+      ringkasAnggota({
+        anggota: [
+          { nama: 'Lama' },
+          { nama: 'Tidak valid', hadir: 'true' },
+          { nama: 'Hadir', hadir: true },
+        ],
+      }).map(({ nama, hadir }) => [nama, hadir]),
+    ).toEqual([
+      ['Lama', false],
+      ['Tidak valid', false],
+      ['Hadir', true],
+    ])
   })
 })

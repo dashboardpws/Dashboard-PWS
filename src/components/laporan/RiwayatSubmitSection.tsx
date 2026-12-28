@@ -11,8 +11,16 @@ import {
   Select,
 } from '@/components/ui'
 import { paginate } from '@/lib/laporan/report-shared'
-import { getDetailSubmit, getRiwayatSubmit } from '@/lib/api/server-fns'
+import {
+  getDetailSubmit,
+  getKunjunganRumah,
+  getRiwayatSubmit,
+} from '@/lib/api/server-fns'
 import type { BarisRiwayatSubmit, JsonNilai } from '@/lib/server/submit.server'
+import { KODE_FORM_BAWAAN, PAGE_SIZE } from '@/lib/constants'
+import { sanitizeRecord } from '@/lib/kunjungan-rumah/types'
+import type { KunjunganRumahRecord } from '@/lib/kunjungan-rumah/types'
+import { DetailKunjunganRumahSubmit } from './DetailKunjunganRumahSubmit'
 import { formatNilaiJawaban } from '@/lib/survey/format-jawaban'
 import { daftarFotoJawaban } from '@/lib/survey/foto-jawaban'
 import { fmtDate, formatAngka } from '@/lib/utils'
@@ -66,6 +74,8 @@ function DetailSubmit({
       petugas: string
     } | null
     answers: JawabanSubmit[]
+    isKunjunganRumah: boolean
+    kunjunganRumah: KunjunganRumahRecord | null
   } | null>(null)
   const [busy, setBusy] = useState(true)
   const [gagal, setGagal] = useState<string | null>(null)
@@ -81,7 +91,17 @@ function DetailSubmit({
       try {
         const hasil = await getDetailSubmit({ data: { surveyId } })
         if (diminta.current !== surveyId) return
-        setData(hasil)
+        const isKunjunganRumah =
+          hasil.row?.formKode === KODE_FORM_BAWAAN.kunjunganRumah
+        const rawRecord = isKunjunganRumah
+          ? await getKunjunganRumah({ data: { id: surveyId } })
+          : null
+        if (diminta.current !== surveyId) return
+        setData({
+          ...hasil,
+          isKunjunganRumah,
+          kunjunganRumah: rawRecord ? sanitizeRecord(rawRecord) : null,
+        })
       } catch (err) {
         if (diminta.current !== surveyId) return
         setGagal(
@@ -114,6 +134,14 @@ function DetailSubmit({
         </p>
       ) : gagal ? (
         <p className="text-sm font-medium text-danger">{gagal}</p>
+      ) : data?.isKunjunganRumah ? (
+        data.kunjunganRumah ? (
+          <DetailKunjunganRumahSubmit record={data.kunjunganRumah} />
+        ) : (
+          <p className="py-4 text-sm text-muted">
+            Data kunjungan rumah tidak ditemukan pada catatan ini.
+          </p>
+        )
       ) : data && data.answers.length > 0 ? (
         <div className="grid gap-2.5 sm:grid-cols-2">
           {data.answers.map((a) => {
